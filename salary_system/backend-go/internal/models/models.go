@@ -73,12 +73,14 @@ type VAPIDKeys struct {
 
 // WorkerProfile represents an employee enrolled in a company workspace.
 type WorkerProfile struct {
-	WorkerID  string  `json:"worker_id"`
-	Name      string  `json:"name"`
-	HindiName string  `json:"hindi_name"`
-	Role      string  `json:"role"`
-	DailyWage float64 `json:"daily_wage"`
-	HasPIN    bool    `json:"has_pin,omitempty"`
+	WorkerID      string  `json:"worker_id"`
+	Name          string  `json:"name"`
+	HindiName     string  `json:"hindi_name"`
+	Role          string  `json:"role"`
+	DailyWage     float64 `json:"daily_wage"`
+	MonthlySalary float64 `json:"monthly_salary"`
+	PayType       string  `json:"pay_type"` // "monthly_ot", "monthly_no_ot", "hourly"
+	HasPIN        bool    `json:"has_pin,omitempty"`
 }
 
 // RulesConfig stores attendance, break, grace, and overtime policy settings.

@@ -135,6 +135,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/workspaces", s.handleListWorkspaces)
 	mux.HandleFunc("POST /api/workspaces", s.handleCreateWorkspace)
 	mux.HandleFunc("GET /api/workspaces/{code}", s.handleGetWorkspace)
+	mux.HandleFunc("DELETE /api/workspaces/{code}", s.handleDeleteWorkspace)
+	mux.HandleFunc("DELETE /api/workspaces/{code}/punches", s.handleDeletePunches)
 	mux.HandleFunc("PUT /api/workspaces/{code}/rules", s.handleUpdateRules)
 	mux.HandleFunc("POST /api/workspaces/{code}/workers", s.handleAddWorker)
 	mux.HandleFunc("GET /api/workspaces/{code}/qr.svg", s.handleWorkspaceQR)
@@ -605,6 +607,48 @@ func (s *Server) handleGetWorkspace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"workspace": sanitizeWorkspace(ws)})
+}
+
+func (s *Server) handleDeleteWorkspace(w http.ResponseWriter, r *http.Request) {
+	code := r.PathValue("code")
+	ws, _, ok := s.loadAuthorizedWorkspace(w, r, code)
+	if !ok {
+		return
+	}
+	st := s.getStore()
+	if err := st.DeleteWorkspace(r.Context(), ws.CompanyID); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"success": false, "error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"success": true,
+		"message": fmt.Sprintf("Workspace '%s' deleted successfully.", ws.CompanyID),
+	})
+}
+
+func (s *Server) handleDeletePunches(w http.ResponseWriter, r *http.Request) {
+	code := r.PathValue("code")
+	ws, _, ok := s.loadAuthorizedWorkspace(w, r, code)
+	if !ok {
+		return
+	}
+	var body struct {
+		IDs []string `json:"ids"`
+	}
+	if r.Body != nil {
+		_ = json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body)
+	}
+	st := s.getStore()
+	count, err := st.DeletePunches(r.Context(), ws.CompanyID, body.IDs)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"success": false, "error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"success":       true,
+		"deleted_count": count,
+		"message":       fmt.Sprintf("%d punch record(s) removed.", count),
+	})
 }
 
 func (s *Server) handleGetWorkerWorkspace(w http.ResponseWriter, r *http.Request) {
@@ -1404,14 +1448,35 @@ func (s *Server) prepareCalculation(w http.ResponseWriter, r *http.Request, payl
 	for _, g := range groups {
 		sheet := calc.ProcessMonth(g.EmployeeName, year, month, g.Punches)
 		empSal := salCfg
-		if empSal.WageType == "daily" && (!hasOverride || payload.SalaryConfig == nil || payload.SalaryConfig.BaseRate <= 0) {
-			for _, wk := range ws.Workers {
-				if strings.EqualFold(wk.Name, g.EmployeeName) && wk.DailyWage > 0 {
-					empSal.BaseRate = wk.DailyWage
-					break
+
+		// Worker-specific salary configuration override
+		var matchedWorker *models.WorkerProfile
+		for i := range ws.Workers {
+			if strings.EqualFold(ws.Workers[i].Name, g.EmployeeName) || strings.EqualFold(ws.Workers[i].WorkerID, g.EmployeeName) {
+				matchedWorker = &ws.Workers[i]
+				break
+			}
+		}
+
+		if matchedWorker != nil {
+			if matchedWorker.PayType != "" {
+				empSal.WageType = matchedWorker.PayType
+			}
+			if !hasOverride || payload.SalaryConfig == nil || payload.SalaryConfig.BaseRate <= 0 {
+				if matchedWorker.MonthlySalary > 0 {
+					empSal.BaseRate = matchedWorker.MonthlySalary
+				} else if matchedWorker.DailyWage > 0 {
+					if empSal.WageType == "hourly" {
+						empSal.BaseRate = matchedWorker.DailyWage / 8.0
+					} else if empSal.WageType == "daily" {
+						empSal.BaseRate = matchedWorker.DailyWage
+					} else {
+						empSal.BaseRate = matchedWorker.DailyWage * 26.0
+					}
 				}
 			}
 		}
+
 		sal := calc.CalculateSalary(sheet, empSal)
 		sheets = append(sheets, sheet)
 		salaries = append(salaries, sal)

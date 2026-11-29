@@ -218,6 +218,7 @@
     }
     .status-ok { background: #DCFCE7; color: #166534; }
     .status-bad { background: #FEE2E2; color: #991B1B; }
+    .status-warn { background: #FEF3C7; color: #92400E; }
 
     .geo-links {
       display: flex;
@@ -659,16 +660,13 @@
               <i data-lucide="map-pin" width="14" height="14"></i>
               <span id="lbl-geo-check">स्थान सत्यापन</span>
             </span>
-            <span class="status-badge status-ok" id="geo-badge">
-              <span id="geo-badge-txt">सीमा के अंदर (18 मी)</span>
+            <span class="status-badge status-warn" id="geo-badge">
+              <span id="geo-badge-txt">स्थान जांच जारी...</span>
             </span>
           </div>
           <div class="geo-links">
-            <span id="lbl-geo-radius">सीमा: 150 मीटर</span>
-            <div style="display:flex; gap:6px;">
-              <button type="button" onclick="useRealGps()" id="btn-real-gps">असली जीपीएस</button>
-              <button type="button" onclick="toggleSimMode()" id="btn-sim-gps">टेस्ट मोड</button>
-            </div>
+            <span id="lbl-geo-radius">सीमा: —</span>
+            <span id="lbl-geo-dist" style="font-weight:600; color:#E2ECE9; cursor:pointer;" onclick="initGps()" title="Click to refresh GPS">दूरी: —</span>
           </div>
         </div>
 
@@ -782,8 +780,9 @@
     let workers = [];
     let selectedWorkerId = '';
     let factoryCoords = { lat: 28.5355, lng: 77.2732, radius: 150, enabled: true };
-    let simInside = true;
     let liveCoords = null;
+    let geoWatchId = null;
+    let geoStatus = 'pending';
 
     function updateClock() {
       const now = new Date();
@@ -814,9 +813,9 @@
           }
           const g = workspace.geofence || {};
           factoryCoords = {
-            lat: Number(g.latitude || 28.5355),
-            lng: Number(g.longitude || 77.2732),
-            radius: Number(g.radius_meters || 150),
+            lat: g.latitude != null ? Number(g.latitude) : 28.5355,
+            lng: g.longitude != null ? Number(g.longitude) : 77.2732,
+            radius: g.radius_meters != null ? Number(g.radius_meters) : 150,
             enabled: Boolean(g.enabled ?? true)
           };
           updateGeoUI();
@@ -955,23 +954,76 @@
           clearLastPunchStrip();
         }
         companyCode = next;
+        initGps();
         loadWorkspaceData();
       }
       closeCodeModal();
     }
 
-    function toggleSimMode() {
-      liveCoords = null;
-      simInside = !simInside;
-      updateGeoUI();
-    }
-
-    function useRealGps() {
-      if (!navigator.geolocation) return;
-      navigator.geolocation.getCurrentPosition(pos => {
-        liveCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+    function initGps() {
+      if (!navigator.geolocation) {
+        geoStatus = 'unsupported';
         updateGeoUI();
-      });
+        return;
+      }
+
+      if (!liveCoords) {
+        geoStatus = 'pending';
+        updateGeoUI();
+      }
+
+      const geoOptions = {
+        enableHighAccuracy: true,
+        timeout: 15000,
+        maximumAge: 5000
+      };
+
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          liveCoords = {
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+            accuracy: pos.coords.accuracy
+          };
+          geoStatus = 'ok';
+          updateGeoUI();
+        },
+        err => {
+          console.warn('GPS location error:', err);
+          if (!liveCoords) {
+            geoStatus = err.code === 1 ? 'denied' : 'error';
+            updateGeoUI();
+          }
+        },
+        geoOptions
+      );
+
+      if (geoWatchId !== null) {
+        navigator.geolocation.clearWatch(geoWatchId);
+      }
+      try {
+        geoWatchId = navigator.geolocation.watchPosition(
+          pos => {
+            liveCoords = {
+              lat: pos.coords.latitude,
+              lng: pos.coords.longitude,
+              accuracy: pos.coords.accuracy
+            };
+            geoStatus = 'ok';
+            updateGeoUI();
+          },
+          err => {
+            console.warn('GPS watch error:', err);
+            if (!liveCoords) {
+              geoStatus = err.code === 1 ? 'denied' : 'error';
+              updateGeoUI();
+            }
+          },
+          geoOptions
+        );
+      } catch (e) {
+        console.warn('watchPosition failed:', e);
+      }
     }
 
     function haversine(lat1, lon1, lat2, lon2) {
@@ -982,24 +1034,74 @@
       return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
     }
 
-    function updateGeoUI() {
-      document.getElementById('lbl-geo-radius').textContent = lang === 'hi'
-        ? `सीमा: ${factoryCoords.radius} मीटर`
-        : `Radius limit: ${factoryCoords.radius}m`;
-
-      let inside = simInside;
-      let dist = simInside ? 18 : 340;
-      if (liveCoords) {
-        dist = haversine(factoryCoords.lat, factoryCoords.lng, liveCoords.lat, liveCoords.lng);
-        inside = !factoryCoords.enabled || dist <= factoryCoords.radius;
+    function formatDist(meters, l) {
+      if (meters === null || meters === undefined || isNaN(meters)) return '—';
+      if (meters < 1000) {
+        return l === 'hi' ? `${meters} मी` : `${meters}m`;
       }
+      const km = (meters / 1000).toFixed(1);
+      return l === 'hi' ? `${km} किमी` : `${km} km`;
+    }
 
+    function updateGeoUI() {
+      const radiusEl = document.getElementById('lbl-geo-radius');
+      const distEl = document.getElementById('lbl-geo-dist');
       const badge = document.getElementById('geo-badge');
       const txt = document.getElementById('geo-badge-txt');
-      badge.className = 'status-badge ' + (inside ? 'status-ok' : 'status-bad');
-      txt.textContent = inside
-        ? (lang === 'hi' ? `सीमा के अंदर (${dist} मी)` : `Inside gate (${dist}m)`)
-        : (lang === 'hi' ? `सीमा से बाहर (${dist} मी)` : `Outside (${dist}m)`);
+
+      if (!factoryCoords.enabled) {
+        if (radiusEl) radiusEl.textContent = lang === 'hi' ? 'सीमा: लागू नहीं' : 'Radius limit: None';
+        if (badge) badge.className = 'status-badge status-ok';
+        if (txt) txt.textContent = lang === 'hi' ? 'जीपीएस आवश्यक नहीं' : 'Geofence off';
+        if (distEl) {
+          if (liveCoords) {
+            const d = haversine(factoryCoords.lat, factoryCoords.lng, liveCoords.lat, liveCoords.lng);
+            distEl.textContent = (lang === 'hi' ? 'दूरी: ' : 'Distance: ') + formatDist(d, lang);
+          } else {
+            distEl.textContent = lang === 'hi' ? 'दूरी: —' : 'Distance: —';
+          }
+        }
+        return;
+      }
+
+      if (radiusEl) {
+        radiusEl.textContent = lang === 'hi'
+          ? `सीमा: ${factoryCoords.radius} मीटर`
+          : `Radius limit: ${factoryCoords.radius}m`;
+      }
+
+      if (liveCoords) {
+        const dist = haversine(factoryCoords.lat, factoryCoords.lng, liveCoords.lat, liveCoords.lng);
+        const inside = dist <= factoryCoords.radius;
+        const dStr = formatDist(dist, lang);
+
+        if (badge) badge.className = 'status-badge ' + (inside ? 'status-ok' : 'status-bad');
+        if (txt) {
+          txt.textContent = inside
+            ? (lang === 'hi' ? `सीमा के अंदर (${dStr})` : `Inside gate (${dStr})`)
+            : (lang === 'hi' ? `सीमा से बाहर (${dStr})` : `Outside (${dStr})`);
+        }
+        if (distEl) {
+          distEl.textContent = (lang === 'hi' ? 'दूरी: ' : 'Distance: ') + dStr;
+        }
+      } else if (geoStatus === 'denied') {
+        if (badge) badge.className = 'status-badge status-bad';
+        if (txt) txt.textContent = lang === 'hi' ? 'जीपीएस अनुमति दें' : 'GPS permission needed';
+        if (distEl) distEl.textContent = lang === 'hi' ? 'जीपीएस बंद है (टैप करें)' : 'GPS off (Tap to retry)';
+      } else if (geoStatus === 'unsupported') {
+        if (badge) badge.className = 'status-badge status-bad';
+        if (txt) txt.textContent = lang === 'hi' ? 'जीपीएस अनुपलब्ध' : 'No GPS support';
+        if (distEl) distEl.textContent = lang === 'hi' ? 'दूरी: —' : 'Distance: —';
+      } else if (geoStatus === 'error') {
+        if (badge) badge.className = 'status-badge status-bad';
+        if (txt) txt.textContent = lang === 'hi' ? 'जीपीएस त्रुटि' : 'GPS error';
+        if (distEl) distEl.textContent = lang === 'hi' ? 'पुनः प्रयास करें' : 'Retry GPS';
+      } else {
+        // Pending
+        if (badge) badge.className = 'status-badge status-warn';
+        if (txt) txt.textContent = lang === 'hi' ? 'जीपीएस खोज रहे हैं...' : 'Acquiring GPS...';
+        if (distEl) distEl.textContent = lang === 'hi' ? 'स्थान जांच जारी...' : 'Locating...';
+      }
     }
 
     async function submitPunch(punchType) {
@@ -1020,8 +1122,27 @@
         return;
       }
 
-      const lat = liveCoords ? liveCoords.lat : (simInside ? factoryCoords.lat : factoryCoords.lat + 0.004);
-      const lng = liveCoords ? liveCoords.lng : (simInside ? factoryCoords.lng : factoryCoords.lng + 0.004);
+      if (factoryCoords.enabled && !liveCoords) {
+        const msg = geoStatus === 'denied'
+          ? (lang === 'hi'
+              ? 'स्थान (GPS) की अनुमति बंद है। कृपया फ़ोन सेटिंग्स या ब्राउज़र में Location की अनुमति दें।'
+              : 'GPS permission is denied. Please enable location access in browser settings to punch.')
+          : (lang === 'hi'
+              ? 'सटीक जीपीएस स्थान प्राप्त नहीं हुआ है। कृपया फ़ोन का GPS चालू रखें और पुनः प्रयास करें।'
+              : 'Live GPS location not acquired yet. Please ensure device location is enabled and try again.');
+        speak(msg);
+        showResultModal(
+          false,
+          lang === 'hi' ? 'जीपीएस आवश्यक है' : 'GPS required',
+          msg,
+          geoStatus === 'denied' ? 'GPS permission denied' : 'Locating GPS...'
+        );
+        initGps();
+        return;
+      }
+
+      const lat = liveCoords ? liveCoords.lat : factoryCoords.lat;
+      const lng = liveCoords ? liveCoords.lng : factoryCoords.lng;
 
       const fd = new FormData();
       fd.append('company_code', companyCode);
@@ -1138,8 +1259,6 @@
         'lbl-select-worker': 'अपना नाम चुनें',
         'txt-voice-search': 'बोलकर खोजें',
         'lbl-geo-check': 'स्थान सत्यापन',
-        'btn-real-gps': 'असली जीपीएस',
-        'btn-sim-gps': 'टेस्ट मोड',
         'lbl-worker-pin': 'अपना 4-अंकीय पिन दर्ज करें',
         'lbl-worker-pin-sub': 'पंच लगाने से पहले पिन आवश्यक है',
         'btn-in-main': 'हाज़िरी लगाएं',
@@ -1159,8 +1278,6 @@
         'lbl-select-worker': 'Select your name',
         'txt-voice-search': 'Speak name',
         'lbl-geo-check': 'Location check',
-        'btn-real-gps': 'Real GPS',
-        'btn-sim-gps': 'Test mode',
         'lbl-worker-pin': 'Enter your 4-digit PIN',
         'lbl-worker-pin-sub': 'Required before punching',
         'btn-in-main': 'Punch in',
@@ -1196,6 +1313,7 @@
       updateClock();
     }
 
+    initGps();
     loadWorkspaceData();
   </script>
 </body>

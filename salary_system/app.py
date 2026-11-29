@@ -125,6 +125,20 @@ async def get_workspace(code: str):
     return JSONResponse({"workspace": ws})
 
 
+@app.delete("/api/workspaces/{code}")
+async def delete_workspace(code: str):
+    if store.delete_workspace(code):
+        return JSONResponse({"success": True, "message": f"Workspace '{code}' deleted."})
+    return JSONResponse({"error": f"Workspace '{code}' not found."}, status_code=404)
+
+
+@app.delete("/api/workspaces/{code}/punches")
+async def delete_punches(code: str, payload: Dict[str, Any] = Body(default={})):
+    ids = payload.get("ids", [])
+    count = store.delete_punches(code, ids)
+    return JSONResponse({"success": True, "deleted_count": count})
+
+
 @app.put("/api/workspaces/{code}/rules")
 async def update_workspace_rules(code: str, payload: Dict[str, Any] = Body(...)):
     ws = store.update_workspace_config(code, payload)

@@ -240,6 +240,31 @@ class WorkspaceStore:
         self._save()
         return punch_record
 
+    def delete_workspace(self, code: str) -> bool:
+        norm = str(code).upper().strip()
+        if norm in self.data:
+            del self.data[norm]
+            self._save()
+            return True
+        return False
+
+    def delete_punches(self, code: str, ids: Optional[List[str]] = None) -> int:
+        ws = self.get_workspace(code)
+        if not ws:
+            return 0
+        punches = ws.get("live_punches", [])
+        if not ids:
+            count = len(punches)
+            ws["live_punches"] = []
+            self._save()
+            return count
+        id_set = set(ids)
+        kept = [p for p in punches if p.get("id") not in id_set]
+        deleted = len(punches) - len(kept)
+        ws["live_punches"] = kept
+        self._save()
+        return deleted
+
     def build_company_rules(self, ws: Dict[str, Any]) -> CompanyRules:
         shifts: List[ShiftDefinition] = []
         for s in ws.get("shifts", []):

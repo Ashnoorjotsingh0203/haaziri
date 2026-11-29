@@ -184,6 +184,28 @@
       background: rgba(255, 255, 255, 0.16);
       border-color: rgba(255, 255, 255, 0.32);
     }
+    .btn-sidebar-del {
+      height: 33px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      background: rgba(239, 68, 68, 0.12);
+      color: #FCA5A5;
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 140ms ease;
+    }
+    .btn-sidebar-del:hover {
+      background: rgba(239, 68, 68, 0.28);
+      border-color: rgba(239, 68, 68, 0.6);
+      color: #FFFFFF;
+    }
 
     /* Navigation Tabs (Vertical on desktop, horizontal bar on mobile) */
     .subnav {
@@ -1131,10 +1153,16 @@
           <select id="workspace-select" onchange="switchWorkspace(this.value)" aria-label="Company workspace">
             <option value="">Loading...</option>
           </select>
-          <button class="btn-sidebar-add" onclick="openNewWorkspaceModal()" title="Create new company classroom">
-            <i data-lucide="plus" width="14" height="14"></i>
-            <span id="btn-new-company">New company</span>
-          </button>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="btn-sidebar-add" onclick="openNewWorkspaceModal()" title="Create new company classroom" style="flex:1;">
+              <i data-lucide="plus" width="14" height="14"></i>
+              <span id="btn-new-company">New company</span>
+            </button>
+            <button type="button" class="btn-sidebar-del" onclick="confirmDeleteCurrentWorkspace()" title="Delete currently selected company" id="btn-del-company">
+              <i data-lucide="trash-2" width="13" height="13"></i>
+              <span id="txt-del-company">Delete</span>
+            </button>
+          </div>
         </div>
 
         <!-- WORKSPACE TABS -->
@@ -1746,7 +1774,7 @@
                           <th id="w-th-id">ID</th>
                           <th id="w-th-name">Name</th>
                           <th id="w-th-hi">Hindi name</th>
-                          <th id="w-th-wage">Daily wage</th>
+                          <th id="w-th-wage">Monthly salary / Type</th>
                           <th id="w-th-pin">Gate PIN</th>
                           <th></th>
                         </tr>
@@ -1769,8 +1797,16 @@
                       <input type="text" id="new-w-hi" placeholder="हिंदी नाम">
                     </div>
                     <div class="field">
-                      <label for="new-w-wage" id="w-lbl-wage">Daily wage (₹)</label>
-                      <input type="number" id="new-w-wage" value="" placeholder="e.g. 700" class="mono">
+                      <label for="new-w-salary" id="w-lbl-wage">Monthly salary (₹)</label>
+                      <input type="number" id="new-w-salary" value="" placeholder="e.g. 18000" class="mono">
+                    </div>
+                    <div class="field">
+                      <label for="new-w-pay-type" id="w-lbl-pay-type">Employee type</label>
+                      <select id="new-w-pay-type" onchange="onWorkerPayTypeChange()">
+                        <option value="monthly_ot" id="opt-pay-monthly-ot">Normal (Monthly + Overtime)</option>
+                        <option value="monthly_no_ot" id="opt-pay-monthly-no-ot">Attendance only (No Overtime)</option>
+                        <option value="hourly" id="opt-pay-hourly">Hourly basis</option>
+                      </select>
                     </div>
                     <div class="field">
                       <label for="new-w-pin" id="w-lbl-pin">4-digit PIN (optional)</label>
@@ -1784,8 +1820,24 @@
                     </div>
                   </div>
 
-                  <div style="font-size:12px; font-weight:600; color:var(--ink-muted); margin-bottom:6px;" id="g-live-feed-lbl">
-                    Recent gate punches from worker phones
+                  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:8px;">
+                    <div style="font-size:12px; font-weight:600; color:var(--ink-muted);" id="g-live-feed-lbl">
+                      Recent gate punches from worker phones
+                    </div>
+                    <div id="punch-actions-bar" style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                      <label style="font-size:12px; color:var(--ink-muted); display:inline-flex; align-items:center; gap:5px; cursor:pointer;" id="lbl-select-all-punches">
+                        <input type="checkbox" id="chk-select-all-punches" onchange="toggleSelectAllPunches(this.checked)">
+                        <span id="txt-select-all-punches">Select all</span>
+                      </label>
+                      <button type="button" class="btn btn-danger-ghost btn-sm hidden" id="btn-delete-selected-punches" onclick="deleteSelectedPunches()">
+                        <i data-lucide="trash-2" width="13" height="13"></i>
+                        <span id="txt-del-selected-punches">Remove selected</span>
+                      </button>
+                      <button type="button" class="btn btn-secondary btn-sm" id="btn-clear-all-punches" onclick="clearAllPunches()" title="Remove all attendance punches">
+                        <i data-lucide="trash" width="13" height="13"></i>
+                        <span id="txt-clear-punches">Clear all</span>
+                      </button>
+                    </div>
                   </div>
                   <div id="live-punches-list" style="font-size:13px; color:var(--ink-muted);">
                     No mobile punches recorded yet today. Open the Worker screen to test a punch.
@@ -1800,41 +1852,31 @@
                     <i data-lucide="bell-ring" width="16" height="16"></i>
                     <span id="g-notif-title">Owner punch notifications</span>
                   </div>
-                  <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                    <button type="button" class="btn btn-secondary btn-sm" onclick="sendTestNotification()" id="btn-test-notif">
-                      <i data-lucide="send" width="13" height="13"></i>
-                      <span id="txt-test-notif">Send test alert</span>
-                    </button>
-                    <button type="button" class="btn btn-primary btn-sm" onclick="saveWorkspaceRules()" id="btn-save-notif">
-                      <i data-lucide="save" width="13" height="13"></i>
-                      <span id="txt-save-notif">Save alerts</span>
-                    </button>
-                  </div>
                 </div>
                 <div class="panel-body">
                   <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap:4px 16px; margin-bottom:14px;">
                     <label class="check-row">
-                      <input type="checkbox" id="cfg-notif-enabled" checked>
+                      <input type="checkbox" id="cfg-notif-enabled" onchange="autoSaveNotificationSettings()" checked>
                       <span id="n-chk-enabled">Enable punch alerts for this company</span>
                     </label>
                     <label class="check-row">
-                      <input type="checkbox" id="cfg-notif-in" checked>
+                      <input type="checkbox" id="cfg-notif-in" onchange="autoSaveNotificationSettings()" checked>
                       <span id="n-chk-in">Notify on Punch In</span>
                     </label>
                     <label class="check-row">
-                      <input type="checkbox" id="cfg-notif-out" checked>
+                      <input type="checkbox" id="cfg-notif-out" onchange="autoSaveNotificationSettings()" checked>
                       <span id="n-chk-out">Notify on Punch Out</span>
                     </label>
                     <label class="check-row">
-                      <input type="checkbox" id="cfg-notif-sound" checked>
+                      <input type="checkbox" id="cfg-notif-sound" onchange="autoSaveNotificationSettings()" checked>
                       <span id="n-chk-sound">Play loud alert chime in dashboard</span>
                     </label>
                     <label class="check-row">
-                      <input type="checkbox" id="cfg-notif-voice">
+                      <input type="checkbox" id="cfg-notif-voice" onchange="autoSaveNotificationSettings()">
                       <span id="n-chk-voice">Speak punch alerts aloud (Hindi / English)</span>
                     </label>
                     <label class="check-row">
-                      <input type="checkbox" id="cfg-notif-push" checked>
+                      <input type="checkbox" id="cfg-notif-push" onchange="autoSaveNotificationSettings()" checked>
                       <span id="n-chk-push">Send Browser / Phone Push notifications</span>
                     </label>
                   </div>
@@ -1855,14 +1897,14 @@
                   <div style="border-top:1px solid var(--border); padding-top:14px; display:flex; flex-direction:column; gap:14px;">
                     <div>
                       <label class="check-row" style="padding-top:0;">
-                        <input type="checkbox" id="cfg-notif-tg-enabled">
+                        <input type="checkbox" id="cfg-notif-tg-enabled" onchange="autoSaveNotificationSettings()">
                         <span id="n-chk-tg">Free Telegram text-message alerts (instant phone alert even when browser is closed)</span>
                       </label>
                       <div class="form-grid" style="margin-top:6px;">
                         <div class="field">
                           <label for="cfg-notif-tg-token" id="n-lbl-tg-token">Telegram Bot Token</label>
                           <div style="display:flex; gap:6px; align-items:center;">
-                            <input type="password" id="cfg-notif-tg-token" placeholder="123456:ABC-DEF..." class="mono">
+                            <input type="password" id="cfg-notif-tg-token" onchange="autoSaveNotificationSettings()" placeholder="123456:ABC-DEF..." class="mono">
                             <button type="button" class="btn btn-danger-ghost hidden" id="btn-clear-tg-token" onclick="clearTelegramTokenFlag()" title="Clear saved token">
                               <i data-lucide="trash-2" width="14" height="14"></i>
                             </button>
@@ -1870,7 +1912,7 @@
                         </div>
                         <div class="field">
                           <label for="cfg-notif-tg-chat" id="n-lbl-tg-chat">Telegram Chat ID</label>
-                          <input type="text" id="cfg-notif-tg-chat" placeholder="e.g. 987654321" class="mono">
+                          <input type="text" id="cfg-notif-tg-chat" onchange="autoSaveNotificationSettings()" placeholder="e.g. 987654321" class="mono">
                         </div>
                       </div>
                       <div style="font-size:11.5px; color:var(--ink-subtle); margin-top:5px;" id="n-tg-hint">
@@ -1880,12 +1922,12 @@
 
                     <div style="border-top:1px solid var(--border); padding-top:12px;">
                       <label class="check-row" style="padding-top:0;">
-                        <input type="checkbox" id="cfg-notif-wh-enabled">
+                        <input type="checkbox" id="cfg-notif-wh-enabled" onchange="autoSaveNotificationSettings()">
                         <span id="n-chk-wh">Free ntfy.sh / Webhook URL (Slack, Discord, or free ntfy mobile app)</span>
                       </label>
                       <div class="field" style="margin-top:6px;">
                         <label for="cfg-notif-wh-url" id="n-lbl-wh-url">Webhook or ntfy.sh topic URL</label>
-                        <input type="url" id="cfg-notif-wh-url" placeholder="https://ntfy.sh/haaziri-yourfactory-alerts" class="mono">
+                        <input type="url" id="cfg-notif-wh-url" onchange="autoSaveNotificationSettings()" placeholder="https://ntfy.sh/haaziri-yourfactory-alerts" class="mono">
                       </div>
                       <div style="font-size:11.5px; color:var(--ink-subtle); margin-top:5px;" id="n-wh-hint">
                         Tip: install the free ntfy app on Android/iOS, subscribe to a private topic URL like https://ntfy.sh/haaziri-myplant-9182, and paste it above.
@@ -1926,6 +1968,38 @@
       <div style="display:flex; justify-content:flex-end; gap:8px;">
         <button class="btn btn-secondary" onclick="closeNewWorkspaceModal()" id="m-btn-cancel">Cancel</button>
         <button class="btn btn-primary" onclick="createNewWorkspace()" id="m-btn-create">Create workspace</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: DELETE COMPANY -->
+  <div class="modal-backdrop hidden" id="modal-delete-company" role="dialog" aria-modal="true" aria-labelledby="m-del-comp-title">
+    <div class="modal-card">
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px;">
+        <h3 style="font-size:17px; font-weight:700; color:#DC2626; display:flex; align-items:center; gap:8px;" id="m-del-comp-title">
+          <i data-lucide="alert-triangle" width="18" height="18"></i>
+          <span id="txt-del-comp-heading">Delete Company</span>
+        </h3>
+        <button class="btn btn-danger-ghost" onclick="closeDeleteWorkspaceModal()" aria-label="Close">
+          <i data-lucide="x" width="16" height="16"></i>
+        </button>
+      </div>
+      <p style="font-size:13.5px; color:var(--ink); margin:0 0 10px;" id="del-comp-msg">
+        Are you sure you want to permanently delete this company?
+      </p>
+      <div style="padding:10px 12px; background:var(--subtle); border-radius:8px; border:1px solid var(--border); font-size:13px; margin-bottom:14px;">
+        <strong id="del-comp-target-name">—</strong>
+        <div class="mono" style="font-size:11.5px; color:var(--ink-muted);" id="del-comp-target-code">—</div>
+      </div>
+      <p style="font-size:12px; color:var(--ink-muted); margin:0 0 18px;" id="del-comp-warn">
+        This will permanently erase all worker profiles, gate attendance punches, shift schedules, and rules for this company.
+      </p>
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button type="button" class="btn btn-secondary" onclick="closeDeleteWorkspaceModal()" id="btn-cancel-del-comp">Cancel</button>
+        <button type="button" class="btn btn-danger" onclick="executeDeleteCurrentWorkspace()" id="btn-confirm-del-comp">
+          <i data-lucide="trash-2" width="14" height="14"></i>
+          <span id="txt-confirm-del-comp">Yes, delete company</span>
+        </button>
       </div>
     </div>
   </div>
@@ -2705,7 +2779,7 @@
       renderHolidays(workspaceData.rules.marked_holidays);
     }
 
-    async function saveWorkspaceRules() {
+    async function saveWorkspaceRules(silent = false) {
       if (!workspaceData) return;
       const payload = {
         company_name: document.getElementById('cfg-comp-name').value.trim(),
@@ -2760,8 +2834,12 @@
         workspaceData = data.workspace;
         populateWorkspaceUI(workspaceData);
         await loadWorkspacesList();
-        await runCalculation();
-        showToast(lang === 'hi' ? 'नियम सहेजे गए' : 'Rules and branding saved');
+        if (!silent) {
+          await runCalculation();
+          showToast(lang === 'hi' ? 'नियम सहेजे गए' : 'Rules and branding saved');
+        } else {
+          showToast(lang === 'hi' ? 'सूचना सेटिंग्स सहेजी गईं' : 'Alert settings saved');
+        }
       }
     }
 
@@ -3088,6 +3166,50 @@ Name: Suresh Verma
       }
     }
 
+    function confirmDeleteCurrentWorkspace() {
+      if (!currentCode || !workspaceData) {
+        showToast(lang === 'hi' ? 'कोई कंपनी चुनी नहीं गई है।' : 'No company selected.');
+        return;
+      }
+      document.getElementById('del-comp-target-name').textContent = workspaceData.company_name;
+      document.getElementById('del-comp-target-code').textContent = `Code: ${workspaceData.company_id}`;
+      document.getElementById('modal-delete-company').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeDeleteWorkspaceModal() {
+      document.getElementById('modal-delete-company').classList.add('hidden');
+    }
+
+    async function executeDeleteCurrentWorkspace() {
+      if (!currentCode) return;
+      const targetCode = currentCode;
+      const btn = document.getElementById('btn-confirm-del-comp');
+      if (btn) btn.disabled = true;
+      try {
+        const res = await apiFetch(`/api/workspaces/${targetCode}`, { method: 'DELETE' });
+        if (res.ok) {
+          closeDeleteWorkspaceModal();
+          showToast(lang === 'hi' ? `कंपनी ${targetCode} हटा दी गई।` : `Company ${targetCode} deleted successfully.`);
+          currentCode = '';
+          workspaceData = null;
+          await loadWorkspacesList();
+        } else {
+          const err = await res.json().catch(() => ({}));
+          showToast(err.error || 'Failed to delete company');
+        }
+      } catch (e) {
+        showToast('Error deleting company: ' + e.message);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function autoSaveNotificationSettings() {
+      if (!currentCode || !workspaceData) return;
+      await saveWorkspaceRules(true);
+    }
+
     function detectFactoryGps() {
       if (!navigator.geolocation) return;
       navigator.geolocation.getCurrentPosition(pos => {
@@ -3097,6 +3219,20 @@ Name: Suresh Verma
       });
     }
 
+    function onWorkerPayTypeChange() {
+      const payTypeSel = document.getElementById('new-w-pay-type');
+      const payType = payTypeSel ? payTypeSel.value : 'monthly_ot';
+      const wageLbl = document.getElementById('w-lbl-wage');
+      const salInput = document.getElementById('new-w-salary') || document.getElementById('new-w-wage');
+      if (payType === 'hourly') {
+        if (wageLbl) wageLbl.textContent = lang === 'hi' ? 'प्रति घंटा दर (₹)' : 'Hourly rate (₹)';
+        if (salInput) salInput.placeholder = 'e.g. 100';
+      } else {
+        if (wageLbl) wageLbl.textContent = lang === 'hi' ? 'मासिक वेतन (₹)' : 'Monthly salary (₹)';
+        if (salInput) salInput.placeholder = 'e.g. 18000';
+      }
+    }
+
     function editWorkerRow(wid) {
       if (!workspaceData || !workspaceData.workers) return;
       const w = workspaceData.workers.find(x => x.worker_id === wid);
@@ -3104,7 +3240,21 @@ Name: Suresh Verma
       document.getElementById('new-w-id').value = w.worker_id;
       document.getElementById('new-w-name').value = w.name;
       document.getElementById('new-w-hi').value = w.hindi_name || w.name;
-      document.getElementById('new-w-wage').value = w.daily_wage;
+      const payType = w.pay_type || 'monthly_ot';
+      const payTypeSel = document.getElementById('new-w-pay-type');
+      if (payTypeSel) payTypeSel.value = payType;
+      onWorkerPayTypeChange();
+
+      const salInput = document.getElementById('new-w-salary') || document.getElementById('new-w-wage');
+      if (salInput) {
+        if (w.monthly_salary && w.monthly_salary > 0) {
+          salInput.value = w.monthly_salary;
+        } else if (w.daily_wage) {
+          salInput.value = payType === 'hourly' ? w.daily_wage : Math.round(w.daily_wage * 26);
+        } else {
+          salInput.value = '';
+        }
+      }
       document.getElementById('new-w-pin').value = '';
       document.getElementById('new-w-pin').focus();
     }
@@ -3126,11 +3276,36 @@ Name: Suresh Verma
           const pinBadge = w.has_pin
             ? `<span style="display:inline-block;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:600;background:#ECFDF5;color:#15803D;white-space:nowrap;">${lang === 'hi' ? 'पिन सेट' : 'PIN set'}</span>`
             : `<span style="font-size:11px;color:var(--ink-subtle);white-space:nowrap;">${lang === 'hi' ? 'कोई पिन नहीं' : 'No PIN'}</span>`;
+
+          const payType = w.pay_type || 'monthly_ot';
+          let payTypeLabel = '';
+          let salaryDisplay = '';
+
+          if (payType === 'hourly') {
+            payTypeLabel = lang === 'hi' ? 'घंटे अनुसार' : 'Hourly';
+            const rate = (w.monthly_salary && w.monthly_salary > 0) ? w.monthly_salary : (w.daily_wage || 0);
+            salaryDisplay = `₹${rate} <span style="font-size:11px;color:var(--ink-muted);">/ hr</span>`;
+          } else if (payType === 'monthly_no_ot') {
+            payTypeLabel = lang === 'hi' ? 'केवल हाज़िरी (बिना OT)' : 'Attendance only (No OT)';
+            const salary = (w.monthly_salary && w.monthly_salary > 0) ? w.monthly_salary : Math.round((w.daily_wage || 700) * 26);
+            salaryDisplay = `₹${salary.toLocaleString('en-IN')} <span style="font-size:11px;color:var(--ink-muted);">/ mo</span>`;
+          } else {
+            payTypeLabel = lang === 'hi' ? 'मासिक + OT' : 'Monthly + OT';
+            const salary = (w.monthly_salary && w.monthly_salary > 0) ? w.monthly_salary : Math.round((w.daily_wage || 700) * 26);
+            salaryDisplay = `₹${salary.toLocaleString('en-IN')} <span style="font-size:11px;color:var(--ink-muted);">/ mo</span>`;
+          }
+
+          const badgeStyle = payType === 'monthly_no_ot'
+            ? 'background:#FEF3C7;color:#92400E;'
+            : (payType === 'hourly' ? 'background:#E0E7FF;color:#3730A3;' : 'background:#DCFCE7;color:#166534;');
+
+          const typeBadge = `<span style="display:inline-block;padding:2px 7px;border-radius:6px;font-size:10.5px;font-weight:600;${badgeStyle}white-space:nowrap;margin-left:6px;">${payTypeLabel}</span>`;
+
           tr.innerHTML = `
             <td class="mono" style="white-space:nowrap;">${w.worker_id}</td>
             <td style="font-weight:600;white-space:nowrap;">${w.name}</td>
             <td style="white-space:nowrap;">${w.hindi_name || w.name}</td>
-            <td class="mono" style="white-space:nowrap;">₹${w.daily_wage}</td>
+            <td class="mono" style="white-space:nowrap;">${salaryDisplay} ${typeBadge}</td>
             <td style="white-space:nowrap;">${pinBadge}</td>
             <td style="text-align:right;white-space:nowrap;">
               <button type="button" class="btn btn-secondary btn-sm" onclick="editWorkerRow('${String(w.worker_id).replace(/'/g, "\\'")}')">
@@ -3143,19 +3318,149 @@ Name: Suresh Verma
       }
 
       const listEl = document.getElementById('live-punches-list');
+      const chkAll = document.getElementById('chk-select-all-punches');
+      const delSelectedBtn = document.getElementById('btn-delete-selected-punches');
+      const clearBtn = document.getElementById('btn-clear-all-punches');
+      const selAllLbl = document.getElementById('lbl-select-all-punches');
+
+      if (chkAll) chkAll.checked = false;
+      if (delSelectedBtn) delSelectedBtn.classList.add('hidden');
+
       if (!punches.length) {
         listEl.textContent = lang === 'hi'
           ? 'अभी तक फोन से कोई हाज़िरी दर्ज नहीं हुई है।'
           : 'No mobile punches recorded yet.';
+        if (clearBtn) clearBtn.classList.add('hidden');
+        if (selAllLbl) selAllLbl.classList.add('hidden');
         return;
       }
+      if (clearBtn) clearBtn.classList.remove('hidden');
+      if (selAllLbl) selAllLbl.classList.remove('hidden');
+
       listEl.innerHTML = '';
-      punches.slice(0, 8).forEach(p => {
+      punches.forEach(p => {
         const row = document.createElement('div');
-        row.style.cssText = 'display:flex; justify-content:space-between; padding:7px 0; border-bottom:1px solid var(--border);';
-        row.innerHTML = `<span><strong>${p.worker_name}</strong> (${p.worker_id}) — ${p.punch_type}</span><span class="mono">${p.date_str} ${p.time_str} (${p.distance_meters}m)</span>`;
+        row.style.cssText = 'display:flex; justify-content:space-between; align-items:center; padding:7px 0; border-bottom:1px solid var(--border); gap:8px;';
+        const wid = p.worker_id || '';
+        const wname = p.worker_name || 'Worker ' + wid;
+        const ptype = p.punch_type || 'IN';
+        const typeColor = ptype === 'IN' ? 'var(--spruce)' : '#DC2626';
+        const dist = p.distance_meters != null ? `${p.distance_meters}m` : '';
+        const pid = p.id || '';
+
+        row.innerHTML = `
+          <div style="display:flex; align-items:center; gap:8px; min-width:0;">
+            <input type="checkbox" class="punch-item-cb" value="${pid}" onchange="onPunchCheckboxChange()">
+            <span style="font-size:13px; color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+              <strong>${wname}</strong> (${wid}) — <span style="font-weight:700; color:${typeColor}">${ptype}</span>
+            </span>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+            <span class="mono" style="font-size:11.5px; color:var(--ink-muted);">${p.date_str || ''} ${p.time_str || ''} (${dist})</span>
+            <button type="button" class="btn-icon-subtle" onclick="deleteSinglePunch('${pid}')" title="${lang === 'hi' ? 'यह हाज़िरी हटाएं' : 'Delete this punch'}" style="color:var(--ink-muted); background:none; border:none; cursor:pointer; padding:3px; border-radius:4px;">
+              <i data-lucide="trash-2" width="13" height="13"></i>
+            </button>
+          </div>
+        `;
         listEl.appendChild(row);
       });
+      lucide.createIcons();
+    }
+
+    function onPunchCheckboxChange() {
+      const checked = document.querySelectorAll('.punch-item-cb:checked');
+      const total = document.querySelectorAll('.punch-item-cb');
+      const btn = document.getElementById('btn-delete-selected-punches');
+      const chkAll = document.getElementById('chk-select-all-punches');
+      if (chkAll) {
+        chkAll.checked = total.length > 0 && checked.length === total.length;
+      }
+      if (btn) {
+        if (checked.length > 0) {
+          btn.classList.remove('hidden');
+          const txt = document.getElementById('txt-del-selected-punches');
+          if (txt) {
+            txt.textContent = lang === 'hi' ? `हटाएं (${checked.length})` : `Remove (${checked.length})`;
+          }
+        } else {
+          btn.classList.add('hidden');
+        }
+      }
+    }
+
+    function toggleSelectAllPunches(checked) {
+      document.querySelectorAll('.punch-item-cb').forEach(cb => {
+        cb.checked = checked;
+      });
+      onPunchCheckboxChange();
+    }
+
+    async function deleteSelectedPunches() {
+      if (!currentCode) return;
+      const checked = Array.from(document.querySelectorAll('.punch-item-cb:checked')).map(cb => cb.value).filter(Boolean);
+      if (!checked.length) return;
+      if (!confirm(lang === 'hi' ? `क्या आप चुनी गई ${checked.length} हाज़िरी हटाना चाहते हैं?` : `Remove ${checked.length} selected punch record(s)?`)) {
+        return;
+      }
+      try {
+        const res = await apiFetch(`/api/workspaces/${currentCode}/punches`, {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ids: checked })
+        });
+        if (res.ok) {
+          showToast(lang === 'hi' ? 'हाज़िरी रिकॉर्ड हटा दिए गए।' : 'Selected punches removed.');
+          await switchWorkspace(currentCode);
+        } else {
+          showToast('Failed to remove punches');
+        }
+      } catch (e) {
+        showToast('Error removing punches: ' + e.message);
+      }
+    }
+
+    async function deleteSinglePunch(punchId) {
+      if (!currentCode || !punchId) return;
+      if (!confirm(lang === 'hi' ? 'क्या आप यह हाज़िरी रिकॉर्ड हटाना चाहते हैं?' : 'Remove this punch record?')) {
+        return;
+      }
+      try {
+        const res = await apiFetch(`/api/workspaces/${currentCode}/punches`, {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ids: [punchId] })
+        });
+        if (res.ok) {
+          showToast(lang === 'hi' ? 'हाज़िरी हटा दी गई।' : 'Punch record removed.');
+          await switchWorkspace(currentCode);
+        } else {
+          showToast('Failed to remove punch');
+        }
+      } catch (e) {
+        showToast('Error removing punch: ' + e.message);
+      }
+    }
+
+    async function clearAllPunches() {
+      if (!currentCode) return;
+      if (!confirm(lang === 'hi' ? 'क्या आप इस कंपनी की सभी हाज़िरी हटाना चाहते हैं?' : 'Remove all attendance punches for this company?')) {
+        return;
+      }
+      try {
+        const res = await apiFetch(`/api/workspaces/${currentCode}/punches`, {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ids: [] })
+        });
+        if (res.ok) {
+          showToast(lang === 'hi' ? 'सभी हाज़िरी रिकॉर्ड हटा दिए गए।' : 'All punch records removed.');
+          await switchWorkspace(currentCode);
+        } else {
+          showToast('Failed to clear punches');
+        }
+      } catch (e) {
+        showToast('Error clearing punches: ' + e.message);
+      }
     }
 
     async function addWorker() {
@@ -3166,13 +3471,27 @@ Name: Suresh Verma
       const wid = document.getElementById('new-w-id').value.trim();
       const name = document.getElementById('new-w-name').value.trim();
       const hi = document.getElementById('new-w-hi').value.trim();
-      const wage = Number(document.getElementById('new-w-wage').value || 0);
+      const salInput = document.getElementById('new-w-salary') || document.getElementById('new-w-wage');
+      const salary = Number(salInput ? salInput.value : 0);
+      const payTypeSel = document.getElementById('new-w-pay-type');
+      const payType = payTypeSel ? payTypeSel.value : 'monthly_ot';
       const pin = document.getElementById('new-w-pin').value.trim();
       if (!wid || !name) return;
+
+      const payload = {
+        worker_id: wid,
+        name,
+        hindi_name: hi || name,
+        monthly_salary: salary,
+        daily_wage: payType === 'hourly' ? (salary * 8) : (salary > 0 ? (salary / 26) : 700),
+        pay_type: payType,
+        pin
+      };
+
       const res = await apiFetch(`/api/workspaces/${currentCode}/workers`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ worker_id: wid, name, hindi_name: hi || name, daily_wage: wage, pin })
+        body: JSON.stringify(payload)
       });
       if (res.ok) {
         const data = await res.json();
@@ -3181,7 +3500,9 @@ Name: Suresh Verma
         document.getElementById('new-w-id').value = '';
         document.getElementById('new-w-name').value = '';
         document.getElementById('new-w-hi').value = '';
-        document.getElementById('new-w-wage').value = '';
+        if (salInput) salInput.value = '';
+        if (payTypeSel) payTypeSel.value = 'monthly_ot';
+        onWorkerPayTypeChange();
         document.getElementById('new-w-pin').value = '';
         showToast(lang === 'hi' ? 'कर्मचारी सहेजा गया' : 'Worker saved to workspace');
       }
@@ -3839,12 +4160,16 @@ Name: Suresh Verma
         'w-th-id': 'ID',
         'w-th-name': 'Name',
         'w-th-hi': 'Hindi name',
-        'w-th-wage': 'Daily wage',
+        'w-th-wage': 'Monthly salary / Type',
         'w-th-pin': 'Gate PIN',
         'w-lbl-id': 'Worker ID',
         'w-lbl-name': 'English name',
         'w-lbl-hi': 'Hindi name',
-        'w-lbl-wage': 'Daily wage (₹)',
+        'w-lbl-wage': 'Monthly salary (₹)',
+        'w-lbl-pay-type': 'Employee type',
+        'opt-pay-monthly-ot': 'Normal (Monthly + Overtime)',
+        'opt-pay-monthly-no-ot': 'Attendance only (No Overtime)',
+        'opt-pay-hourly': 'Hourly basis',
         'w-lbl-pin': '4-digit PIN (optional)',
         'btn-add-worker': 'Save worker',
         'g-live-feed-lbl': 'Recent gate punches from worker phones',
@@ -3872,8 +4197,15 @@ Name: Suresh Verma
         'btn-nudge-enable': 'Enable punch alerts',
         'btn-nudge-dismiss': 'Later',
         'g-notif-title': 'Owner punch notifications',
-        'txt-test-notif': 'Send test alert',
-        'txt-save-notif': 'Save alerts',
+        'txt-del-company': 'Delete',
+        'txt-select-all-punches': 'Select all',
+        'txt-del-selected-punches': 'Remove selected',
+        'txt-clear-punches': 'Clear all',
+        'txt-del-comp-heading': 'Delete Company',
+        'del-comp-msg': 'Are you sure you want to permanently delete this company?',
+        'del-comp-warn': 'This will permanently erase all worker profiles, gate attendance punches, shift schedules, and rules for this company.',
+        'btn-cancel-del-comp': 'Cancel',
+        'txt-confirm-del-comp': 'Yes, delete company',
         'n-chk-enabled': 'Enable punch alerts for this company',
         'n-chk-in': 'Notify on Punch In',
         'n-chk-out': 'Notify on Punch Out',
@@ -3979,12 +4311,16 @@ Name: Suresh Verma
         'w-th-id': 'आईडी',
         'w-th-name': 'अंग्रेजी नाम',
         'w-th-hi': 'हिंदी नाम',
-        'w-th-wage': 'दैनिक वेतन',
+        'w-th-wage': 'मासिक वेतन / प्रकार',
         'w-th-pin': 'गेट पिन',
         'w-lbl-id': 'कर्मचारी आईडी',
         'w-lbl-name': 'अंग्रेजी नाम',
         'w-lbl-hi': 'हिंदी नाम',
-        'w-lbl-wage': 'दैनिक वेतन (₹)',
+        'w-lbl-wage': 'मासिक वेतन (₹)',
+        'w-lbl-pay-type': 'कर्मचारी का प्रकार',
+        'opt-pay-monthly-ot': 'सामान्य (मासिक वेतन + ओवरटाइम)',
+        'opt-pay-monthly-no-ot': 'केवल उपस्थिति आधारित (बिना ओवरटाइम)',
+        'opt-pay-hourly': 'प्रति घंटा आधार',
         'w-lbl-pin': '4-अंकीय पिन (वैकल्पिक)',
         'btn-add-worker': 'कर्मचारी सहेजें',
         'g-live-feed-lbl': 'कर्मचारियों के फोन से हाल की हाज़िरी',
@@ -4012,8 +4348,15 @@ Name: Suresh Verma
         'btn-nudge-enable': 'अलर्ट चालू करें',
         'btn-nudge-dismiss': 'बाद में',
         'g-notif-title': 'मालिक पंच सूचनाएं',
-        'txt-test-notif': 'टेस्ट अलर्ट भेजें',
-        'txt-save-notif': 'नियम सहेजें',
+        'txt-del-company': 'हटाएं',
+        'txt-select-all-punches': 'सभी चुनें',
+        'txt-del-selected-punches': 'चुनी गई हाज़िरी हटाएं',
+        'txt-clear-punches': 'सभी हटाएं',
+        'txt-del-comp-heading': 'कंपनी हटाएं',
+        'del-comp-msg': 'क्या आप वाकई इस कंपनी को स्थायी रूप से हटाना चाहते हैं?',
+        'del-comp-warn': 'इससे इस कंपनी के सभी कर्मचारी, गेट हाज़िरी पंच, शिफ्ट और नियम हमेशा के लिए हट जाएंगे।',
+        'btn-cancel-del-comp': 'रद्द करें',
+        'txt-confirm-del-comp': 'हाँ, कंपनी हटाएं',
         'n-chk-enabled': 'इस कंपनी के लिए पंच अलर्ट चालू रखें',
         'n-chk-in': 'आगमन (Punch In) पर सूचना दें',
         'n-chk-out': 'प्रस्थान (Punch Out) पर सूचना दें',
@@ -4043,6 +4386,7 @@ Name: Suresh Verma
         const el = document.getElementById(id);
         if (el) el.textContent = map[id];
       });
+      onWorkerPayTypeChange();
       updateAuthUI();
       switchAuthMode(authMode);
       if (!currentCode) {

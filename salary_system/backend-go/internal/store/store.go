@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"math/big"
 	"os"
 	"path/filepath"
@@ -50,12 +51,14 @@ type UpdateWorkspacePayload struct {
 
 // WorkerInput represents incoming worker creation or update fields.
 type WorkerInput struct {
-	WorkerID  string  `json:"worker_id"`
-	Name      string  `json:"name"`
-	HindiName string  `json:"hindi_name"`
-	Role      string  `json:"role"`
-	DailyWage float64 `json:"daily_wage"`
-	PIN       string  `json:"pin,omitempty"`
+	WorkerID      string  `json:"worker_id"`
+	Name          string  `json:"name"`
+	HindiName     string  `json:"hindi_name"`
+	Role          string  `json:"role"`
+	DailyWage     float64 `json:"daily_wage"`
+	MonthlySalary float64 `json:"monthly_salary"`
+	PayType       string  `json:"pay_type"` // "monthly_ot", "monthly_no_ot", "hourly"
+	PIN           string  `json:"pin,omitempty"`
 }
 
 // Store defines persistence operations implemented by PostgresStore and JSONFallbackStore.
@@ -76,6 +79,8 @@ type Store interface {
 	UpsertPushSubscription(ctx context.Context, sub models.PushSubscription) error
 	ListPushSubscriptions(ctx context.Context, code string) ([]models.PushSubscription, error)
 	DeletePushSubscription(ctx context.Context, code, endpoint string) error
+	DeleteWorkspace(ctx context.Context, code string) error
+	DeletePunches(ctx context.Context, code string, ids []string) (int64, error)
 	GetOrCreateVAPIDKeys(ctx context.Context, gen func() (models.VAPIDKeys, error)) (models.VAPIDKeys, error)
 	Close()
 }
@@ -318,6 +323,8 @@ func (s *PostgresStore) EnsureSchema(ctx context.Context) error {
 		hindi_name TEXT NOT NULL DEFAULT '',
 		role TEXT NOT NULL DEFAULT 'Staff',
 		daily_wage DOUBLE PRECISION NOT NULL DEFAULT 700.0,
+		monthly_salary DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+		pay_type TEXT NOT NULL DEFAULT 'monthly_ot',
 		pin_hash TEXT,
 		created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 		UNIQUE (company_id, worker_id)
@@ -384,6 +391,9 @@ func (s *PostgresStore) EnsureSchema(ctx context.Context) error {
 	ALTER TABLE public.owner_notifications ENABLE ROW LEVEL SECURITY;
 	ALTER TABLE public.push_subscriptions ENABLE ROW LEVEL SECURITY;
 	ALTER TABLE public.app_settings ENABLE ROW LEVEL SECURITY;
+
+	ALTER TABLE public.workers ADD COLUMN IF NOT EXISTS monthly_salary DOUBLE PRECISION NOT NULL DEFAULT 0.0;
+	ALTER TABLE public.workers ADD COLUMN IF NOT EXISTS pay_type TEXT NOT NULL DEFAULT 'monthly_ot';
 	`
 	if _, err := s.pool.Exec(ctx, ddl); err != nil {
 		return err
@@ -532,7 +542,7 @@ func (s *PostgresStore) GetWorkspace(ctx context.Context, code string) (*models.
 
 	// Load workers
 	workerRows, err := s.pool.Query(ctx, `
-		SELECT worker_id, name, hindi_name, role, daily_wage, (pin_hash IS NOT NULL AND pin_hash <> '') AS has_pin
+		SELECT worker_id, name, hindi_name, role, daily_wage, COALESCE(monthly_salary, 0.0), COALESCE(pay_type, 'monthly_ot'), (pin_hash IS NOT NULL AND pin_hash <> '') AS has_pin
 		FROM public.workers WHERE company_id = $1 ORDER BY id ASC
 	`, normCode)
 	if err != nil {
@@ -542,8 +552,18 @@ func (s *PostgresStore) GetWorkspace(ctx context.Context, code string) (*models.
 	ws.Workers = make([]models.WorkerProfile, 0)
 	for workerRows.Next() {
 		var wk models.WorkerProfile
-		if err := workerRows.Scan(&wk.WorkerID, &wk.Name, &wk.HindiName, &wk.Role, &wk.DailyWage, &wk.HasPIN); err != nil {
+		if err := workerRows.Scan(&wk.WorkerID, &wk.Name, &wk.HindiName, &wk.Role, &wk.DailyWage, &wk.MonthlySalary, &wk.PayType, &wk.HasPIN); err != nil {
 			return nil, err
+		}
+		if wk.PayType == "" {
+			wk.PayType = "monthly_ot"
+		}
+		if wk.MonthlySalary <= 0 && wk.DailyWage > 0 {
+			if wk.PayType == "hourly" {
+				wk.MonthlySalary = wk.DailyWage
+			} else {
+				wk.MonthlySalary = math.Round(wk.DailyWage*26.0*100) / 100
+			}
 		}
 		ws.Workers = append(ws.Workers, wk)
 	}
@@ -741,22 +761,44 @@ func (s *PostgresStore) UpsertWorker(ctx context.Context, code string, input Wor
 	if role == "" {
 		role = "Staff"
 	}
+	payType := strings.TrimSpace(input.PayType)
+	if payType == "" {
+		payType = "monthly_ot"
+	}
+	salary := input.MonthlySalary
 	wage := input.DailyWage
-	if wage <= 0 {
+	if salary > 0 {
+		if wage <= 0 {
+			if payType == "hourly" {
+				wage = salary * 8.0
+			} else {
+				wage = math.Round(salary/26.0*100) / 100
+			}
+		}
+	} else if wage > 0 {
+		if payType == "hourly" {
+			salary = wage
+		} else {
+			salary = math.Round(wage*26.0*100) / 100
+		}
+	} else {
+		salary = 18200.0
 		wage = 700.0
 	}
 
 	pinHash := hashWorkerPIN(normCode, wid, input.PIN)
 	_, err := s.pool.Exec(ctx, `
-		INSERT INTO public.workers (company_id, worker_id, name, hindi_name, role, daily_wage, pin_hash)
-		VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, ''))
+		INSERT INTO public.workers (company_id, worker_id, name, hindi_name, role, daily_wage, monthly_salary, pay_type, pin_hash)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NULLIF($9, ''))
 		ON CONFLICT (company_id, worker_id) DO UPDATE SET
 			name = EXCLUDED.name,
 			hindi_name = EXCLUDED.hindi_name,
 			role = EXCLUDED.role,
 			daily_wage = EXCLUDED.daily_wage,
+			monthly_salary = EXCLUDED.monthly_salary,
+			pay_type = EXCLUDED.pay_type,
 			pin_hash = COALESCE(NULLIF(EXCLUDED.pin_hash, ''), public.workers.pin_hash)
-	`, normCode, wid, name, hi, role, wage, pinHash)
+	`, normCode, wid, name, hi, role, wage, salary, payType, pinHash)
 	if err != nil {
 		return nil, err
 	}
@@ -765,12 +807,14 @@ func (s *PostgresStore) UpsertWorker(ctx context.Context, code string, input Wor
 	_ = s.pool.QueryRow(ctx, `SELECT (pin_hash IS NOT NULL AND pin_hash <> '') FROM public.workers WHERE company_id=$1 AND worker_id=$2`, normCode, wid).Scan(&hasPIN)
 
 	return &models.WorkerProfile{
-		WorkerID:  wid,
-		Name:      name,
-		HindiName: hi,
-		Role:      role,
-		DailyWage: wage,
-		HasPIN:    hasPIN,
+		WorkerID:      wid,
+		Name:          name,
+		HindiName:     hi,
+		Role:          role,
+		DailyWage:     wage,
+		MonthlySalary: salary,
+		PayType:       payType,
+		HasPIN:        hasPIN,
 	}, nil
 }
 
@@ -998,6 +1042,34 @@ func (s *PostgresStore) DeletePushSubscription(ctx context.Context, code, endpoi
 	return err
 }
 
+func (s *PostgresStore) DeleteWorkspace(ctx context.Context, code string) error {
+	normCode := strings.ToUpper(strings.TrimSpace(code))
+	tag, err := s.pool.Exec(ctx, `DELETE FROM public.workspaces WHERE company_id = $1`, normCode)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func (s *PostgresStore) DeletePunches(ctx context.Context, code string, ids []string) (int64, error) {
+	normCode := strings.ToUpper(strings.TrimSpace(code))
+	if len(ids) == 0 {
+		tag, err := s.pool.Exec(ctx, `DELETE FROM public.punches WHERE company_id = $1`, normCode)
+		if err != nil {
+			return 0, err
+		}
+		return tag.RowsAffected(), nil
+	}
+	tag, err := s.pool.Exec(ctx, `DELETE FROM public.punches WHERE company_id = $1 AND id = ANY($2)`, normCode, ids)
+	if err != nil {
+		return 0, err
+	}
+	return tag.RowsAffected(), nil
+}
+
 func (s *PostgresStore) GetOrCreateVAPIDKeys(ctx context.Context, gen func() (models.VAPIDKeys, error)) (models.VAPIDKeys, error) {
 	var raw []byte
 	err := s.pool.QueryRow(ctx, `SELECT value FROM public.app_settings WHERE key = 'vapid_keys'`).Scan(&raw)
@@ -1111,9 +1183,9 @@ func (s *JSONFallbackStore) loadOrSeed() {
 				Geofence:       models.DefaultGeoFence(),
 				Notifications:  models.DefaultNotificationConfig(),
 				Workers: []models.WorkerProfile{
-					{WorkerID: "101", Name: "Ramesh Kumar", HindiName: "रमेश कुमार", Role: "Lathe Operator", DailyWage: 700},
-					{WorkerID: "102", Name: "Suresh Verma", HindiName: "सुरेश वर्मा", Role: "Press Technician", DailyWage: 750},
-					{WorkerID: "103", Name: "Anita Devi", HindiName: "अनीता देवी", Role: "Quality Inspector", DailyWage: 680},
+					{WorkerID: "101", Name: "Ramesh Kumar", HindiName: "रमेश कुमार", Role: "Lathe Operator", DailyWage: 700, MonthlySalary: 18200, PayType: "monthly_ot"},
+					{WorkerID: "102", Name: "Suresh Verma", HindiName: "सुरेश वर्मा", Role: "Press Technician", DailyWage: 750, MonthlySalary: 19500, PayType: "monthly_ot"},
+					{WorkerID: "103", Name: "Anita Devi", HindiName: "अनीता देवी", Role: "Quality Inspector", DailyWage: 680, MonthlySalary: 17680, PayType: "monthly_ot"},
 				},
 				LivePunches: []models.LivePunch{},
 			},
@@ -1288,20 +1360,42 @@ func (s *JSONFallbackStore) UpsertWorker(_ context.Context, code string, input W
 	if role == "" {
 		role = "Staff"
 	}
+	payType := strings.TrimSpace(input.PayType)
+	if payType == "" {
+		payType = "monthly_ot"
+	}
+	salary := input.MonthlySalary
 	wage := input.DailyWage
-	if wage <= 0 {
-		wage = 700
+	if salary > 0 {
+		if wage <= 0 {
+			if payType == "hourly" {
+				wage = salary * 8.0
+			} else {
+				wage = math.Round(salary/26.0*100) / 100
+			}
+		}
+	} else if wage > 0 {
+		if payType == "hourly" {
+			salary = wage
+		} else {
+			salary = math.Round(wage*26.0*100) / 100
+		}
+	} else {
+		salary = 18200.0
+		wage = 700.0
 	}
 	if strings.TrimSpace(input.PIN) != "" {
 		s.pins[ws.CompanyID+":"+wid] = hashWorkerPIN(ws.CompanyID, wid, input.PIN)
 	}
 	w := models.WorkerProfile{
-		WorkerID:  wid,
-		Name:      strings.TrimSpace(input.Name),
-		HindiName: hi,
-		Role:      role,
-		DailyWage: wage,
-		HasPIN:    s.pins[ws.CompanyID+":"+wid] != "",
+		WorkerID:      wid,
+		Name:          strings.TrimSpace(input.Name),
+		HindiName:     hi,
+		Role:          role,
+		DailyWage:     wage,
+		MonthlySalary: salary,
+		PayType:       payType,
+		HasPIN:        s.pins[ws.CompanyID+":"+wid] != "",
 	}
 	replaced := false
 	for i := range ws.Workers {
@@ -1527,6 +1621,54 @@ func (s *JSONFallbackStore) DeletePushSubscription(_ context.Context, code, endp
 	s.data.PushSubscriptions[normCode] = filtered
 	s.saveLocked()
 	return nil
+}
+
+func (s *JSONFallbackStore) DeleteWorkspace(_ context.Context, code string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	normCode := strings.ToUpper(strings.TrimSpace(code))
+	if _, ok := s.data.Workspaces[normCode]; !ok {
+		return ErrNotFound
+	}
+	delete(s.data.Workspaces, normCode)
+	delete(s.data.Notifications, normCode)
+	delete(s.data.PushSubscriptions, normCode)
+	s.saveLocked()
+	return nil
+}
+
+func (s *JSONFallbackStore) DeletePunches(_ context.Context, code string, ids []string) (int64, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	normCode := strings.ToUpper(strings.TrimSpace(code))
+	ws, ok := s.data.Workspaces[normCode]
+	if !ok {
+		return 0, ErrNotFound
+	}
+	if len(ids) == 0 {
+		deleted := int64(len(ws.LivePunches))
+		ws.LivePunches = []models.LivePunch{}
+		s.data.Workspaces[normCode] = ws
+		s.saveLocked()
+		return deleted, nil
+	}
+	idSet := make(map[string]struct{}, len(ids))
+	for _, id := range ids {
+		idSet[id] = struct{}{}
+	}
+	var kept []models.LivePunch
+	var deleted int64
+	for _, p := range ws.LivePunches {
+		if _, found := idSet[p.ID]; found {
+			deleted++
+		} else {
+			kept = append(kept, p)
+		}
+	}
+	ws.LivePunches = kept
+	s.data.Workspaces[normCode] = ws
+	s.saveLocked()
+	return deleted, nil
 }
 
 func (s *JSONFallbackStore) GetOrCreateVAPIDKeys(_ context.Context, gen func() (models.VAPIDKeys, error)) (models.VAPIDKeys, error) {

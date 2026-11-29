@@ -323,10 +323,14 @@ class AttendanceCalculator:
         cfg = salary_config or SalaryConfig()
 
         # Determine effective hourly rate for OT
-        if cfg.wage_type == "monthly":
+        if cfg.wage_type in ("monthly", "monthly_ot"):
             per_day_rate = cfg.base_rate / max(1, cfg.standard_monthly_days)
             per_hour_rate = per_day_rate / max(1.0, cfg.standard_hours_per_day)
-            # Days payable: regular working days
+            days_payable = sheet.regular_working_days
+            base_pay = round(per_day_rate * days_payable, 2)
+        elif cfg.wage_type in ("monthly_fixed", "monthly_no_ot"):
+            per_day_rate = cfg.base_rate / max(1, cfg.standard_monthly_days)
+            per_hour_rate = 0.0
             days_payable = sheet.regular_working_days
             base_pay = round(per_day_rate * days_payable, 2)
         elif cfg.wage_type == "daily":
@@ -339,11 +343,15 @@ class AttendanceCalculator:
             days_payable = sheet.regular_working_days
             base_pay = round(days_payable * cfg.standard_hours_per_day * per_hour_rate, 2)
 
-        ot_hourly_rate = round(per_hour_rate * cfg.ot_multiplier, 2)
-        total_ot_hours = round(sheet.total_ot_minutes / 60.0, 2)
+        if cfg.wage_type in ("monthly_fixed", "monthly_no_ot"):
+            ot_hourly_rate = 0.0
+            total_ot_hours = round(sheet.total_ot_minutes / 60.0, 2)
+            ot_pay = 0.0
+        else:
+            ot_hourly_rate = round(per_hour_rate * cfg.ot_multiplier, 2)
+            total_ot_hours = round(sheet.total_ot_minutes / 60.0, 2)
+            ot_pay = round(total_ot_hours * ot_hourly_rate, 2)
 
-        # If total OT is negative, it reduces the pay accordingly (or 0 if negative ot not allowed to deduct)
-        ot_pay = round(total_ot_hours * ot_hourly_rate, 2)
         gross_salary = round(base_pay + ot_pay, 2)
         net_payable = round(max(0.0, gross_salary - deductions), 2)
 

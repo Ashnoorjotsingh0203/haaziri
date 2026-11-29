@@ -525,9 +525,13 @@ func (c *AttendanceCalculator) CalculateSalary(sheet models.MonthlyAttendanceShe
 	var perHourRate, basePay float64
 
 	switch cfg.WageType {
-	case "monthly":
+	case "monthly", "monthly_ot":
 		perDayRate := cfg.BaseRate / float64(cfg.StandardMonthlyDays)
 		perHourRate = perDayRate / cfg.StandardHoursPerDay
+		basePay = round2(perDayRate * daysPayable)
+	case "monthly_fixed", "monthly_no_ot":
+		perDayRate := cfg.BaseRate / float64(cfg.StandardMonthlyDays)
+		perHourRate = 0.0
 		basePay = round2(perDayRate * daysPayable)
 	case "hourly":
 		perHourRate = cfg.BaseRate
@@ -538,9 +542,16 @@ func (c *AttendanceCalculator) CalculateSalary(sheet models.MonthlyAttendanceShe
 		basePay = round2(perDayRate * daysPayable)
 	}
 
-	otHourlyRate := round2(perHourRate * cfg.OTMultiplier)
-	totalOTHours := round2(float64(sheet.TotalOTMinutes) / 60.0)
-	otPay := round2(totalOTHours * otHourlyRate)
+	var otHourlyRate, totalOTHours, otPay float64
+	if cfg.WageType == "monthly_fixed" || cfg.WageType == "monthly_no_ot" {
+		otHourlyRate = 0.0
+		totalOTHours = round2(float64(sheet.TotalOTMinutes) / 60.0)
+		otPay = 0.0
+	} else {
+		otHourlyRate = round2(perHourRate * cfg.OTMultiplier)
+		totalOTHours = round2(float64(sheet.TotalOTMinutes) / 60.0)
+		otPay = round2(totalOTHours * otHourlyRate)
+	}
 	grossSalary := round2(basePay + otPay)
 	netPayable := round2(math.Max(0.0, grossSalary-cfg.Deductions))
 

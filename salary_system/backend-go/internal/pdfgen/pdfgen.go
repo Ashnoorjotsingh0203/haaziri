@@ -254,7 +254,7 @@ func GenerateAttendancePDF(in PDFInput) ([]byte, error) {
 		if idx < len(in.SalaryResults) {
 			sal := in.SalaryResults[idx]
 			unit := "day"
-			if sal.WageType == "monthly" {
+			if sal.WageType == "monthly" || sal.WageType == "monthly_ot" || sal.WageType == "monthly_no_ot" {
 				unit = "month"
 			} else if sal.WageType == "hourly" {
 				unit = "hr"

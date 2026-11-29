@@ -89,6 +89,8 @@ CREATE TABLE IF NOT EXISTS public.workers (
     hindi_name TEXT NOT NULL DEFAULT '',
     role TEXT NOT NULL DEFAULT 'Staff',
     daily_wage DOUBLE PRECISION NOT NULL DEFAULT 700.0,
+    monthly_salary DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    pay_type TEXT NOT NULL DEFAULT 'monthly_ot',
     pin_hash TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     UNIQUE (company_id, worker_id)

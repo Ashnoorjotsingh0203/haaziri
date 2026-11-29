@@ -102,3 +102,80 @@ func TestNightShiftAndLivePunchPairing(t *testing.T) {
 		t.Fatalf("expected '05:30 (next day)', got %q", sheet.Rows[0].ExitTimeDisplay)
 	}
 }
+
+func TestEmployeePayTypes(t *testing.T) {
+	rules := models.DefaultCompanyRules()
+	calc := New(rules)
+
+	sheet := models.MonthlyAttendanceSheet{
+		EmployeeName:       "Test Worker",
+		MonthYearLabel:     "October 2026",
+		RegularWorkingDays: 20,
+		TotalOTMinutes:     120, // 2 hours
+	}
+
+	// 1. Monthly with Overtime (Normal)
+	cfgMonthlyOT := models.SalaryConfig{
+		WageType:            "monthly_ot",
+		BaseRate:            26000.0, // 1000/day, 125/hr
+		StandardMonthlyDays: 26,
+		StandardHoursPerDay: 8.0,
+		OTMultiplier:        1.0,
+		CurrencySymbol:      "₹",
+	}
+	salOT := calc.CalculateSalary(sheet, cfgMonthlyOT)
+	if salOT.BasePay != 20000.0 {
+		t.Fatalf("expected BasePay 20000, got %v", salOT.BasePay)
+	}
+	if salOT.TotalOTHours != 2.0 {
+		t.Fatalf("expected 2 OT hours, got %v", salOT.TotalOTHours)
+	}
+	if salOT.OTPay != 250.0 {
+		t.Fatalf("expected OTPay 250 (2 hrs * 125), got %v", salOT.OTPay)
+	}
+	if salOT.GrossSalary != 20250.0 {
+		t.Fatalf("expected GrossSalary 20250, got %v", salOT.GrossSalary)
+	}
+
+	// 2. Monthly attendance only (No Overtime)
+	cfgMonthlyNoOT := models.SalaryConfig{
+		WageType:            "monthly_no_ot",
+		BaseRate:            26000.0,
+		StandardMonthlyDays: 26,
+		StandardHoursPerDay: 8.0,
+		OTMultiplier:        1.0,
+		CurrencySymbol:      "₹",
+	}
+	salNoOT := calc.CalculateSalary(sheet, cfgMonthlyNoOT)
+	if salNoOT.BasePay != 20000.0 {
+		t.Fatalf("expected BasePay 20000, got %v", salNoOT.BasePay)
+	}
+	if salNoOT.OTPay != 0.0 {
+		t.Fatalf("expected OTPay 0, got %v", salNoOT.OTPay)
+	}
+	if salNoOT.GrossSalary != 20000.0 {
+		t.Fatalf("expected GrossSalary 20000, got %v", salNoOT.GrossSalary)
+	}
+
+	// 3. Hourly basis
+	cfgHourly := models.SalaryConfig{
+		WageType:            "hourly",
+		BaseRate:            100.0, // 100/hr
+		StandardMonthlyDays: 26,
+		StandardHoursPerDay: 8.0,
+		OTMultiplier:        1.5,
+		CurrencySymbol:      "₹",
+	}
+	salHourly := calc.CalculateSalary(sheet, cfgHourly)
+	// 20 days * 8 hrs * 100 = 16000 base pay
+	if salHourly.BasePay != 16000.0 {
+		t.Fatalf("expected BasePay 16000, got %v", salHourly.BasePay)
+	}
+	// 2 hrs * 100 * 1.5 = 300 OT pay
+	if salHourly.OTPay != 300.0 {
+		t.Fatalf("expected OTPay 300, got %v", salHourly.OTPay)
+	}
+	if salHourly.GrossSalary != 16300.0 {
+		t.Fatalf("expected GrossSalary 16300, got %v", salHourly.GrossSalary)
+	}
+}

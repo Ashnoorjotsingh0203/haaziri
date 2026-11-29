@@ -24,6 +24,8 @@ class WorkerProfile:
     name: str                        # e.g., "Ramesh Kumar"
     hindi_name: str                  # e.g., "रमेश कुमार"
     daily_wage: float = 700.0
+    monthly_salary: float = 0.0
+    pay_type: str = "monthly_ot"     # "monthly_ot", "monthly_no_ot", "hourly"
     role: str = "Machine Operator"
 
 @dataclass

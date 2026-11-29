@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -16,6 +17,7 @@ import (
 	"testing"
 
 	salarysystem "haaziri/salary_system"
+	"haaziri/salary_system/backend-go/internal/models"
 	"haaziri/salary_system/backend-go/internal/notifier"
 	"haaziri/salary_system/backend-go/internal/store"
 	"haaziri/salary_system/backend-go/internal/supabase"
@@ -786,5 +788,199 @@ func TestWorkerCannotAccessOwnerConsoleOrPastAttendance(t *testing.T) {
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected 200 for owner %s %s, got %d: %s", tc.method, tc.path, rec.Code, rec.Body.String())
 		}
+	}
+}
+
+func TestDeletePunchesAndWorkspace(t *testing.T) {
+	h := newTestHandler(t)
+
+	// Create workspace
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/workspaces", strings.NewReader(`{"company_name":"Test Corp"}`)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("create failed: %s", rec.Body.String())
+	}
+	var created struct {
+		Workspace struct {
+			CompanyID string `json:"company_id"`
+		} `json:"workspace"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &created)
+	code := created.Workspace.CompanyID
+
+	// Add worker
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/workspaces/"+code+"/workers", strings.NewReader(`{"worker_id":"101","name":"Worker 101"}`)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("add worker failed: %s", rec.Body.String())
+	}
+
+	// Record punch
+	form := url.Values{
+		"company_code": {code},
+		"worker_id":    {"101"},
+		"punch_type":   {"IN"},
+		"latitude":     {"28.5355"},
+		"longitude":    {"77.2732"},
+	}
+	req := httptest.NewRequest(http.MethodPost, "/api/worker/punch", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("punch failed: %s", rec.Body.String())
+	}
+
+	// Delete punches
+	delPunchesReq := httptest.NewRequest(http.MethodDelete, "/api/workspaces/"+code+"/punches", strings.NewReader(`{"ids":[]}`))
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, delPunchesReq)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("delete punches failed: %s", rec.Body.String())
+	}
+
+	// Delete workspace
+	delWsReq := httptest.NewRequest(http.MethodDelete, "/api/workspaces/"+code, nil)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, delWsReq)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("delete workspace failed: %s", rec.Body.String())
+	}
+
+	// Verify workspace is gone
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/workspaces/"+code, nil))
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 after delete, got %d", rec.Code)
+	}
+}
+
+func TestWorkerPayTypesAndMonthlySalary(t *testing.T) {
+	st := store.NewJSONFallbackStore("")
+	srv := NewServer(ServerConfig{
+		BaseDir:    "",
+		EmbeddedFS: salarysystem.EmbeddedFS,
+	}, st, supabase.NewClient("", "", ""))
+	h := srv.Handler()
+
+	// 1. Create company
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/workspaces", strings.NewReader(`{"company_name":"Pay Test Co"}`)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("create workspace failed: %s", rec.Body.String())
+	}
+	var created struct {
+		Workspace struct {
+			CompanyID string `json:"company_id"`
+		} `json:"workspace"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &created)
+	code := created.Workspace.CompanyID
+
+	// 2. Add Worker 1: Monthly + OT (Normal)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/workspaces/"+code+"/workers", strings.NewReader(`{
+		"worker_id":"101",
+		"name":"Worker One",
+		"monthly_salary":26000,
+		"pay_type":"monthly_ot"
+	}`)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("add worker 1 failed: %s", rec.Body.String())
+	}
+
+	// 3. Add Worker 2: Monthly attendance only (No OT)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/workspaces/"+code+"/workers", strings.NewReader(`{
+		"worker_id":"102",
+		"name":"Worker Two",
+		"monthly_salary":26000,
+		"pay_type":"monthly_no_ot"
+	}`)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("add worker 2 failed: %s", rec.Body.String())
+	}
+
+	// 4. Add Worker 3: Hourly basis
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/workspaces/"+code+"/workers", strings.NewReader(`{
+		"worker_id":"103",
+		"name":"Worker Three",
+		"monthly_salary":100,
+		"pay_type":"hourly"
+	}`)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("add worker 3 failed: %s", rec.Body.String())
+	}
+
+	// 5. Query workspace and verify workers have correct pay type and monthly salary
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/workspaces/"+code, nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("get workspace failed: %s", rec.Body.String())
+	}
+	var wsResp struct {
+		Workspace struct {
+			Workers []models.WorkerProfile `json:"workers"`
+		} `json:"workspace"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &wsResp)
+	if len(wsResp.Workspace.Workers) != 3 {
+		t.Fatalf("expected 3 workers, got %d", len(wsResp.Workspace.Workers))
+	}
+	w1 := wsResp.Workspace.Workers[0]
+	if w1.MonthlySalary != 26000 || w1.PayType != "monthly_ot" {
+		t.Fatalf("worker 1 unexpected: %+v", w1)
+	}
+	w2 := wsResp.Workspace.Workers[1]
+	if w2.MonthlySalary != 26000 || w2.PayType != "monthly_no_ot" {
+		t.Fatalf("worker 2 unexpected: %+v", w2)
+	}
+	w3 := wsResp.Workspace.Workers[2]
+	if w3.MonthlySalary != 100 || w3.PayType != "hourly" {
+		t.Fatalf("worker 3 unexpected: %+v", w3)
+	}
+
+	// 6. Calculate batch with raw punches for all 3 workers (08:30 to 19:00 -> 8h net + 2h OT)
+	rawPunches := "Worker One\n2026-10-01 08:30 19:00\n\nWorker Two\n2026-10-01 08:30 19:00\n\nWorker Three\n2026-10-01 08:30 19:00"
+	calcReq := httptest.NewRequest(http.MethodPost, "/api/calculate-batch", strings.NewReader(fmt.Sprintf(`{
+		"company_code": %q,
+		"year": 2026,
+		"month": 10,
+		"raw_punch_text": %q
+	}`, code, rawPunches)))
+	calcReq.Header.Set("Content-Type", "application/json")
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, calcReq)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("calculate batch failed: %s", rec.Body.String())
+	}
+	var calcOut struct {
+		Employees []struct {
+			EmployeeName string              `json:"employee_name"`
+			Salary       models.SalaryResult `json:"salary"`
+		} `json:"employees"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &calcOut)
+	if len(calcOut.Employees) != 3 {
+		t.Fatalf("expected 3 employee calculations, got %d", len(calcOut.Employees))
+	}
+
+	// Worker One (Monthly + OT): basePay = 26000/26 * 1 = 1000, OT pay > 0
+	sal1 := calcOut.Employees[0].Salary
+	if sal1.WageType != "monthly_ot" || sal1.BasePay != 1000.0 || sal1.OTPay <= 0 {
+		t.Fatalf("unexpected salary for Worker One: %+v", sal1)
+	}
+
+	// Worker Two (Monthly No OT): basePay = 1000, OT pay must be 0
+	sal2 := calcOut.Employees[1].Salary
+	if sal2.WageType != "monthly_no_ot" || sal2.BasePay != 1000.0 || sal2.OTPay != 0.0 || sal2.GrossSalary != 1000.0 {
+		t.Fatalf("unexpected salary for Worker Two (should have zero OT): %+v", sal2)
+	}
+
+	// Worker Three (Hourly): basePay = 1 day * 8h * 100 = 800, OT pay > 0
+	sal3 := calcOut.Employees[2].Salary
+	if sal3.WageType != "hourly" || sal3.BasePay != 800.0 || sal3.OTPay <= 0 {
+		t.Fatalf("unexpected salary for Worker Three: %+v", sal3)
 	}
 }
