@@ -4,33 +4,44 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Haaziri — Payroll & Attendance Workspace</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16x16.png">
+  <link rel="shortcut icon" href="/assets/favicon.ico">
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0F5248">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Manrope:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet">
   <script src="vendor/lucide.min.js"></script>
   <style>
     :root {
-      --canvas: #F4F5F7;
+      --canvas: #F2F4F2;
       --surface: #FFFFFF;
-      --recessed: #EEF1F6;
-      --border: #D4DCE6;
-      --border-strong: #B4C0D0;
-      --ink: #0F172A;
-      --ink-muted: #475569;
-      --ink-subtle: #64748B;
-      --navy: #162C46;
-      --navy-hover: #102238;
-      --amber: #D97706;
+      --surface-tint: #F7FAF8;
+      --recessed: #E7ECE8;
+      --border: #D4DCD6;
+      --border-strong: #B6C4BA;
+      --ink: #111A18;
+      --ink-muted: #4A5955;
+      --ink-subtle: #667570;
+      --spruce: #0F5248;
+      --spruce-hover: #0A3D35;
+      --spruce-deep: #092B26;
+      --spruce-soft: #E6F2EF;
+      --copper: #C46A1A;
+      --amber-light: #F59E0B;
       --emerald: #15803D;
       --emerald-bg: #ECFDF5;
-      --crimson: #DC2626;
+      --crimson: #C81E1E;
       --sunday-bg: #FADBD8;
       --holiday-bg: #D6EAF8;
       --missing-bg: #FFF2CC;
       --total-bg: #E8E8E8;
-      --font-display: 'Bricolage Grotesque', 'Noto Sans Devanagari', sans-serif;
-      --font-sans: 'IBM Plex Sans', 'Noto Sans Devanagari', sans-serif;
-      --font-mono: 'IBM Plex Mono', monospace;
+      --font-display: 'Sora', 'Noto Sans Devanagari', sans-serif;
+      --font-sans: 'Manrope', 'Noto Sans Devanagari', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
     }
 
     *, *::before, *::after { box-sizing: border-box; }
@@ -47,7 +58,7 @@
 
     h1, h2, h3, .font-display {
       font-family: var(--font-display);
-      letter-spacing: -0.02em;
+      letter-spacing: -0.025em;
       margin: 0;
     }
 
@@ -56,10 +67,276 @@
       font-variant-numeric: tabular-nums;
     }
 
-    .container {
+    /* App Shell Layout (Desktop Sidebar Rail + Workspace Main) */
+    .app-shell {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      min-height: 100vh;
+    }
+
+    @media (min-width: 1080px) {
+      .app-shell {
+        grid-template-columns: 272px minmax(0, 1fr);
+      }
+    }
+
+    /* Left Sidebar Rail */
+    .app-sidebar {
+      background-color: var(--spruce-deep);
+      color: #F4F7F5;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border-right: 1px solid rgba(255, 255, 255, 0.08);
+      min-width: 0;
+    }
+
+    @media (min-width: 1080px) {
+      .app-sidebar {
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        overflow-y: auto;
+      }
+    }
+
+    .sidebar-top {
+      padding: 18px 16px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .sidebar-head-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: #FFFFFF;
+    }
+
+    .brand-name {
+      font-family: var(--font-display);
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+    }
+
+    /* Workspace Switcher inside Sidebar */
+    .workspace-switcher {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .workspace-switcher select {
+      width: 100%;
+      height: 36px;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      color: #FFFFFF;
+      background-color: rgba(9, 43, 38, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 8px;
+      padding: 0 26px 0 10px;
+      text-overflow: ellipsis;
+      cursor: pointer;
+    }
+    .workspace-switcher select option {
+      background-color: #FFFFFF;
+      color: var(--ink);
+    }
+    .workspace-switcher select:focus {
+      outline: none;
+      border-color: var(--amber-light);
+    }
+
+    .btn-sidebar-add {
+      width: 100%;
+      height: 33px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.08);
+      color: #E6F2EF;
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 140ms ease, border-color 140ms ease;
+    }
+    .btn-sidebar-add:hover {
+      background: rgba(255, 255, 255, 0.16);
+      border-color: rgba(255, 255, 255, 0.32);
+    }
+
+    /* Navigation Tabs (Vertical on desktop, horizontal bar on mobile) */
+    .subnav {
+      padding: 0 12px 12px;
+    }
+
+    .tab-row {
+      display: flex;
+      flex-direction: row;
+      gap: 6px;
+      overflow-x: auto;
+    }
+
+    @media (min-width: 1080px) {
+      .subnav { padding: 4px 12px; }
+      .tab-row {
+        flex-direction: column;
+        overflow-x: visible;
+      }
+    }
+
+    .tab-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 13px;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 10px;
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      font-weight: 500;
+      color: #B8CBC5;
+      cursor: pointer;
+      white-space: nowrap;
+      text-align: left;
+      transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+    }
+    .tab-btn:hover {
+      color: #FFFFFF;
+      background-color: rgba(255, 255, 255, 0.08);
+    }
+    .tab-btn.active {
+      background-color: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.18);
+      color: #FFFFFF;
+      font-weight: 600;
+    }
+    .tab-btn.active i, .tab-btn.active svg {
+      color: var(--amber-light);
+    }
+
+    .sidebar-footer {
+      padding: 12px 16px 18px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    @media (max-width: 1079px) {
+      .sidebar-footer {
+        display: none;
+      }
+    }
+
+    .btn-auth-rail {
+      width: 100%;
+      height: 38px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 9px;
+      padding: 0 12px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.08);
+      color: #FFFFFF;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .btn-auth-rail:hover { background: rgba(255, 255, 255, 0.15); }
+
+    /* Main Workspace Column */
+    .app-main {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    /* Top Command Bar */
+    .topbar {
+      background-color: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 35;
+    }
+
+    .topbar-inner {
       max-width: 1240px;
       margin: 0 auto;
-      padding: 0 24px;
+      padding: 10px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 62px;
+    }
+
+    .topbar-context {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .topbar-ws-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background-color: var(--spruce-soft);
+      color: var(--spruce);
+      font-size: 12.5px;
+      font-weight: 700;
+      max-width: 100%;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-left: auto;
+    }
+
+    /* Mobile auth fallback visible when sidebar footer is hidden */
+    .mobile-auth-wrap {
+      display: inline-flex;
+    }
+    @media (min-width: 1080px) {
+      .mobile-auth-wrap { display: none; }
     }
 
     /* Buttons */
@@ -71,102 +348,45 @@
       height: 36px;
       font-family: var(--font-sans);
       font-size: 13px;
-      font-weight: 500;
-      padding: 0 13px;
-      border-radius: 7px;
+      font-weight: 600;
+      padding: 0 14px;
+      border-radius: 9px;
       border: 1px solid transparent;
       cursor: pointer;
       text-decoration: none;
       white-space: nowrap;
-      transition: background-color 140ms ease, border-color 140ms ease;
+      transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease, transform 80ms ease;
     }
-    .btn:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
-    .btn-primary { background-color: var(--navy); color: #FFFFFF; }
-    .btn-primary:hover { background-color: var(--navy-hover); }
-    .btn-secondary { background-color: var(--surface); color: var(--ink); border-color: var(--border-strong); }
-    .btn-secondary:hover { background-color: var(--recessed); }
-    .btn-sm { height: 31px; padding: 0 10px; font-size: 12px; }
-    .btn-danger-ghost { background: transparent; color: var(--crimson); padding: 0 10px; height: 31px; }
-    .btn-danger-ghost:hover { background: #FEF2F2; }
-
-    /* Top Header */
-    .topbar {
+    .btn:active { transform: translateY(1px); }
+    .btn:focus-visible { outline: 2px solid var(--spruce); outline-offset: 2px; }
+    .btn-primary {
+      background-color: var(--spruce);
+      color: #FFFFFF;
+      box-shadow: 0 4px 12px -4px rgba(15, 82, 72, 0.4);
+    }
+    .btn-primary:hover { background-color: var(--spruce-hover); }
+    .btn-secondary {
       background-color: var(--surface);
-      border-bottom: 1px solid var(--border);
-      position: relative;
-      z-index: 40;
-    }
-    @media (min-width: 1120px) {
-      .topbar { position: sticky; top: 0; }
-    }
-
-    .topbar-inner {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      min-height: 60px;
-      padding: 10px 0;
-    }
-
-    .topbar-left {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      flex-wrap: wrap;
-    }
-
-    .brand {
-      display: inline-flex;
-      align-items: center;
-      gap: 9px;
-      text-decoration: none;
       color: var(--ink);
+      border-color: var(--border-strong);
     }
-    .brand-name {
-      font-family: var(--font-display);
-      font-size: 19px;
-      font-weight: 700;
+    .btn-secondary:hover {
+      background-color: var(--surface-tint);
+      border-color: var(--spruce);
+      color: var(--spruce);
     }
-
-    .workspace-switcher {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding-left: 14px;
-      border-left: 1px solid var(--border);
-    }
-
-    .workspace-switcher select {
-      height: 36px;
-      font-family: var(--font-sans);
-      font-size: 13px;
-      font-weight: 500;
-      color: var(--ink);
-      background-color: var(--recessed);
-      border: 1px solid var(--border-strong);
-      border-radius: 7px;
-      padding: 0 26px 0 10px;
-      max-width: 265px;
-      text-overflow: ellipsis;
-    }
-
-    .topbar-right {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
+    .btn-sm { height: 32px; padding: 0 11px; font-size: 12px; border-radius: 8px; }
+    .btn-danger-ghost { background: transparent; color: var(--crimson); padding: 0 10px; height: 32px; border-radius: 8px; }
+    .btn-danger-ghost:hover { background: #FEF2F2; }
 
     .lang-toggle {
       display: inline-flex;
       align-items: center;
       height: 36px;
       padding: 3px;
-      background-color: var(--recessed);
+      background-color: var(--canvas);
       border: 1px solid var(--border);
-      border-radius: 7px;
+      border-radius: 9px;
     }
     .lang-toggle button {
       border: none;
@@ -174,70 +394,64 @@
       color: var(--ink-muted);
       font-family: var(--font-sans);
       font-size: 12px;
-      font-weight: 500;
+      font-weight: 600;
       padding: 5px 10px;
-      border-radius: 4px;
+      border-radius: 6px;
       cursor: pointer;
+      transition: background-color 140ms ease, color 140ms ease;
     }
     .lang-toggle button.active {
-      background-color: var(--surface);
-      color: var(--ink);
-      box-shadow: 0 1px 2px rgba(17, 24, 39, 0.08);
+      background-color: var(--spruce);
+      color: #FFFFFF;
     }
 
-    /* Subnav Tabs */
-    .subnav {
-      background-color: var(--surface);
-      border-bottom: 1px solid var(--border);
-    }
-
-    .tab-row {
-      display: flex;
-      gap: 6px;
-      overflow-x: auto;
-    }
-
-    .tab-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 12px 16px;
-      background: transparent;
-      border: none;
-      border-bottom: 2px solid transparent;
-      font-family: var(--font-sans);
-      font-size: 14px;
-      font-weight: 500;
-      color: var(--ink-muted);
-      cursor: pointer;
-      white-space: nowrap;
-    }
-    .tab-btn:hover { color: var(--ink); }
-    .tab-btn.active {
-      color: var(--navy);
-      border-bottom-color: var(--navy);
-      font-weight: 600;
+    .container {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 0 24px;
     }
 
     /* Main Content */
     .workspace-body {
-      padding: 24px 0 56px;
+      padding: 24px 24px 60px;
+      max-width: 1240px;
+      width: 100%;
+      margin: 0 auto;
     }
 
-    .tab-panel { display: none; }
-    .tab-panel.active { display: block; }
+    @media (max-width: 640px) {
+      .workspace-body { padding: 14px 12px 48px; }
+      .topbar-inner { padding: 10px 12px; gap: 8px; }
+      .topbar-context { display: none; }
+      .topbar-right { width: 100%; justify-content: space-between; margin-left: 0; gap: 6px; }
+      .topbar-right .btn { padding: 0 10px; font-size: 12px; height: 34px; }
+      .panel-header { padding: 12px 14px; }
+      .panel-body { padding: 14px; }
+      .summary-cell { padding: 12px 13px; }
+      .summary-value { font-size: 18px; }
+      .a4-header { padding: 16px 14px 14px; }
+    }
+
+    .tab-panel { display: none; min-width: 0; }
+    .tab-panel.active { display: block; animation: panelIn 160ms ease; }
+    @keyframes panelIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
 
     /* Structural Panels */
     .panel {
       background-color: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 8px;
+      border-radius: 14px;
       overflow: hidden;
+      min-width: 0;
+      box-shadow: 0 6px 18px -14px rgba(17, 26, 24, 0.14);
     }
 
     .panel-header {
       padding: 14px 18px;
-      background-color: #FAFBFD;
+      background-color: var(--surface-tint);
       border-bottom: 1px solid var(--border);
       display: flex;
       flex-wrap: wrap;
@@ -247,12 +461,16 @@
     }
 
     .panel-title {
+      font-family: var(--font-display);
       font-size: 14px;
       font-weight: 600;
       color: var(--ink);
       display: flex;
       align-items: center;
       gap: 8px;
+    }
+    .panel-title i, .panel-title svg {
+      color: var(--spruce);
     }
 
     .panel-body {
@@ -262,14 +480,14 @@
     /* Form Controls */
     .form-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
       gap: 14px;
     }
 
     .field label {
       display: block;
       font-size: 12px;
-      font-weight: 500;
+      font-weight: 600;
       color: var(--ink-muted);
       margin-bottom: 5px;
     }
@@ -284,8 +502,9 @@
       color: var(--ink);
       background-color: var(--surface);
       border: 1px solid var(--border-strong);
-      border-radius: 7px;
-      min-height: 36px;
+      border-radius: 8px;
+      min-height: 37px;
+      transition: border-color 140ms ease, box-shadow 140ms ease;
     }
 
     .field input.mono, .field textarea.mono {
@@ -294,19 +513,20 @@
 
     .field input:focus, .field select:focus, .field textarea:focus {
       outline: none;
-      border-color: var(--navy);
-      box-shadow: 0 0 0 2px rgba(22, 44, 70, 0.12);
+      border-color: var(--spruce);
+      box-shadow: 0 0 0 3px rgba(15, 82, 72, 0.14);
     }
 
     .gate-split-grid {
       display: grid;
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
       gap: 20px;
       align-items: start;
     }
+    .gate-split-grid > * { min-width: 0; }
     @media (min-width: 960px) {
       .gate-split-grid {
-        grid-template-columns: 380px 1fr;
+        grid-template-columns: 380px minmax(0, 1fr);
       }
     }
 
@@ -318,73 +538,79 @@
     /* Intake Grid */
     .intake-grid {
       display: grid;
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
       gap: 18px;
       margin-bottom: 20px;
     }
+    .intake-grid > * { min-width: 0; }
 
-    @media (min-width: 900px) {
+    @media (min-width: 920px) {
       .intake-grid {
         grid-template-columns: 7fr 5fr;
       }
     }
 
     .upload-drop {
-      border: 1px dashed var(--border-strong);
-      border-radius: 6px;
-      padding: 12px 14px;
-      background-color: #FAFBFD;
+      border: 1.5px dashed var(--border-strong);
+      border-radius: 10px;
+      padding: 13px 15px;
+      background-color: var(--surface-tint);
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      margin-bottom: 12px;
+      margin-bottom: 14px;
+      transition: border-color 150ms ease, background-color 150ms ease;
+    }
+    .upload-drop.drag-over {
+      border-color: var(--spruce);
+      background-color: var(--spruce-soft);
     }
 
     /* Summary Ledger Strip */
     .summary-strip {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      background-color: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 8px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
       margin-bottom: 20px;
-      overflow: hidden;
     }
 
-    @media (min-width: 768px) {
-      .summary-strip { grid-template-columns: repeat(4, 1fr); }
+    @media (min-width: 780px) {
+      .summary-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
     }
 
     .summary-cell {
-      padding: 14px 18px;
-      border-bottom: 1px solid var(--border);
-      border-right: 1px solid var(--border);
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 15px 18px;
+      transition: border-color 140ms ease;
     }
-    .summary-cell:nth-child(even) { border-right: none; }
-    @media (min-width: 768px) {
-      .summary-cell { border-bottom: none; border-right: 1px solid var(--border) !important; }
-      .summary-cell:last-child { border-right: none !important; }
+    .summary-cell:nth-child(4) {
+      border-top-color: var(--emerald);
+      background-color: #F4FBF7;
     }
 
     .summary-label {
       font-size: 12px;
+      font-weight: 600;
       color: var(--ink-muted);
-      margin-bottom: 4px;
+      margin-bottom: 5px;
     }
 
     .summary-value {
       font-family: var(--font-mono);
       font-size: 22px;
-      font-weight: 600;
+      font-weight: 700;
       color: var(--ink);
     }
 
     .summary-sub {
       font-size: 12px;
       color: var(--ink-subtle);
-      margin-top: 2px;
+      margin-top: 3px;
     }
 
     /* Employee Pill Switcher */
@@ -394,7 +620,11 @@
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      margin-bottom: 14px;
+      margin-bottom: 16px;
+      padding: 10px 14px;
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
     }
 
     .emp-tabs {
@@ -404,18 +634,24 @@
     }
 
     .emp-pill {
-      padding: 6px 12px;
-      border-radius: 6px;
+      padding: 7px 13px;
+      border-radius: 8px;
       border: 1px solid var(--border-strong);
-      background-color: var(--surface);
+      background-color: var(--surface-tint);
       color: var(--ink-muted);
+      font-family: var(--font-sans);
       font-size: 13px;
-      font-weight: 500;
+      font-weight: 600;
       cursor: pointer;
+      transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+    }
+    .emp-pill:hover {
+      border-color: var(--spruce);
+      color: var(--spruce);
     }
     .emp-pill.active {
-      background-color: var(--navy);
-      border-color: var(--navy);
+      background-color: var(--spruce);
+      border-color: var(--spruce);
       color: #FFFFFF;
     }
 
@@ -423,13 +659,17 @@
     .a4-sheet {
       background-color: #FFFFFF;
       border: 1px solid var(--border-strong);
-      border-radius: 8px;
+      border-radius: 14px;
       overflow: hidden;
-      box-shadow: 0 8px 24px -10px rgba(31, 58, 95, 0.12);
+      min-width: 0;
+      max-width: 100%;
+      box-shadow:
+        0 18px 40px -22px rgba(9, 43, 38, 0.22),
+        0 2px 6px rgba(17, 26, 24, 0.04);
     }
 
     .a4-header {
-      padding: 20px 24px 16px;
+      padding: 22px 24px 16px;
       border-bottom: 1px solid var(--border);
       background-color: #FFFFFF;
     }
@@ -451,10 +691,10 @@
     }
 
     .logo-box {
-      width: 42px;
-      height: 42px;
-      border-radius: 6px;
-      background-color: var(--navy);
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      background-color: var(--spruce);
       color: #FFFFFF;
       display: flex;
       align-items: center;
@@ -479,7 +719,7 @@
       font-size: 20px;
       font-weight: 700;
       letter-spacing: 0.02em;
-      color: #0F172A;
+      color: var(--ink);
     }
     .sheet-meta-line {
       font-size: 13px;
@@ -487,7 +727,7 @@
       margin-top: 4px;
     }
 
-    /* Official Sheet Table */
+    /* Official Sheet Table (Preserves exact PDF output palette inside the A4 preview) */
     .sheet-table {
       width: 100%;
       border-collapse: collapse;
@@ -498,7 +738,7 @@
       background-color: #1F3A5F;
       color: #FFFFFF;
       font-weight: 600;
-      padding: 9px 12px;
+      padding: 10px 12px;
       text-align: left;
       border-right: 1px solid rgba(255, 255, 255, 0.14);
     }
@@ -521,7 +761,7 @@
 
     .sheet-footer-legend {
       padding: 14px 20px;
-      background-color: #F8FAFC;
+      background-color: var(--surface-tint);
       border-top: 1px solid var(--border);
       font-size: 12px;
       color: var(--ink-muted);
@@ -543,17 +783,17 @@
     .swatch {
       width: 13px;
       height: 13px;
-      border-radius: 2px;
+      border-radius: 3px;
       border: 1px solid rgba(0, 0, 0, 0.18);
       display: inline-block;
     }
 
     .payroll-slip-bar {
-      padding: 12px 20px;
-      background-color: var(--emerald-bg);
-      border-top: 1px solid #A7F3D0;
+      padding: 13px 20px;
+      background-color: var(--spruce-soft);
+      border-top: 1px solid #B7DDD3;
       font-size: 13px;
-      color: #065F46;
+      color: var(--spruce-deep);
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -569,47 +809,81 @@
     }
     .data-table th {
       text-align: left;
-      padding: 8px 10px;
+      padding: 9px 10px;
       border-bottom: 1px solid var(--border-strong);
       color: var(--ink-muted);
       font-weight: 600;
       font-size: 12px;
     }
     .data-table td {
-      padding: 8px 10px;
+      padding: 9px 10px;
       border-bottom: 1px solid var(--border);
     }
 
-    /* Switch / Checkbox rows */
+    /* Accessible Interactive Toggle Switches */
     .check-row {
       display: flex;
       align-items: center;
       gap: 10px;
       padding: 8px 0;
       font-size: 13px;
+      font-weight: 500;
+      color: var(--ink);
       cursor: pointer;
     }
-    .check-row input {
+    .check-row input[type="checkbox"] {
+      appearance: none;
+      -webkit-appearance: none;
+      position: relative;
+      width: 38px;
+      height: 22px;
+      border-radius: 999px;
+      background-color: var(--border-strong);
+      border: none;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color 150ms ease;
+    }
+    .check-row input[type="checkbox"]::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
       width: 16px;
       height: 16px;
-      accent-color: var(--navy);
+      border-radius: 50%;
+      background-color: #FFFFFF;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+      transition: transform 150ms ease;
+    }
+    .check-row input[type="checkbox"]:checked {
+      background-color: var(--spruce);
+    }
+    .check-row input[type="checkbox"]:checked::after {
+      transform: translateX(16px);
+    }
+    .check-row input[type="checkbox"]:focus-visible {
+      outline: 2px solid var(--spruce);
+      outline-offset: 2px;
     }
 
     .tag-chip {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 4px 10px;
-      background-color: var(--holiday-bg);
-      color: #1B4F72;
-      border-radius: 4px;
+      padding: 5px 10px;
+      background-color: var(--spruce-soft);
+      color: var(--spruce-deep);
+      border: 1px solid #B7DDD3;
+      border-radius: 7px;
       font-family: var(--font-mono);
       font-size: 12px;
+      font-weight: 600;
     }
     .tag-chip button {
       border: none;
       background: transparent;
-      color: #1B4F72;
+      color: var(--spruce);
       cursor: pointer;
       padding: 0;
       display: inline-flex;
@@ -617,8 +891,8 @@
 
     /* QR Signboard */
     .qr-signboard {
-      border: 1px solid var(--border-strong);
-      border-radius: 8px;
+      border: 1.5px solid var(--border-strong);
+      border-radius: 12px;
       padding: 24px;
       text-align: center;
       background-color: #FFFFFF;
@@ -627,7 +901,7 @@
       display: inline-block;
       padding: 12px;
       border: 1px solid var(--border);
-      border-radius: 6px;
+      border-radius: 10px;
       background-color: #FFFFFF;
       margin: 14px 0;
     }
@@ -636,7 +910,8 @@
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(17, 24, 39, 0.5);
+      background: rgba(9, 43, 38, 0.54);
+      backdrop-filter: blur(4px);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -647,632 +922,989 @@
     .modal-card {
       background: var(--surface);
       border: 1px solid var(--border-strong);
-      border-radius: 8px;
+      border-radius: 16px;
       max-width: 440px;
       width: 100%;
-      padding: 22px;
-      box-shadow: 0 20px 40px -12px rgba(17, 24, 39, 0.25);
+      padding: 24px;
+      box-shadow: 0 24px 48px -16px rgba(9, 43, 38, 0.35);
     }
 
     .toast {
       position: fixed;
-      bottom: 20px;
-      right: 20px;
-      background-color: var(--ink);
+      bottom: 22px;
+      right: 22px;
+      background-color: var(--spruce-deep);
       color: #FFFFFF;
-      padding: 10px 16px;
-      border-radius: 6px;
+      padding: 11px 18px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
       font-size: 13px;
+      font-weight: 600;
       display: none;
       align-items: center;
-      gap: 8px;
+      gap: 9px;
+      box-shadow: 0 12px 28px -8px rgba(9, 43, 38, 0.45);
       z-index: 70;
     }
     .toast.show { display: inline-flex; }
 
+    /* Owner Notification Bell, Popover & Unignorable Alert Stack */
+    .notif-wrap {
+      position: relative;
+      display: inline-flex;
+    }
+    .notif-bell-btn {
+      position: relative;
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      border-radius: 9px;
+    }
+    .notif-badge {
+      position: absolute;
+      top: -5px;
+      right: -5px;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background-color: var(--crimson);
+      color: #FFFFFF;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 2px 6px rgba(200, 30, 30, 0.35);
+    }
+    .notif-badge.pulse {
+      animation: notifPulse 1.8s ease-in-out infinite;
+    }
+    @keyframes notifPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.12); }
+    }
+    .notif-popover {
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      width: 370px;
+      max-width: calc(100vw - 24px);
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      box-shadow: 0 20px 44px -16px rgba(9, 43, 38, 0.34);
+      z-index: 65;
+      overflow: hidden;
+    }
+    .notif-popover-hdr {
+      padding: 12px 14px;
+      background: var(--surface-tint);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .notif-popover-list {
+      max-height: 330px;
+      overflow-y: auto;
+    }
+    .notif-item {
+      display: flex;
+      gap: 10px;
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      transition: background-color 120ms ease;
+    }
+    .notif-item:hover { background: var(--surface-tint); }
+    .notif-item.unread { background: #F0FAF7; }
+    .notif-type-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      flex-shrink: 0;
+      height: fit-content;
+      margin-top: 2px;
+    }
+    .notif-type-in { background: #DCFCE7; color: #15803D; }
+    .notif-type-out { background: #FEE2E2; color: #C81E1E; }
+    .notif-type-test { background: #FEF3C7; color: #92400E; }
+
+    .push-nudge-bar {
+      margin-bottom: 16px;
+      padding: 11px 16px;
+      border-radius: 12px;
+      background: linear-gradient(90deg, #E6F2EF 0%, #F4FBF7 100%);
+      border: 1px solid #99CFC1;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 13px;
+      color: var(--spruce-deep);
+    }
+
+    .live-alert-stack {
+      position: fixed;
+      top: 74px;
+      right: 20px;
+      width: 360px;
+      max-width: calc(100vw - 24px);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 75;
+      pointer-events: none;
+    }
+    .live-alert-card {
+      pointer-events: auto;
+      background: #092B26;
+      color: #FFFFFF;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-left: 5px solid #22C55E;
+      border-radius: 12px;
+      padding: 13px 14px;
+      box-shadow: 0 20px 38px -12px rgba(9, 43, 38, 0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      animation: panelIn 180ms ease;
+    }
+    .live-alert-card.out { border-left-color: #EF4444; }
+    .live-alert-card.test { border-left-color: #F59E0B; }
+
+    @media (max-width: 640px) {
+      .notif-popover {
+        position: fixed;
+        top: 64px;
+        right: 12px;
+        left: 12px;
+        width: auto;
+      }
+    }
+
     @media print {
-      .topbar, .subnav, .intake-grid, .summary-strip, .emp-bar, .no-print { display: none !important; }
+      .app-sidebar, .topbar, .subnav, .intake-grid, .summary-strip, .emp-bar, .no-print, .live-alert-stack, .push-nudge-bar { display: none !important; }
+      .app-shell { display: block; }
+      .workspace-body { padding: 0; max-width: none; }
       body { background: #FFFFFF; }
-      .a4-sheet { border: none; box-shadow: none; }
+      .a4-sheet { border: none; box-shadow: none; border-radius: 0; }
       @page { size: A4 portrait; margin: 6mm; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .btn, .tab-panel.active, .check-row input[type="checkbox"], .check-row input[type="checkbox"]::after {
+        transition: none;
+        animation: none;
+      }
     }
   </style>
 </head>
 <body>
 
-  <!-- TOP WORKSPACE HEADER -->
-  <header class="topbar">
-    <div class="container topbar-inner">
-      <div class="topbar-left">
-        <a href="landing.html" class="brand">
-          <svg width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-            <rect x="2" y="2" width="28" height="28" rx="6" fill="#1F3A5F"/>
-            <path d="M9 9V23M23 9V23M9 16H23" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="square"/>
-            <circle cx="23" cy="9" r="2.2" fill="#D97706"/>
-          </svg>
-          <span class="brand-name" id="txt-brand-name">Haaziri</span>
-        </a>
+  <div class="app-shell">
+    <!-- LEFT SIDEBAR RAIL -->
+    <aside class="app-sidebar">
+      <div class="sidebar-top">
+        <div class="sidebar-head-row">
+          <a href="landing.html" class="brand">
+            <svg width="30" height="30" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+              <rect x="2" y="2" width="28" height="28" rx="7" fill="#0F5248"/>
+              <path d="M9.5 9V23M22.5 9V23M9.5 16H22.5" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"/>
+              <circle cx="22.5" cy="9.5" r="2.4" fill="#F59E0B"/>
+            </svg>
+            <span class="brand-name" id="txt-brand-name">Haaziri</span>
+          </a>
+        </div>
 
         <div class="workspace-switcher">
           <select id="workspace-select" onchange="switchWorkspace(this.value)" aria-label="Company workspace">
-            <option value="APEX-882">Apex Precision Engineering Works Ltd. (APEX-882)</option>
+            <option value="">Loading...</option>
           </select>
-          <button class="btn btn-secondary btn-sm" onclick="openNewWorkspaceModal()" title="Create new company classroom">
+          <button class="btn-sidebar-add" onclick="openNewWorkspaceModal()" title="Create new company classroom">
             <i data-lucide="plus" width="14" height="14"></i>
             <span id="btn-new-company">New company</span>
           </button>
         </div>
+
+        <!-- WORKSPACE TABS -->
+        <nav class="subnav" aria-label="Workspace sections">
+          <div class="tab-row">
+            <button class="tab-btn active" onclick="switchTab('payroll', this)">
+              <i data-lucide="file-spreadsheet" width="17" height="17"></i>
+              <span id="tab-lbl-payroll">Attendance and payroll</span>
+            </button>
+            <button class="tab-btn" onclick="switchTab('rules', this)">
+              <i data-lucide="sliders-horizontal" width="17" height="17"></i>
+              <span id="tab-lbl-rules">Shifts, rules and branding</span>
+            </button>
+            <button class="tab-btn" onclick="switchTab('gate', this)">
+              <i data-lucide="qr-code" width="17" height="17"></i>
+              <span id="tab-lbl-gate">Worker gate and GPS</span>
+            </button>
+          </div>
+        </nav>
       </div>
 
-      <div class="topbar-right">
-        <div class="lang-toggle" role="group" aria-label="Language">
-          <button id="btn-lang-en" class="active" onclick="setLanguage('en')">English</button>
-          <button id="btn-lang-hi" onclick="setLanguage('hi')">हिंदी</button>
-        </div>
-
-        <button class="btn btn-secondary" id="btn-owner-auth" onclick="handleAuthButtonClick()">
-          <i data-lucide="user-check" width="15" height="15"></i>
+      <div class="sidebar-footer">
+        <button class="btn-auth-rail" id="btn-owner-auth" onclick="handleAuthButtonClick()">
+          <i data-lucide="user-check" width="16" height="16"></i>
           <span id="txt-owner-auth">Owner sign in</span>
         </button>
-
-        <button class="btn btn-secondary" onclick="speakSelectedSummary()">
-          <i data-lucide="volume-2" width="15" height="15"></i>
-          <span id="txt-voice-btn">Voice summary</span>
-        </button>
-
-        <!-- SINGLE PDF BUTTON -->
-        <button class="btn btn-primary" onclick="downloadOfficialPdf()" id="btn-download-pdf">
-          <i data-lucide="download" width="15" height="15"></i>
-          <span id="txt-download-pdf">Download PDF</span>
-        </button>
       </div>
-    </div>
-  </header>
+    </aside>
 
-  <!-- WORKSPACE TABS -->
-  <nav class="subnav" aria-label="Workspace sections">
-    <div class="container tab-row">
-      <button class="tab-btn active" onclick="switchTab('payroll', this)">
-        <i data-lucide="file-spreadsheet" width="16" height="16"></i>
-        <span id="tab-lbl-payroll">Attendance and payroll</span>
-      </button>
-      <button class="tab-btn" onclick="switchTab('rules', this)">
-        <i data-lucide="sliders-horizontal" width="16" height="16"></i>
-        <span id="tab-lbl-rules">Shifts, rules and branding</span>
-      </button>
-      <button class="tab-btn" onclick="switchTab('gate', this)">
-        <i data-lucide="qr-code" width="16" height="16"></i>
-        <span id="tab-lbl-gate">Worker gate and GPS</span>
-      </button>
-    </div>
-  </nav>
-
-  <!-- MAIN WORKSPACE BODY -->
-  <main class="container workspace-body">
-
-    <!-- ========================================================= -->
-    <!-- TAB 1: ATTENDANCE AND PAYROLL                             -->
-    <!-- ========================================================= -->
-    <section id="panel-payroll" class="tab-panel active">
-
-      <!-- Input Logs & Quick Month Controls -->
-      <div class="intake-grid">
-        <div class="panel">
-          <div class="panel-header">
-            <div class="panel-title">
-              <i data-lucide="file-up" width="16" height="16"></i>
-              <span id="lbl-intake-title">Attendance input (PDF or text)</span>
+    <!-- RIGHT WORKSPACE AREA -->
+    <div class="app-main">
+      <!-- TOP COMMAND BAR -->
+      <header class="topbar">
+        <div class="topbar-inner">
+          <div class="topbar-context">
+            <div class="topbar-ws-pill mono" id="topbar-code-pill">
+              <i data-lucide="building-2" width="14" height="14"></i>
+              <span id="topbar-ws-code">—</span>
             </div>
-            <div style="display:flex; gap:8px;">
-              <button class="btn btn-secondary btn-sm" onclick="loadDemoText()" id="btn-load-demo">Load sample logs</button>
-              <button class="btn btn-primary btn-sm" onclick="runCalculation()" id="btn-calc-now">
-                <i data-lucide="play" width="13" height="13"></i>
-                <span id="txt-calc-now">Calculate</span>
+          </div>
+
+          <div class="topbar-right">
+            <div class="lang-toggle" role="group" aria-label="Language">
+              <button id="btn-lang-en" class="active" onclick="setLanguage('en')">English</button>
+              <button id="btn-lang-hi" onclick="setLanguage('hi')">हिंदी</button>
+            </div>
+
+            <div class="mobile-auth-wrap">
+              <button class="btn btn-secondary btn-sm" onclick="handleAuthButtonClick()" aria-label="Owner account">
+                <i data-lucide="user-check" width="14" height="14"></i>
+              </button>
+            </div>
+
+            <div class="notif-wrap" id="notif-wrap">
+              <button type="button" class="btn btn-secondary notif-bell-btn" id="btn-notif-bell" onclick="toggleNotifPopover(event)" aria-label="Punch notifications">
+                <i data-lucide="bell" width="16" height="16"></i>
+                <span class="notif-badge hidden" id="notif-badge-count">0</span>
+              </button>
+
+              <div class="notif-popover hidden" id="notif-popover" role="region" aria-label="Owner punch alerts">
+                <div class="notif-popover-hdr">
+                  <div style="font-family:var(--font-display); font-size:13.5px; font-weight:700; color:var(--ink);" id="np-title">
+                    Punch Alerts
+                  </div>
+                  <div style="display:flex; align-items:center; gap:6px;">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="markAllNotificationsRead()" id="np-mark-read">Mark all read</button>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="openNotificationSettings()" title="Notification settings" aria-label="Notification settings">
+                      <i data-lucide="settings" width="13" height="13"></i>
+                    </button>
+                  </div>
+                </div>
+                <div id="np-push-banner" style="padding:9px 14px; background:#E6F2EF; border-bottom:1px solid #B7DDD3; display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:12px;">
+                  <span id="np-push-status-txt" style="color:var(--spruce-deep); font-weight:600;">Turn on browser push alerts so you never miss a punch</span>
+                  <button type="button" class="btn btn-primary btn-sm" onclick="enableBrowserPushAlerts()" id="np-btn-enable-push">Enable</button>
+                </div>
+                <div class="notif-popover-list" id="notif-popover-list">
+                  <div style="padding:20px 14px; text-align:center; font-size:12.5px; color:var(--ink-subtle);" id="np-empty-txt">
+                    No punch alerts yet.
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <button class="btn btn-secondary" onclick="speakSelectedSummary()">
+              <i data-lucide="volume-2" width="15" height="15"></i>
+              <span id="txt-voice-btn">Voice summary</span>
+            </button>
+
+            <!-- SINGLE PDF BUTTON -->
+            <button class="btn btn-primary" onclick="downloadOfficialPdf()" id="btn-download-pdf">
+              <i data-lucide="download" width="15" height="15"></i>
+              <span id="txt-download-pdf">Download PDF</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- MAIN WORKSPACE BODY -->
+      <main class="workspace-body">
+
+        <div class="push-nudge-bar hidden" id="push-nudge-bar">
+          <div style="display:flex; align-items:center; gap:9px;">
+            <i data-lucide="bell-ring" width="17" height="17" style="color:var(--spruce); flex-shrink:0;"></i>
+            <span id="txt-push-nudge">Get instant browser &amp; phone push notifications whenever a worker punches in or out.</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <button type="button" class="btn btn-primary btn-sm" onclick="enableBrowserPushAlerts()" id="btn-nudge-enable">Enable punch alerts</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="dismissPushNudge()" id="btn-nudge-dismiss">Later</button>
+          </div>
+        </div>
+
+        <!-- ========================================================= -->
+        <!-- TAB 1: ATTENDANCE AND PAYROLL                             -->
+        <!-- ========================================================= -->
+        <section id="panel-payroll" class="tab-panel active">
+
+          <div class="panel hidden" id="no-workspace-banner" style="margin-bottom:20px;">
+            <div class="panel-body" style="padding:36px 24px; text-align:center;">
+              <div style="width:48px; height:48px; border-radius:12px; background:var(--spruce-soft); color:var(--spruce); display:inline-flex; align-items:center; justify-content:center; margin-bottom:14px;">
+                <i data-lucide="building-2" width="24" height="24"></i>
+              </div>
+              <h3 style="font-size:18px; font-weight:700; margin-bottom:8px;" id="empty-ws-title">Create your company workspace</h3>
+              <p style="font-size:14px; color:var(--ink-muted); max-width:460px; margin:0 auto 18px;" id="empty-ws-desc">
+                Your account has no companies yet. Create your company to configure shifts, enroll workers, and calculate monthly payroll.
+              </p>
+              <button class="btn btn-primary" onclick="openNewWorkspaceModal()" id="btn-empty-create-company">
+                <i data-lucide="plus" width="15" height="15"></i>
+                <span id="txt-empty-create-company">Create company</span>
               </button>
             </div>
           </div>
-          <div class="panel-body">
-            <div class="upload-drop">
-              <div style="font-size:13px; color:var(--ink-muted);" id="lbl-upload-hint">
-                Upload a biometric attendance PDF, CSV, or text file to extract worker punches automatically.
-              </div>
-              <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
-                <i data-lucide="upload" width="14" height="14"></i>
-                <span id="txt-choose-file">Choose PDF / TXT</span>
-                <input type="file" id="attendance-file-input" accept=".pdf,.txt,.csv" style="display:none;" onchange="handleAttendanceFileUpload(event)">
-              </label>
-            </div>
-            <div class="field">
-              <label for="raw-punch-input" id="lbl-paste-logs">Or paste raw entry and exit logs (supports multiple employees)</label>
-              <textarea id="raw-punch-input" rows="5" class="mono" placeholder="Name: Ramesh Kumar&#10;01-10-2026 08:15 17:00&#10;02-10-2026 08:30 17:00"></textarea>
-            </div>
-          </div>
-        </div>
 
-        <div class="panel">
-          <div class="panel-header">
-            <div class="panel-title">
-              <i data-lucide="calendar" width="16" height="16"></i>
-              <span id="lbl-period-title">Pay period and quick rates</span>
-            </div>
-          </div>
-          <div class="panel-body">
-            <div class="form-grid">
-              <div class="field">
-                <label for="sel-month" id="lbl-month">Month</label>
-                <select id="sel-month" onchange="runCalculation()">
-                  <option value="1">January</option><option value="2">February</option><option value="3">March</option>
-                  <option value="4">April</option><option value="5">May</option><option value="6">June</option>
-                  <option value="7">July</option><option value="8">August</option><option value="9">September</option>
-                  <option value="10" selected>October</option><option value="11">November</option><option value="12">December</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="sel-year" id="lbl-year">Year</label>
-                <input type="number" id="sel-year" value="2026" class="mono" onchange="runCalculation()">
-              </div>
-              <div class="field">
-                <label for="quick-wage-type" id="lbl-wage-type">Pay basis</label>
-                <select id="quick-wage-type" onchange="runCalculation()">
-                  <option value="daily">Daily wage</option>
-                  <option value="monthly">Monthly fixed</option>
-                  <option value="hourly">Hourly wage</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="quick-base-rate" id="lbl-base-rate">Base rate (₹)</label>
-                <input type="number" id="quick-base-rate" value="700" class="mono" onchange="runCalculation()">
-              </div>
-              <div class="field">
-                <label for="quick-ot-mult" id="lbl-ot-mult">OT multiplier</label>
-                <select id="quick-ot-mult" onchange="runCalculation()">
-                  <option value="1.0">1.0x (Standard)</option>
-                  <option value="1.25">1.25x</option>
-                  <option value="1.5">1.5x</option>
-                  <option value="2.0">2.0x</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="quick-deductions" id="lbl-deductions">Advance / Deductions (₹)</label>
-                <input type="number" id="quick-deductions" value="500" class="mono" onchange="runCalculation()">
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Employee Selector & View Filter -->
-      <div class="emp-bar">
-        <div class="emp-tabs" id="employee-tabs"></div>
-        <label class="check-row" style="padding:0;">
-          <input type="checkbox" id="chk-full-month" checked onchange="renderActiveSheet()">
-          <span id="lbl-show-full-month">Show all 1-31 calendar days (A4 layout)</span>
-        </label>
-      </div>
-
-      <!-- Summary Metric Strip -->
-      <div class="summary-strip">
-        <div class="summary-cell">
-          <div class="summary-label" id="sum-lbl-present">Days present</div>
-          <div class="summary-value" id="sum-val-present">10</div>
-          <div class="summary-sub" id="sum-sub-regular">Regular working days: 6</div>
-        </div>
-        <div class="summary-cell">
-          <div class="summary-label" id="sum-lbl-ot">Total overtime</div>
-          <div class="summary-value" id="sum-val-ot">23:00</div>
-          <div class="summary-sub" id="sum-sub-ot-hrs">23.0 hrs</div>
-        </div>
-        <div class="summary-cell">
-          <div class="summary-label" id="sum-lbl-base">Base earned pay</div>
-          <div class="summary-value" id="sum-val-base">₹4,200.00</div>
-          <div class="summary-sub" id="sum-sub-rate">Rate: ₹700.00/day</div>
-        </div>
-        <div class="summary-cell">
-          <div class="summary-label" id="sum-lbl-net" style="color:var(--emerald); font-weight:600;">Net payable salary</div>
-          <div class="summary-value" id="sum-val-net" style="color:var(--emerald);">₹5,712.50</div>
-          <div class="summary-sub" id="sum-sub-ot-pay">OT +₹2,012.50 | Adv -₹500.00</div>
-        </div>
-      </div>
-
-      <!-- LIVE A4 ATTENDANCE SHEET -->
-      <div class="a4-sheet">
-        <div class="a4-header">
-          <div class="company-brand-row">
-            <div class="company-brand-left">
-              <div class="logo-box" id="sheet-logo-box">A</div>
-              <div>
-                <div style="font-family:var(--font-display); font-weight:700; font-size:15px; color:#1F3A5F;" id="sheet-comp-name">
-                  Apex Precision Engineering Works Ltd.
+          <div id="payroll-workspace-content">
+          <!-- Input Logs & Quick Month Controls -->
+          <div class="intake-grid">
+            <div class="panel">
+              <div class="panel-header">
+                <div class="panel-title">
+                  <i data-lucide="file-up" width="16" height="16"></i>
+                  <span id="lbl-intake-title">Attendance input (PDF or text)</span>
                 </div>
-                <div style="font-size:12px; color:var(--ink-muted);" id="sheet-comp-sub">
-                  Plot No. 42, Okhla Industrial Area Phase-III, New Delhi - 110020
+                <div style="display:flex; gap:8px;">
+                  <button class="btn btn-secondary btn-sm hidden" onclick="loadDemoText()" id="btn-load-demo">Load sample logs</button>
+                  <button class="btn btn-primary btn-sm" onclick="runCalculation()" id="btn-calc-now">
+                    <i data-lucide="play" width="13" height="13"></i>
+                    <span id="txt-calc-now">Calculate</span>
+                  </button>
                 </div>
               </div>
-            </div>
-            <div class="mono" style="font-size:12px; color:var(--ink-subtle);" id="sheet-ws-badge">APEX-882</div>
-          </div>
-
-          <div class="sheet-title-block">
-            <h2 id="sheet-doc-title">ATTENDANCE SHEET</h2>
-            <div style="font-weight:600; font-size:15px; margin-top:4px;">
-              <span id="sheet-name-prefix">Name:</span> <span id="sheet-emp-name">Ramesh Kumar</span>
-            </div>
-            <div class="sheet-meta-line" id="sheet-meta-line">
-              Month: October 2026 | Days with a recorded entry/exit: 10 (Regular working days: 6) | Total OT: 23:00 hrs
-            </div>
-          </div>
-        </div>
-
-        <div style="overflow-x:auto;">
-          <table class="sheet-table">
-            <thead>
-              <tr>
-                <th style="width:58px; text-align:center;" id="th-sno">S.No</th>
-                <th id="th-date">Date</th>
-                <th style="text-align:center;" id="th-entry">Entry Time</th>
-                <th style="text-align:center;" id="th-exit">Exit Time</th>
-                <th style="text-align:center;" id="th-shift">Shift (assumed)</th>
-                <th style="text-align:right;" id="th-ot">OT (h:mm)</th>
-                <th class="no-print" style="width:68px; text-align:center;" id="th-edit">Fix</th>
-              </tr>
-            </thead>
-            <tbody id="sheet-tbody"></tbody>
-            <tfoot>
-              <tr class="row-total">
-                <td colspan="5" style="text-align:right; padding:10px 12px;" id="tf-total-ot">Total OT</td>
-                <td class="mono" style="text-align:right; padding:10px 12px; font-size:14px;" id="sheet-total-ot">23:00</td>
-                <td class="no-print"></td>
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-
-        <div class="payroll-slip-bar" id="sheet-payroll-bar">
-          <span id="slip-summary-text">Rate: ₹700.00/day | Payable days: 6 | Base: ₹4,200.00 | OT pay: +₹2,012.50 | Deductions: -₹500.00</span>
-          <strong class="mono" style="font-size:15px;" id="slip-net-text">Net Payable: ₹5,712.50</strong>
-        </div>
-
-        <div class="sheet-footer-legend">
-          <strong style="color:var(--ink);" id="lg-title">Color coding and rules:</strong>
-          <div class="legend-grid">
-            <span class="legend-item"><span class="swatch" style="background:#1F3A5F;"></span><span id="lg-hdr">Header (#1F3A5F)</span></span>
-            <span class="legend-item"><span class="swatch" style="background:#FADBD8;"></span><span id="lg-sun">Sunday: full OT</span></span>
-            <span class="legend-item"><span class="swatch" style="background:#D6EAF8;"></span><span id="lg-hol">Holiday: full OT</span></span>
-            <span class="legend-item"><span class="swatch" style="background:#FFF2CC;"></span><span id="lg-miss">Missing punch ("—")</span></span>
-            <span class="legend-item"><span class="mono" style="color:#DC2626; font-weight:700;">-h:mm</span><span id="lg-neg">Negative OT</span></span>
-            <span class="legend-item"><span class="mono" id="lg-rules-dyn">30m break | 10m grace buffer</span></span>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ========================================================= -->
-    <!-- TAB 2: SHIFTS, RULES AND BRANDING                         -->
-    <!-- ========================================================= -->
-    <section id="panel-rules" class="tab-panel">
-      <div style="display:grid; grid-template-columns: 1fr; gap:20px;">
-
-        <!-- Company Branding -->
-        <div class="panel">
-          <div class="panel-header">
-            <div class="panel-title">
-              <i data-lucide="building-2" width="16" height="16"></i>
-              <span id="r-brand-title">Company identity and PDF header</span>
-            </div>
-            <button class="btn btn-primary btn-sm" onclick="saveWorkspaceRules()" id="btn-save-rules-top">
-              <i data-lucide="save" width="14" height="14"></i>
-              <span id="txt-save-rules-1">Save changes</span>
-            </button>
-          </div>
-          <div class="panel-body">
-            <div class="form-grid">
-              <div class="field">
-                <label for="cfg-comp-name" id="r-lbl-cname">Company legal name</label>
-                <input type="text" id="cfg-comp-name" value="Apex Precision Engineering Works Ltd.">
-              </div>
-              <div class="field">
-                <label for="cfg-comp-sub" id="r-lbl-csub">Address or subtitle</label>
-                <input type="text" id="cfg-comp-sub" value="Plot No. 42, Okhla Industrial Area Phase-III, New Delhi - 110020">
-              </div>
-              <div class="field">
-                <label for="cfg-logo-upload" id="r-lbl-clogo">Company logo (PNG / JPG)</label>
-                <div style="display:flex; align-items:center; gap:10px;">
+              <div class="panel-body">
+                <div class="upload-drop" id="upload-drop-zone">
+                  <div style="font-size:13px; color:var(--ink-muted);" id="lbl-upload-hint">
+                    Upload a biometric attendance PDF, CSV, or text file to extract worker punches automatically.
+                  </div>
                   <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
-                    <i data-lucide="image" width="14" height="14"></i>
-                    <span id="txt-upload-logo">Upload logo</span>
-                    <input type="file" id="cfg-logo-upload" accept="image/*" style="display:none;" onchange="handleLogoUpload(event)">
+                    <i data-lucide="upload" width="14" height="14"></i>
+                    <span id="txt-choose-file">Choose PDF / TXT</span>
+                    <input type="file" id="attendance-file-input" accept=".pdf,.txt,.csv" style="display:none;" onchange="handleAttendanceFileUpload(event)">
                   </label>
-                  <div class="logo-box" id="settings-logo-preview" style="width:36px; height:36px; font-size:15px;">A</div>
+                </div>
+                <div class="field">
+                  <label for="raw-punch-input" id="lbl-paste-logs">Or paste raw entry and exit logs (supports multiple employees)</label>
+                  <textarea id="raw-punch-input" rows="5" class="mono" placeholder="Paste raw entry and exit logs here, or upload a PDF / CSV / TXT file above.&#10;Format: Name: Employee Name&#10;DD-MM-YYYY HH:MM HH:MM"></textarea>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-header">
+                <div class="panel-title">
+                  <i data-lucide="calendar" width="16" height="16"></i>
+                  <span id="lbl-period-title">Pay period and quick rates</span>
+                </div>
+              </div>
+              <div class="panel-body">
+                <div class="form-grid">
+                  <div class="field">
+                    <label for="sel-month" id="lbl-month">Month</label>
+                    <select id="sel-month" onchange="markPeriodCustomized(); runCalculation()">
+                      <option value="1">January</option><option value="2">February</option><option value="3">March</option>
+                      <option value="4">April</option><option value="5">May</option><option value="6">June</option>
+                      <option value="7">July</option><option value="8">August</option><option value="9">September</option>
+                      <option value="10">October</option><option value="11">November</option><option value="12">December</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="sel-year" id="lbl-year">Year</label>
+                    <input type="number" id="sel-year" value="2026" class="mono" onchange="markPeriodCustomized(); runCalculation()">
+                  </div>
+                  <div class="field">
+                    <label for="quick-wage-type" id="lbl-wage-type">Pay basis</label>
+                    <select id="quick-wage-type" onchange="runCalculation()">
+                      <option value="daily">Daily wage</option>
+                      <option value="monthly">Monthly fixed</option>
+                      <option value="hourly">Hourly wage</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="quick-base-rate" id="lbl-base-rate">Base rate (₹)</label>
+                    <input type="number" id="quick-base-rate" value="0" class="mono" onchange="runCalculation()">
+                  </div>
+                  <div class="field">
+                    <label for="quick-ot-mult" id="lbl-ot-mult">OT multiplier</label>
+                    <select id="quick-ot-mult" onchange="runCalculation()">
+                      <option value="1.0">1.0x (Standard)</option>
+                      <option value="1.25">1.25x</option>
+                      <option value="1.5">1.5x</option>
+                      <option value="2.0">2.0x</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="quick-deductions" id="lbl-deductions">Advance / Deductions (₹)</label>
+                    <input type="number" id="quick-deductions" value="0" class="mono" onchange="runCalculation()">
+                  </div>
                 </div>
               </div>
             </div>
           </div>
-        </div>
 
-        <!-- Custom Shifts Builder -->
-        <div class="panel">
-          <div class="panel-header">
-            <div class="panel-title">
-              <i data-lucide="clock" width="16" height="16"></i>
-              <span id="r-shifts-title">Company shift timings</span>
-            </div>
-            <button class="btn btn-secondary btn-sm" onclick="resetDefaultShifts()" id="btn-reset-shifts">
-              <i data-lucide="rotate-ccw" width="13" height="13"></i>
-              <span id="txt-reset-shifts">Reset 6 standard shifts</span>
-            </button>
+          <!-- Employee Selector & View Filter -->
+          <div class="emp-bar">
+            <div class="emp-tabs" id="employee-tabs"></div>
+            <label class="check-row" style="padding:0;">
+              <input type="checkbox" id="chk-full-month" checked onchange="renderActiveSheet()">
+              <span id="lbl-show-full-month">Show all 1-31 calendar days (A4 layout)</span>
+            </label>
           </div>
-          <div class="panel-body">
-            <div style="overflow-x:auto; margin-bottom:16px;">
-              <table class="data-table">
+
+          <!-- Summary Metric Strip -->
+          <div class="summary-strip">
+            <div class="summary-cell">
+              <div class="summary-label" id="sum-lbl-present">Days present</div>
+              <div class="summary-value" id="sum-val-present">0</div>
+              <div class="summary-sub" id="sum-sub-regular">Regular working days: 0</div>
+            </div>
+            <div class="summary-cell">
+              <div class="summary-label" id="sum-lbl-ot">Total overtime</div>
+              <div class="summary-value" id="sum-val-ot">0:00</div>
+              <div class="summary-sub" id="sum-sub-ot-hrs">0.0 hrs</div>
+            </div>
+            <div class="summary-cell">
+              <div class="summary-label" id="sum-lbl-base">Base earned pay</div>
+              <div class="summary-value" id="sum-val-base">₹0.00</div>
+              <div class="summary-sub" id="sum-sub-rate">—</div>
+            </div>
+            <div class="summary-cell">
+              <div class="summary-label" id="sum-lbl-net" style="color:var(--emerald); font-weight:700;">Net payable salary</div>
+              <div class="summary-value" id="sum-val-net" style="color:var(--emerald);">₹0.00</div>
+              <div class="summary-sub" id="sum-sub-ot-pay">—</div>
+            </div>
+          </div>
+
+          <!-- LIVE A4 ATTENDANCE SHEET -->
+          <div class="a4-sheet">
+            <div class="a4-header">
+              <div class="company-brand-row">
+                <div class="company-brand-left">
+                  <div class="logo-box" id="sheet-logo-box">H</div>
+                  <div>
+                    <div style="font-family:var(--font-display); font-weight:700; font-size:15px; color:#0F5248;" id="sheet-comp-name">—</div>
+                    <div style="font-size:12px; color:var(--ink-muted);" id="sheet-comp-sub"></div>
+                  </div>
+                </div>
+                <div class="mono" style="font-size:12px; color:var(--ink-subtle);" id="sheet-ws-badge">—</div>
+              </div>
+
+              <div class="sheet-title-block">
+                <h2 id="sheet-doc-title">ATTENDANCE SHEET</h2>
+                <div style="font-weight:600; font-size:15px; margin-top:4px;">
+                  <span id="sheet-name-prefix">Name:</span> <span id="sheet-emp-name">—</span>
+                </div>
+                <div class="sheet-meta-line" id="sheet-meta-line">—</div>
+              </div>
+            </div>
+
+            <div style="overflow-x:auto;">
+              <table class="sheet-table">
                 <thead>
                   <tr>
-                    <th id="sh-th-name">Shift label</th>
-                    <th id="sh-th-start">Start time</th>
-                    <th id="sh-th-end">End time</th>
-                    <th id="sh-th-overnight">Overnight</th>
-                    <th style="width:70px;"></th>
+                    <th style="width:58px; text-align:center;" id="th-sno">S.No</th>
+                    <th id="th-date">Date</th>
+                    <th style="text-align:center;" id="th-entry">Entry Time</th>
+                    <th style="text-align:center;" id="th-exit">Exit Time</th>
+                    <th style="text-align:center;" id="th-shift">Shift (assumed)</th>
+                    <th style="text-align:right;" id="th-ot">OT (h:mm)</th>
+                    <th class="no-print" style="width:68px; text-align:center;" id="th-edit">Fix</th>
                   </tr>
                 </thead>
-                <tbody id="shifts-tbody"></tbody>
+                <tbody id="sheet-tbody"></tbody>
+                <tfoot>
+                  <tr class="row-total">
+                    <td colspan="5" style="text-align:right; padding:10px 12px;" id="tf-total-ot">Total OT</td>
+                    <td class="mono" style="text-align:right; padding:10px 12px; font-size:14px;" id="sheet-total-ot">0:00</td>
+                    <td class="no-print"></td>
+                  </tr>
+                </tfoot>
               </table>
             </div>
 
-            <div class="form-grid" style="align-items:end; padding-top:12px; border-top:1px solid var(--border);">
-              <div class="field">
-                <label for="new-shift-name" id="sh-lbl-new-name">New shift name</label>
-                <input type="text" id="new-shift-name" placeholder="e.g. 10a-7p" class="mono">
-              </div>
-              <div class="field">
-                <label for="new-shift-start" id="sh-lbl-new-start">Start time</label>
-                <input type="time" id="new-shift-start" value="10:00" class="mono">
-              </div>
-              <div class="field">
-                <label for="new-shift-end" id="sh-lbl-new-end">End time</label>
-                <input type="time" id="new-shift-end" value="19:00" class="mono">
-              </div>
-              <div>
-                <button class="btn btn-secondary" onclick="addShiftRow()" style="width:100%;">
-                  <i data-lucide="plus" width="14" height="14"></i>
-                  <span id="btn-add-shift">Add shift</span>
-                </button>
+            <div class="payroll-slip-bar" id="sheet-payroll-bar">
+              <span id="slip-summary-text">—</span>
+              <strong class="mono" style="font-size:15px;" id="slip-net-text">Net Payable: ₹0.00</strong>
+            </div>
+
+            <div class="sheet-footer-legend">
+              <strong style="color:var(--ink);" id="lg-title">Color coding and rules:</strong>
+              <div class="legend-grid">
+                <span class="legend-item"><span class="swatch" style="background:#1F3A5F;"></span><span id="lg-hdr">Header (#1F3A5F)</span></span>
+                <span class="legend-item"><span class="swatch" style="background:#FADBD8;"></span><span id="lg-sun">Sunday: full OT</span></span>
+                <span class="legend-item"><span class="swatch" style="background:#D6EAF8;"></span><span id="lg-hol">Holiday: full OT</span></span>
+                <span class="legend-item"><span class="swatch" style="background:#FFF2CC;"></span><span id="lg-miss">Missing punch ("—")</span></span>
+                <span class="legend-item"><span class="mono" style="color:#DC2626; font-weight:700;">-h:mm</span><span id="lg-neg">Negative OT</span></span>
+                <span class="legend-item"><span class="mono" id="lg-rules-dyn">30m break | 10m grace buffer</span></span>
               </div>
             </div>
           </div>
-        </div>
-
-        <!-- Overtime, Break, Grace & Holiday Rules -->
-        <div class="panel">
-          <div class="panel-header">
-            <div class="panel-title">
-              <i data-lucide="calculator" width="16" height="16"></i>
-              <span id="r-ot-title">Break, grace buffer and overtime policies</span>
-            </div>
-            <button class="btn btn-primary btn-sm" onclick="saveWorkspaceRules()">
-              <i data-lucide="save" width="14" height="14"></i>
-              <span id="txt-save-rules-2">Save rules</span>
-            </button>
           </div>
-          <div class="panel-body">
-            <div class="form-grid" style="margin-bottom:18px;">
-              <div class="field">
-                <label for="cfg-break-mins" id="r-lbl-break">Food break deduction (minutes)</label>
-                <input type="number" id="cfg-break-mins" value="30" min="0" max="120" class="mono">
-              </div>
-              <div class="field">
-                <label for="cfg-grace-mins" id="r-lbl-grace">Late grace buffer (minutes)</label>
-                <input type="number" id="cfg-grace-mins" value="10" min="0" max="60" class="mono">
-              </div>
-              <div class="field">
-                <label for="cfg-std-net" id="r-lbl-std-net">Standard daily net hours</label>
-                <input type="number" id="cfg-std-net" value="8.0" step="0.5" min="4" max="14" class="mono">
-              </div>
-              <div class="field">
-                <label for="cfg-merge-gap" id="r-lbl-merge">Same-day re-entry merge gap (mins)</label>
-                <input type="number" id="cfg-merge-gap" value="30" min="0" max="120" class="mono">
-              </div>
-            </div>
+        </section>
 
-            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:8px; padding:12px 0; border-top:1px solid var(--border); border-bottom:1px solid var(--border);">
-              <label class="check-row">
-                <input type="checkbox" id="cfg-late-shifts-end" checked>
-                <span id="r-chk-late">Push shift end forward when late past grace buffer</span>
-              </label>
-              <label class="check-row">
-                <input type="checkbox" id="cfg-early-ot">
-                <span id="r-chk-early">Count early punch-in before shift start as OT</span>
-              </label>
-              <label class="check-row">
-                <input type="checkbox" id="cfg-neg-ot" checked>
-                <span id="r-chk-neg">Deduct incomplete regular shifts as negative OT</span>
-              </label>
-              <label class="check-row">
-                <input type="checkbox" id="cfg-sun-ot" checked>
-                <span id="r-chk-sun">Treat Sunday duty as 100% positive OT</span>
-              </label>
-            </div>
-
-            <div style="margin-top:16px;">
-              <label style="display:block; font-size:12px; font-weight:500; color:var(--ink-muted); margin-bottom:8px;" id="r-lbl-holidays">
-                Marked holidays (100% OT when worked)
-              </label>
-              <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px;" id="holidays-list"></div>
-              <div style="display:flex; gap:8px; max-width:340px;">
-                <input type="date" id="new-holiday-date" class="mono" style="flex:1; padding:7px 10px; border:1px solid var(--border-strong); border-radius:6px; font-size:13px;">
-                <button class="btn btn-secondary btn-sm" onclick="addHolidayDate()" id="btn-add-holiday">Add date</button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-      </div>
-    </section>
-
-    <!-- ========================================================= -->
-    <!-- TAB 3: WORKER GATE, QR SIGNBOARD & GPS GEOFENCE           -->
-    <!-- ========================================================= -->
-    <section id="panel-gate" class="tab-panel">
-      <div class="gate-split-grid">
-
-        <!-- QR Code Signboard -->
-        <div class="panel">
-          <div class="panel-header" style="flex-wrap:nowrap;">
-            <div class="panel-title">
-              <i data-lucide="qr-code" width="16" height="16"></i>
-              <span id="g-qr-title">Gate QR</span>
-            </div>
-            <a href="worker.html?code=APEX-882" target="_blank" id="link-open-worker" class="btn btn-secondary btn-sm">
-              <i data-lucide="external-link" width="13" height="13"></i>
-              <span id="txt-open-worker">Open worker screen</span>
-            </a>
-          </div>
-          <div class="panel-body">
-            <div class="qr-signboard" id="qr-signboard-card">
-              <div style="font-family:var(--font-display); font-weight:700; font-size:17px; color:#162C46;" id="qr-comp-label">
-                Apex Precision Engineering Works Ltd.
-              </div>
-              <div style="font-size:13px; color:var(--ink-muted); margin-top:2px;" id="qr-sub-instruct">
-                Scan with a phone camera to open the attendance punch screen
-              </div>
-
-              <div class="qr-box" id="real-qr-container">
-                <img id="real-qr-img" src="/api/workspaces/APEX-882/qr.svg" alt="Company gate QR code" width="180" height="180" style="display:block;">
-              </div>
-
-              <div>
-                <div style="font-size:12px; color:var(--ink-muted);" id="qr-code-caption">Company classroom code</div>
-                <div class="mono" style="font-size:22px; font-weight:700; color:var(--ink); letter-spacing:0.06em;" id="qr-code-value">APEX-882</div>
-              </div>
-
-              <div style="margin-top:16px; display:flex; flex-wrap:wrap; justify-content:center; gap:8px;" class="no-print">
-                <button class="btn btn-primary" onclick="printQrSignboard()">
-                  <i data-lucide="printer" width="15" height="15"></i>
-                  <span id="txt-print-qr">Print gate signboard</span>
-                </button>
-                <button class="btn btn-secondary" onclick="copyWorkerLink()">
-                  <i data-lucide="copy" width="14" height="14"></i>
-                  <span id="txt-copy-qr">Copy link</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- GPS Geofence & Registered Workers -->
-        <div style="display:flex; flex-direction:column; gap:20px;">
-          <div class="panel">
-            <div class="panel-header">
-              <div class="panel-title">
-                <i data-lucide="map-pin" width="16" height="16"></i>
-                <span id="g-gps-title">Factory GPS geofence</span>
-              </div>
-              <button class="btn btn-primary btn-sm" onclick="saveWorkspaceRules()">
-                <i data-lucide="save" width="13" height="13"></i>
-                <span id="txt-save-gps">Save GPS</span>
+        <!-- ========================================================= -->
+        <!-- TAB 2: SHIFTS, RULES AND BRANDING                         -->
+        <!-- ========================================================= -->
+        <section id="panel-rules" class="tab-panel">
+          <div class="panel hidden" id="rules-empty-banner" style="margin-bottom:20px;">
+            <div class="panel-body" style="padding:32px 24px; text-align:center;">
+              <p style="font-size:14px; color:var(--ink-muted); margin:0 0 14px;" id="rules-empty-desc">
+                Create a company workspace first to configure shifts, rules, and branding.
+              </p>
+              <button class="btn btn-primary btn-sm" onclick="openNewWorkspaceModal()" id="btn-rules-create-company">
+                <i data-lucide="plus" width="14" height="14"></i>
+                <span id="txt-rules-create-company">Create company</span>
               </button>
             </div>
-            <div class="panel-body">
-              <label class="check-row" style="padding-top:0;">
-                <input type="checkbox" id="cfg-geo-enabled" checked>
-                <span id="g-chk-geo">Require workers to be inside factory radius to punch</span>
-              </label>
+          </div>
+          <div id="rules-workspace-content" style="display:grid; grid-template-columns: minmax(0, 1fr); gap:20px;">
 
-              <div class="form-grid" style="margin-top:10px;">
-                <div class="field">
-                  <label for="cfg-geo-lat" id="g-lbl-lat">Factory latitude</label>
-                  <input type="text" id="cfg-geo-lat" value="28.5355" class="mono">
+            <!-- Company Branding -->
+            <div class="panel">
+              <div class="panel-header">
+                <div class="panel-title">
+                  <i data-lucide="building-2" width="16" height="16"></i>
+                  <span id="r-brand-title">Company identity and PDF header</span>
                 </div>
-                <div class="field">
-                  <label for="cfg-geo-lng" id="g-lbl-lng">Factory longitude</label>
-                  <input type="text" id="cfg-geo-lng" value="77.2732" class="mono">
-                </div>
-                <div class="field">
-                  <label for="cfg-geo-radius" id="g-lbl-rad">Allowed radius (meters)</label>
-                  <input type="number" id="cfg-geo-radius" value="150" min="25" max="2000" step="25" class="mono">
-                </div>
-                <div style="display:flex; align-items:flex-end;">
-                  <button class="btn btn-secondary" onclick="detectFactoryGps()" style="width:100%;">
-                    <i data-lucide="crosshair" width="14" height="14"></i>
-                    <span id="btn-detect-gps">Use current location</span>
-                  </button>
+                <button class="btn btn-primary btn-sm" onclick="saveWorkspaceRules()" id="btn-save-rules-top">
+                  <i data-lucide="save" width="14" height="14"></i>
+                  <span id="txt-save-rules-1">Save changes</span>
+                </button>
+              </div>
+              <div class="panel-body">
+                <div class="form-grid">
+                  <div class="field">
+                    <label for="cfg-comp-name" id="r-lbl-cname">Company legal name</label>
+                    <input type="text" id="cfg-comp-name" value="" placeholder="Company legal name">
+                  </div>
+                  <div class="field">
+                    <label for="cfg-comp-sub" id="r-lbl-csub">Address or subtitle</label>
+                    <input type="text" id="cfg-comp-sub" value="" placeholder="Factory address or subtitle">
+                  </div>
+                  <div class="field">
+                    <label for="cfg-logo-upload" id="r-lbl-clogo">Company logo (PNG / JPG)</label>
+                    <div style="display:flex; align-items:center; gap:10px;">
+                      <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+                        <i data-lucide="image" width="14" height="14"></i>
+                        <span id="txt-upload-logo">Upload logo</span>
+                        <input type="file" id="cfg-logo-upload" accept="image/*" style="display:none;" onchange="handleLogoUpload(event)">
+                      </label>
+                      <div class="logo-box" id="settings-logo-preview" style="width:36px; height:36px; font-size:15px;">H</div>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
 
-          <div class="panel">
-            <div class="panel-header">
-              <div class="panel-title">
-                <i data-lucide="users" width="16" height="16"></i>
-                <span id="g-workers-title">Workers and live gate punches</span>
+            <!-- Custom Shifts Builder -->
+            <div class="panel">
+              <div class="panel-header">
+                <div class="panel-title">
+                  <i data-lucide="clock" width="16" height="16"></i>
+                  <span id="r-shifts-title">Company shift timings</span>
+                </div>
+                <button class="btn btn-secondary btn-sm" onclick="resetDefaultShifts()" id="btn-reset-shifts">
+                  <i data-lucide="rotate-ccw" width="13" height="13"></i>
+                  <span id="txt-reset-shifts">Reset 6 standard shifts</span>
+                </button>
               </div>
-              <button class="btn btn-secondary btn-sm" onclick="refreshWorkspaceState()">
-                <i data-lucide="refresh-cw" width="13" height="13"></i>
-                <span id="txt-refresh-punches">Refresh</span>
+              <div class="panel-body">
+                <div style="overflow-x:auto; margin-bottom:16px;">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th id="sh-th-name">Shift label</th>
+                        <th id="sh-th-start">Start time</th>
+                        <th id="sh-th-end">End time</th>
+                        <th id="sh-th-overnight">Overnight</th>
+                        <th style="width:70px;"></th>
+                      </tr>
+                    </thead>
+                    <tbody id="shifts-tbody"></tbody>
+                  </table>
+                </div>
+
+                <div class="form-grid" style="align-items:end; padding-top:12px; border-top:1px solid var(--border);">
+                  <div class="field">
+                    <label for="new-shift-name" id="sh-lbl-new-name">New shift name</label>
+                    <input type="text" id="new-shift-name" placeholder="e.g. 10a-7p" class="mono">
+                  </div>
+                  <div class="field">
+                    <label for="new-shift-start" id="sh-lbl-new-start">Start time</label>
+                    <input type="time" id="new-shift-start" value="10:00" class="mono">
+                  </div>
+                  <div class="field">
+                    <label for="new-shift-end" id="sh-lbl-new-end">End time</label>
+                    <input type="time" id="new-shift-end" value="19:00" class="mono">
+                  </div>
+                  <div>
+                    <button class="btn btn-secondary" onclick="addShiftRow()" style="width:100%;">
+                      <i data-lucide="plus" width="14" height="14"></i>
+                      <span id="btn-add-shift">Add shift</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Overtime, Break, Grace & Holiday Rules -->
+            <div class="panel">
+              <div class="panel-header">
+                <div class="panel-title">
+                  <i data-lucide="calculator" width="16" height="16"></i>
+                  <span id="r-ot-title">Break, grace buffer and overtime policies</span>
+                </div>
+                <button class="btn btn-primary btn-sm" onclick="saveWorkspaceRules()">
+                  <i data-lucide="save" width="14" height="14"></i>
+                  <span id="txt-save-rules-2">Save rules</span>
+                </button>
+              </div>
+              <div class="panel-body">
+                <div class="form-grid" style="margin-bottom:18px;">
+                  <div class="field">
+                    <label for="cfg-break-mins" id="r-lbl-break">Food break deduction (minutes)</label>
+                    <input type="number" id="cfg-break-mins" value="30" min="0" max="120" class="mono">
+                  </div>
+                  <div class="field">
+                    <label for="cfg-grace-mins" id="r-lbl-grace">Late grace buffer (minutes)</label>
+                    <input type="number" id="cfg-grace-mins" value="10" min="0" max="60" class="mono">
+                  </div>
+                  <div class="field">
+                    <label for="cfg-std-net" id="r-lbl-std-net">Standard daily net hours</label>
+                    <input type="number" id="cfg-std-net" value="8.0" step="0.5" min="4" max="14" class="mono">
+                  </div>
+                  <div class="field">
+                    <label for="cfg-merge-gap" id="r-lbl-merge">Same-day re-entry merge gap (mins)</label>
+                    <input type="number" id="cfg-merge-gap" value="30" min="0" max="120" class="mono">
+                  </div>
+                </div>
+
+                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:8px 18px; padding:14px 0; border-top:1px solid var(--border); border-bottom:1px solid var(--border);">
+                  <label class="check-row">
+                    <input type="checkbox" id="cfg-late-shifts-end" checked>
+                    <span id="r-chk-late">Push shift end forward when late past grace buffer</span>
+                  </label>
+                  <label class="check-row">
+                    <input type="checkbox" id="cfg-early-ot">
+                    <span id="r-chk-early">Count early punch-in before shift start as OT</span>
+                  </label>
+                  <label class="check-row">
+                    <input type="checkbox" id="cfg-neg-ot" checked>
+                    <span id="r-chk-neg">Deduct incomplete regular shifts as negative OT</span>
+                  </label>
+                  <label class="check-row">
+                    <input type="checkbox" id="cfg-sun-ot" checked>
+                    <span id="r-chk-sun">Treat Sunday duty as 100% positive OT</span>
+                  </label>
+                </div>
+
+                <div style="margin-top:16px;">
+                  <label style="display:block; font-size:12px; font-weight:600; color:var(--ink-muted); margin-bottom:8px;" id="r-lbl-holidays">
+                    Marked holidays (100% OT when worked)
+                  </label>
+                  <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px;" id="holidays-list"></div>
+                  <div style="display:flex; gap:8px; max-width:340px;">
+                    <input type="date" id="new-holiday-date" class="mono" style="flex:1; padding:7px 10px; border:1px solid var(--border-strong); border-radius:8px; font-size:13px;">
+                    <button class="btn btn-secondary btn-sm" onclick="addHolidayDate()" id="btn-add-holiday">Add date</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- TAB 3: WORKER GATE, QR SIGNBOARD & GPS GEOFENCE           -->
+        <!-- ========================================================= -->
+        <section id="panel-gate" class="tab-panel">
+          <div class="panel hidden" id="gate-empty-banner" style="margin-bottom:20px;">
+            <div class="panel-body" style="padding:32px 24px; text-align:center;">
+              <p style="font-size:14px; color:var(--ink-muted); margin:0 0 14px;" id="gate-empty-desc">
+                Create a company workspace first to view your Gate QR signboard, GPS geofence, and worker roster.
+              </p>
+              <button class="btn btn-primary btn-sm" onclick="openNewWorkspaceModal()" id="btn-gate-create-company">
+                <i data-lucide="plus" width="14" height="14"></i>
+                <span id="txt-gate-create-company">Create company</span>
               </button>
             </div>
-            <div class="panel-body">
-              <div class="table-scroll" style="margin-bottom:14px;">
-                <table class="data-table">
-                  <thead>
-                    <tr>
-                      <th id="w-th-id">ID</th>
-                      <th id="w-th-name">Name</th>
-                      <th id="w-th-hi">Hindi name</th>
-                      <th id="w-th-wage">Daily wage</th>
-                      <th id="w-th-pin">Gate PIN</th>
-                      <th></th>
-                    </tr>
-                  </thead>
-                  <tbody id="workers-tbody"></tbody>
-                </table>
-              </div>
+          </div>
+          <div id="gate-workspace-content" class="gate-split-grid">
 
-              <div class="form-grid" style="align-items:end; padding-top:12px; border-top:1px solid var(--border); margin-bottom:16px;">
-                <div class="field">
-                  <label for="new-w-id" id="w-lbl-id">Worker ID</label>
-                  <input type="text" id="new-w-id" placeholder="104" class="mono">
+            <!-- QR Code Signboard -->
+            <div class="panel">
+              <div class="panel-header">
+                <div class="panel-title">
+                  <i data-lucide="qr-code" width="16" height="16"></i>
+                  <span id="g-qr-title">Gate QR</span>
                 </div>
-                <div class="field">
-                  <label for="new-w-name" id="w-lbl-name">English name</label>
-                  <input type="text" id="new-w-name" placeholder="Manoj Yadav">
-                </div>
-                <div class="field">
-                  <label for="new-w-hi" id="w-lbl-hi">Hindi name</label>
-                  <input type="text" id="new-w-hi" placeholder="मनोज यादव">
-                </div>
-                <div class="field">
-                  <label for="new-w-wage" id="w-lbl-wage">Daily wage (₹)</label>
-                  <input type="number" id="new-w-wage" value="700" class="mono">
-                </div>
-                <div class="field">
-                  <label for="new-w-pin" id="w-lbl-pin">4-digit PIN (optional)</label>
-                  <input type="password" id="new-w-pin" maxlength="6" inputmode="numeric" placeholder="e.g. 1234" class="mono">
-                </div>
-                <div>
-                  <button class="btn btn-secondary" onclick="addWorker()" style="width:100%;">
-                    <i data-lucide="user-plus" width="14" height="14"></i>
-                    <span id="btn-add-worker">Save worker</span>
-                  </button>
-                </div>
+                <a href="worker.html" target="_blank" id="link-open-worker" class="btn btn-secondary btn-sm">
+                  <i data-lucide="external-link" width="13" height="13"></i>
+                  <span id="txt-open-worker">Open worker screen</span>
+                </a>
               </div>
+              <div class="panel-body">
+                <div class="qr-signboard" id="qr-signboard-card">
+                  <div style="font-family:var(--font-display); font-weight:700; font-size:17px; color:#0F5248;" id="qr-comp-label">—</div>
+                  <div style="font-size:13px; color:var(--ink-muted); margin-top:2px;" id="qr-sub-instruct">
+                    Scan with a phone camera to open the attendance punch screen
+                  </div>
 
-              <div style="font-size:12px; font-weight:600; color:var(--ink-muted); margin-bottom:6px;" id="g-live-feed-lbl">
-                Recent gate punches from worker phones
-              </div>
-              <div id="live-punches-list" style="font-size:13px; color:var(--ink-muted);">
-                No mobile punches recorded yet today. Open the Worker screen to test a punch.
+                  <div class="qr-box" id="real-qr-container">
+                    <img id="real-qr-img" src="" alt="Company gate QR code" width="180" height="180" style="display:none;">
+                  </div>
+
+                  <div>
+                    <div style="font-size:12px; color:var(--ink-muted);" id="qr-code-caption">Company classroom code</div>
+                    <div class="mono" style="font-size:22px; font-weight:700; color:var(--ink); letter-spacing:0.06em;" id="qr-code-value">—</div>
+                  </div>
+
+                  <div style="margin-top:16px; display:flex; flex-wrap:wrap; justify-content:center; gap:8px;" class="no-print">
+                    <button class="btn btn-primary" onclick="printQrSignboard()">
+                      <i data-lucide="printer" width="15" height="15"></i>
+                      <span id="txt-print-qr">Print gate signboard</span>
+                    </button>
+                    <button class="btn btn-secondary" onclick="copyWorkerLink()">
+                      <i data-lucide="copy" width="14" height="14"></i>
+                      <span id="txt-copy-qr">Copy link</span>
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
+
+            <!-- GPS Geofence & Registered Workers -->
+            <div style="display:flex; flex-direction:column; gap:20px;">
+              <div class="panel">
+                <div class="panel-header">
+                  <div class="panel-title">
+                    <i data-lucide="map-pin" width="16" height="16"></i>
+                    <span id="g-gps-title">Factory GPS geofence</span>
+                  </div>
+                  <button class="btn btn-primary btn-sm" onclick="saveWorkspaceRules()">
+                    <i data-lucide="save" width="13" height="13"></i>
+                    <span id="txt-save-gps">Save GPS</span>
+                  </button>
+                </div>
+                <div class="panel-body">
+                  <label class="check-row" style="padding-top:0;">
+                    <input type="checkbox" id="cfg-geo-enabled" checked>
+                    <span id="g-chk-geo">Require workers to be inside factory radius to punch</span>
+                  </label>
+
+                  <div class="form-grid" style="margin-top:10px;">
+                    <div class="field">
+                      <label for="cfg-geo-lat" id="g-lbl-lat">Factory latitude</label>
+                      <input type="text" id="cfg-geo-lat" value="28.5355" class="mono">
+                    </div>
+                    <div class="field">
+                      <label for="cfg-geo-lng" id="g-lbl-lng">Factory longitude</label>
+                      <input type="text" id="cfg-geo-lng" value="77.2732" class="mono">
+                    </div>
+                    <div class="field">
+                      <label for="cfg-geo-radius" id="g-lbl-rad">Allowed radius (meters)</label>
+                      <input type="number" id="cfg-geo-radius" value="150" min="25" max="2000" step="25" class="mono">
+                    </div>
+                    <div style="display:flex; align-items:flex-end;">
+                      <button class="btn btn-secondary" onclick="detectFactoryGps()" style="width:100%;">
+                        <i data-lucide="crosshair" width="14" height="14"></i>
+                        <span id="btn-detect-gps">Use current location</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="panel">
+                <div class="panel-header">
+                  <div class="panel-title">
+                    <i data-lucide="users" width="16" height="16"></i>
+                    <span id="g-workers-title">Workers and live gate punches</span>
+                  </div>
+                  <button class="btn btn-secondary btn-sm" onclick="refreshWorkspaceState()">
+                    <i data-lucide="refresh-cw" width="13" height="13"></i>
+                    <span id="txt-refresh-punches">Refresh</span>
+                  </button>
+                </div>
+                <div class="panel-body">
+                  <div class="table-scroll" style="margin-bottom:14px;">
+                    <table class="data-table">
+                      <thead>
+                        <tr>
+                          <th id="w-th-id">ID</th>
+                          <th id="w-th-name">Name</th>
+                          <th id="w-th-hi">Hindi name</th>
+                          <th id="w-th-wage">Daily wage</th>
+                          <th id="w-th-pin">Gate PIN</th>
+                          <th></th>
+                        </tr>
+                      </thead>
+                      <tbody id="workers-tbody"></tbody>
+                    </table>
+                  </div>
+
+                  <div class="form-grid" style="align-items:end; padding-top:12px; border-top:1px solid var(--border); margin-bottom:16px;">
+                    <div class="field">
+                      <label for="new-w-id" id="w-lbl-id">Worker ID</label>
+                      <input type="text" id="new-w-id" placeholder="e.g. 101" class="mono">
+                    </div>
+                    <div class="field">
+                      <label for="new-w-name" id="w-lbl-name">English name</label>
+                      <input type="text" id="new-w-name" placeholder="Worker full name">
+                    </div>
+                    <div class="field">
+                      <label for="new-w-hi" id="w-lbl-hi">Hindi name</label>
+                      <input type="text" id="new-w-hi" placeholder="हिंदी नाम">
+                    </div>
+                    <div class="field">
+                      <label for="new-w-wage" id="w-lbl-wage">Daily wage (₹)</label>
+                      <input type="number" id="new-w-wage" value="" placeholder="e.g. 700" class="mono">
+                    </div>
+                    <div class="field">
+                      <label for="new-w-pin" id="w-lbl-pin">4-digit PIN (optional)</label>
+                      <input type="password" id="new-w-pin" maxlength="6" inputmode="numeric" placeholder="e.g. 1234" class="mono">
+                    </div>
+                    <div>
+                      <button class="btn btn-secondary" onclick="addWorker()" style="width:100%;">
+                        <i data-lucide="user-plus" width="14" height="14"></i>
+                        <span id="btn-add-worker">Save worker</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div style="font-size:12px; font-weight:600; color:var(--ink-muted); margin-bottom:6px;" id="g-live-feed-lbl">
+                    Recent gate punches from worker phones
+                  </div>
+                  <div id="live-punches-list" style="font-size:13px; color:var(--ink-muted);">
+                    No mobile punches recorded yet today. Open the Worker screen to test a punch.
+                  </div>
+                </div>
+              </div>
+
+              <!-- Owner Punch Notifications Settings -->
+              <div class="panel" id="card-notif-settings">
+                <div class="panel-header">
+                  <div class="panel-title">
+                    <i data-lucide="bell-ring" width="16" height="16"></i>
+                    <span id="g-notif-title">Owner punch notifications</span>
+                  </div>
+                  <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="sendTestNotification()" id="btn-test-notif">
+                      <i data-lucide="send" width="13" height="13"></i>
+                      <span id="txt-test-notif">Send test alert</span>
+                    </button>
+                    <button type="button" class="btn btn-primary btn-sm" onclick="saveWorkspaceRules()" id="btn-save-notif">
+                      <i data-lucide="save" width="13" height="13"></i>
+                      <span id="txt-save-notif">Save alerts</span>
+                    </button>
+                  </div>
+                </div>
+                <div class="panel-body">
+                  <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap:4px 16px; margin-bottom:14px;">
+                    <label class="check-row">
+                      <input type="checkbox" id="cfg-notif-enabled" checked>
+                      <span id="n-chk-enabled">Enable punch alerts for this company</span>
+                    </label>
+                    <label class="check-row">
+                      <input type="checkbox" id="cfg-notif-in" checked>
+                      <span id="n-chk-in">Notify on Punch In</span>
+                    </label>
+                    <label class="check-row">
+                      <input type="checkbox" id="cfg-notif-out" checked>
+                      <span id="n-chk-out">Notify on Punch Out</span>
+                    </label>
+                    <label class="check-row">
+                      <input type="checkbox" id="cfg-notif-sound" checked>
+                      <span id="n-chk-sound">Play loud alert chime in dashboard</span>
+                    </label>
+                    <label class="check-row">
+                      <input type="checkbox" id="cfg-notif-voice">
+                      <span id="n-chk-voice">Speak punch alerts aloud (Hindi / English)</span>
+                    </label>
+                    <label class="check-row">
+                      <input type="checkbox" id="cfg-notif-push" checked>
+                      <span id="n-chk-push">Send Browser / Phone Push notifications</span>
+                    </label>
+                  </div>
+
+                  <!-- Browser Push Status & Subscribe Button -->
+                  <div style="background:var(--surface-tint); border:1px solid var(--border); border-radius:10px; padding:12px 14px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:16px;">
+                    <div>
+                      <div style="font-size:13px; font-weight:700; color:var(--ink);" id="n-push-device-title">This device browser push</div>
+                      <div style="font-size:12px; color:var(--ink-muted);" id="n-push-device-status">Checking push status...</div>
+                    </div>
+                    <div style="display:flex; gap:8px;">
+                      <button type="button" class="btn btn-primary btn-sm" onclick="enableBrowserPushAlerts()" id="btn-enable-push-card">Enable on this device</button>
+                      <button type="button" class="btn btn-secondary btn-sm hidden" onclick="disableBrowserPushAlerts()" id="btn-disable-push-card">Turn off</button>
+                    </div>
+                  </div>
+
+                  <!-- Optional Free Phone Text-Message Channels -->
+                  <div style="border-top:1px solid var(--border); padding-top:14px; display:flex; flex-direction:column; gap:14px;">
+                    <div>
+                      <label class="check-row" style="padding-top:0;">
+                        <input type="checkbox" id="cfg-notif-tg-enabled">
+                        <span id="n-chk-tg">Free Telegram text-message alerts (instant phone alert even when browser is closed)</span>
+                      </label>
+                      <div class="form-grid" style="margin-top:6px;">
+                        <div class="field">
+                          <label for="cfg-notif-tg-token" id="n-lbl-tg-token">Telegram Bot Token</label>
+                          <div style="display:flex; gap:6px; align-items:center;">
+                            <input type="password" id="cfg-notif-tg-token" placeholder="123456:ABC-DEF..." class="mono">
+                            <button type="button" class="btn btn-danger-ghost hidden" id="btn-clear-tg-token" onclick="clearTelegramTokenFlag()" title="Clear saved token">
+                              <i data-lucide="trash-2" width="14" height="14"></i>
+                            </button>
+                          </div>
+                        </div>
+                        <div class="field">
+                          <label for="cfg-notif-tg-chat" id="n-lbl-tg-chat">Telegram Chat ID</label>
+                          <input type="text" id="cfg-notif-tg-chat" placeholder="e.g. 987654321" class="mono">
+                        </div>
+                      </div>
+                      <div style="font-size:11.5px; color:var(--ink-subtle); margin-top:5px;" id="n-tg-hint">
+                        Free setup: message @BotFather on Telegram with /newbot to get a token, message your new bot, and paste your Chat ID (via @userinfobot).
+                      </div>
+                    </div>
+
+                    <div style="border-top:1px solid var(--border); padding-top:12px;">
+                      <label class="check-row" style="padding-top:0;">
+                        <input type="checkbox" id="cfg-notif-wh-enabled">
+                        <span id="n-chk-wh">Free ntfy.sh / Webhook URL (Slack, Discord, or free ntfy mobile app)</span>
+                      </label>
+                      <div class="field" style="margin-top:6px;">
+                        <label for="cfg-notif-wh-url" id="n-lbl-wh-url">Webhook or ntfy.sh topic URL</label>
+                        <input type="url" id="cfg-notif-wh-url" placeholder="https://ntfy.sh/haaziri-yourfactory-alerts" class="mono">
+                      </div>
+                      <div style="font-size:11.5px; color:var(--ink-subtle); margin-top:5px;" id="n-wh-hint">
+                        Tip: install the free ntfy app on Android/iOS, subscribe to a private topic URL like https://ntfy.sh/haaziri-myplant-9182, and paste it above.
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
           </div>
-        </div>
+        </section>
 
-      </div>
-    </section>
-
-  </main>
+      </main>
+    </div>
+  </div>
 
   <!-- MODAL: CREATE NEW COMPANY CLASSROOM -->
-  <div class="modal-backdrop hidden" id="modal-new-company">
+  <div class="modal-backdrop hidden" id="modal-new-company" role="dialog" aria-modal="true" aria-labelledby="m-comp-title">
     <div class="modal-card">
       <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px;">
         <h3 style="font-size:17px; font-weight:700;" id="m-comp-title">Create company workspace</h3>
@@ -1299,7 +1931,7 @@
   </div>
 
   <!-- MODAL: INLINE FIX MISSING PUNCH -->
-  <div class="modal-backdrop hidden" id="modal-fix-punch">
+  <div class="modal-backdrop hidden" id="modal-fix-punch" role="dialog" aria-modal="true" aria-labelledby="m-fix-title">
     <div class="modal-card">
       <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
         <h3 style="font-size:16px; font-weight:700;" id="m-fix-title">Update punch time</h3>
@@ -1326,7 +1958,7 @@
   </div>
 
   <!-- MODAL: OWNER SIGN IN / REGISTER (SUPABASE AUTH) -->
-  <div class="modal-backdrop hidden" id="modal-owner-auth">
+  <div class="modal-backdrop hidden" id="modal-owner-auth" role="dialog" aria-modal="true" aria-labelledby="m-auth-title">
     <div class="modal-card">
       <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
         <h3 style="font-size:17px; font-weight:700;" id="m-auth-title">Owner account</h3>
@@ -1336,7 +1968,7 @@
       </div>
 
       <div id="auth-signed-in-view" class="hidden">
-        <div style="background:var(--emerald-bg); border:1px solid #A7F3D0; border-radius:8px; padding:14px; margin-bottom:16px;">
+        <div style="background:var(--emerald-bg); border:1px solid #A7F3D0; border-radius:10px; padding:14px; margin-bottom:16px;">
           <div style="font-size:12px; color:#065F46; font-weight:600; margin-bottom:4px;" id="m-auth-active-lbl">Signed in as</div>
           <div class="mono" style="font-size:14px; color:var(--ink); font-weight:600; word-break:break-all;" id="m-auth-active-email"></div>
         </div>
@@ -1368,7 +2000,7 @@
           <input type="password" id="auth-password" placeholder="••••••••" autocomplete="current-password">
         </div>
 
-        <div id="auth-status-msg" style="display:none; font-size:12.5px; padding:9px 11px; border-radius:6px; margin-bottom:12px;"></div>
+        <div id="auth-status-msg" style="display:none; font-size:12.5px; padding:9px 11px; border-radius:8px; margin-bottom:12px;"></div>
 
         <div style="display:flex; justify-content:flex-end; gap:8px;">
           <button type="button" class="btn btn-secondary" onclick="closeAuthModal()" id="m-auth-cancel">Cancel</button>
@@ -1377,6 +2009,8 @@
       </div>
     </div>
   </div>
+
+  <div class="live-alert-stack" id="live-alert-stack" aria-live="assertive"></div>
 
   <div class="toast" id="toast">
     <i data-lucide="check-circle-2" width="15" height="15"></i>
@@ -1387,7 +2021,7 @@
     lucide.createIcons();
 
     let lang = 'en';
-    let currentCode = 'APEX-882';
+    let currentCode = '';
     let workspaceData = null;
     let calcResult = null;
     let activeEmpIdx = 0;
@@ -1396,6 +2030,181 @@
     let authUserEmail = localStorage.getItem('haaziri_email') || '';
     let authRequired = false;
     let authMode = 'login';
+    let isPeriodCustomized = false;
+
+    let notificationsList = [];
+    let unreadNotifCount = 0;
+    let latestVapidPublicKey = '';
+    let pushSubscriptionCount = 0;
+    let knownNotifIds = new Set();
+    let seededNotifWorkspaces = new Set();
+    let notifPollTimer = null;
+    let swRegistration = null;
+    let audioCtx = null;
+    let clearTgTokenPending = false;
+    let pushNudgeDismissed = sessionStorage.getItem('haaziri_push_nudge_dismissed') === '1';
+    const initialUrlParams = new URLSearchParams(window.location.search);
+    let pendingUrlCode = (initialUrlParams.get('code') || '').trim().toUpperCase();
+    let pendingUrlTab = (initialUrlParams.get('tab') || '').trim().toLowerCase();
+
+    function escapeHtml(raw) {
+      return String(raw ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function isSignedIn() {
+      return Boolean(authToken);
+    }
+
+    function isGuestDemoMode() {
+      return !authToken && !authRequired;
+    }
+
+    function markPeriodCustomized() {
+      isPeriodCustomized = true;
+    }
+
+    function setDefaultPeriodForMode() {
+      if (isPeriodCustomized) return;
+      const mEl = document.getElementById('sel-month');
+      const yEl = document.getElementById('sel-year');
+      if (!mEl || !yEl) return;
+      if (isGuestDemoMode() && currentCode === 'APEX-882') {
+        mEl.value = '10';
+        yEl.value = '2026';
+      } else {
+        const now = new Date();
+        mEl.value = String(now.getMonth() + 1);
+        yEl.value = String(now.getFullYear());
+      }
+    }
+
+    function syncSampleControlsVisibility() {
+      const demoBtn = document.getElementById('btn-load-demo');
+      if (demoBtn) {
+        const showDemo = isGuestDemoMode() && currentCode === 'APEX-882';
+        demoBtn.classList.toggle('hidden', !showDemo);
+      }
+      const rawBox = document.getElementById('raw-punch-input');
+      if (rawBox) {
+        rawBox.placeholder = lang === 'hi'
+          ? 'यहाँ हाज़िरी लॉग पेस्ट करें, या ऊपर से पीडीएफ/सीएसवी/टेक्स्ट फाइल अपलोड करें।\nप्रारूप: Name: कर्मचारी का नाम\nDD-MM-YYYY HH:MM HH:MM'
+          : 'Paste raw entry and exit logs here, or upload a PDF / CSV / TXT file above.\nFormat: Name: Employee Name\nDD-MM-YYYY HH:MM HH:MM';
+      }
+    }
+
+    function toggleWorkspaceContainers(hasWorkspace) {
+      const showOnboarding = !hasWorkspace && (isSignedIn() || !authRequired);
+      const noWsBanner = document.getElementById('no-workspace-banner');
+      const payrollBody = document.getElementById('payroll-workspace-content');
+      const rulesBanner = document.getElementById('rules-empty-banner');
+      const rulesBody = document.getElementById('rules-workspace-content');
+      const gateBanner = document.getElementById('gate-empty-banner');
+      const gateBody = document.getElementById('gate-workspace-content');
+
+      if (noWsBanner) noWsBanner.classList.toggle('hidden', !showOnboarding);
+      if (payrollBody) payrollBody.classList.toggle('hidden', !hasWorkspace);
+      if (rulesBanner) rulesBanner.classList.toggle('hidden', !showOnboarding);
+      if (rulesBody) rulesBody.classList.toggle('hidden', !hasWorkspace);
+      if (gateBanner) gateBanner.classList.toggle('hidden', !showOnboarding);
+      if (gateBody) gateBody.classList.toggle('hidden', !hasWorkspace);
+    }
+
+    function clearCalculationUI() {
+      const bar = document.getElementById('employee-tabs');
+      if (bar) bar.innerHTML = '';
+
+      document.getElementById('sum-val-present').textContent = '0';
+      document.getElementById('sum-sub-regular').textContent = lang === 'hi'
+        ? 'नियमित दिन: 0'
+        : 'Regular working days: 0';
+      document.getElementById('sum-val-ot').textContent = '0:00';
+      document.getElementById('sum-sub-ot-hrs').textContent = lang === 'hi' ? '0.0 घंटे' : '0.0 hrs';
+      document.getElementById('sum-val-base').textContent = '₹0.00';
+      document.getElementById('sum-sub-rate').textContent = '—';
+      document.getElementById('sum-val-net').textContent = '₹0.00';
+      document.getElementById('sum-sub-ot-pay').textContent = '—';
+
+      document.getElementById('sheet-emp-name').textContent = '—';
+      document.getElementById('sheet-meta-line').textContent = lang === 'hi'
+        ? 'इस अवधि के लिए अभी कोई उपस्थिति रिकॉर्ड नहीं है'
+        : 'No attendance records for this period yet';
+      document.getElementById('sheet-total-ot').textContent = '0:00';
+      document.getElementById('slip-summary-text').textContent = lang === 'hi'
+        ? 'अभी कोई वेतन गणना नहीं की गई है'
+        : 'No payroll calculated yet';
+      document.getElementById('slip-net-text').textContent = (lang === 'hi' ? 'शुद्ध देय: ' : 'Net Payable: ') + '₹0.00';
+
+      const tbody = document.getElementById('sheet-tbody');
+      if (tbody) {
+        const emptyMsg = !currentCode
+          ? (lang === 'hi'
+              ? 'हाज़िरी पत्रक देखने के लिए अपनी कंपनी का कार्यस्थल बनाएं।'
+              : 'Create a company workspace to view attendance sheets.')
+          : (lang === 'hi'
+              ? 'इस माह के लिए अभी कोई पंच दर्ज नहीं है। ऊपर लॉग पेस्ट करें, पीडीएफ अपलोड करें, या कर्मचारी गेट क्यूआर का उपयोग करें।'
+              : 'No attendance logs or worker punches for this month yet. Upload a PDF/TXT file, paste logs above, or scan the Gate QR.');
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:24px; color:var(--ink-muted);">${emptyMsg}</td></tr>`;
+      }
+    }
+
+    function clearWorkspaceUI() {
+      workspaceData = null;
+      calcResult = null;
+      activeEmpIdx = 0;
+      currentCode = '';
+
+      const sel = document.getElementById('workspace-select');
+      if (sel) {
+        sel.innerHTML = `<option value="">${lang === 'hi' ? 'अभी कोई कंपनी नहीं' : 'No company yet'}</option>`;
+      }
+      const topCode = document.getElementById('topbar-ws-code');
+      if (topCode) topCode.textContent = lang === 'hi' ? 'कोई कंपनी नहीं' : 'No company';
+
+      document.getElementById('raw-punch-input').value = '';
+      document.getElementById('cfg-comp-name').value = '';
+      document.getElementById('cfg-comp-sub').value = '';
+      document.getElementById('sheet-comp-name').textContent = '—';
+      document.getElementById('sheet-comp-sub').textContent = '';
+      document.getElementById('sheet-ws-badge').textContent = '—';
+      document.getElementById('sheet-logo-box').textContent = 'H';
+      document.getElementById('settings-logo-preview').textContent = 'H';
+
+      document.getElementById('quick-wage-type').value = 'daily';
+      document.getElementById('quick-base-rate').value = '0';
+      document.getElementById('quick-ot-mult').value = '1.0';
+      document.getElementById('quick-deductions').value = '0';
+
+      document.getElementById('shifts-tbody').innerHTML = '';
+      document.getElementById('holidays-list').innerHTML = '';
+      document.getElementById('workers-tbody').innerHTML = '';
+      document.getElementById('live-punches-list').textContent = '';
+
+      document.getElementById('qr-comp-label').textContent = '—';
+      document.getElementById('qr-code-value').textContent = '—';
+      const qrImg = document.getElementById('real-qr-img');
+      if (qrImg) {
+        qrImg.removeAttribute('src');
+        qrImg.style.display = 'none';
+      }
+      document.getElementById('link-open-worker').href = 'worker.html';
+
+      toggleWorkspaceContainers(false);
+      syncSampleControlsVisibility();
+      clearCalculationUI();
+      stopNotificationPolling();
+      notificationsList = [];
+      unreadNotifCount = 0;
+      knownNotifIds = new Set();
+      renderNotificationCenter();
+      const nudge = document.getElementById('push-nudge-bar');
+      if (nudge) nudge.classList.add('hidden');
+      lucide.createIcons();
+    }
 
     function showToast(msg) {
       const t = document.getElementById('toast');
@@ -1403,6 +2212,24 @@
       t.classList.add('show');
       setTimeout(() => t.classList.remove('show'), 2600);
     }
+
+    // Drag-and-drop visual support on upload zone
+    (function setupDropZone() {
+      const zone = document.getElementById('upload-drop-zone');
+      if (!zone) return;
+      ['dragenter', 'dragover'].forEach(ev => {
+        zone.addEventListener(ev, (e) => { e.preventDefault(); zone.classList.add('drag-over'); });
+      });
+      ['dragleave', 'drop'].forEach(ev => {
+        zone.addEventListener(ev, (e) => { e.preventDefault(); zone.classList.remove('drag-over'); });
+      });
+      zone.addEventListener('drop', (e) => {
+        const files = e.dataTransfer && e.dataTransfer.files;
+        if (files && files.length) {
+          handleAttendanceFileUpload({ target: { files } });
+        }
+      });
+    })();
 
     async function apiFetch(url, options = {}) {
       const headers = new Headers(options.headers || {});
@@ -1434,6 +2261,7 @@
         if (signedInView) signedInView.classList.add('hidden');
         if (signedOutView) signedOutView.classList.remove('hidden');
       }
+      syncSampleControlsVisibility();
     }
 
     function handleAuthButtonClick() {
@@ -1515,11 +2343,22 @@
           authUserEmail = (data.user && data.user.email) || email;
           localStorage.setItem('haaziri_token', authToken);
           localStorage.setItem('haaziri_email', authUserEmail);
+          document.getElementById('raw-punch-input').value = '';
+          isPeriodCustomized = false;
+          currentCode = '';
+          workspaceData = null;
+          calcResult = null;
+          activeEmpIdx = 0;
           updateAuthUI();
+          setDefaultPeriodForMode();
           document.getElementById('modal-owner-auth').classList.add('hidden');
           await loadWorkspacesList();
-          await loadWorkspace(currentCode);
-          await runCalculation();
+          if (currentCode) {
+            await loadWorkspace(currentCode);
+            await runCalculation();
+          } else {
+            clearWorkspaceUI();
+          }
           showToast(lang === 'hi' ? 'मालिक खाता साइन इन हो गया' : 'Signed in as ' + authUserEmail);
         } else {
           box.style.display = 'block';
@@ -1540,7 +2379,11 @@
       authUserEmail = '';
       localStorage.removeItem('haaziri_token');
       localStorage.removeItem('haaziri_email');
-      currentCode = 'APEX-882';
+      document.getElementById('raw-punch-input').value = '';
+      document.getElementById('auth-password').value = '';
+      isPeriodCustomized = false;
+      currentCode = '';
+      clearWorkspaceUI();
       updateAuthUI();
       document.getElementById('modal-owner-auth').classList.add('hidden');
       await initApp();
@@ -1550,12 +2393,15 @@
     function switchTab(tabKey, btn) {
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
       document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
-      if (btn) btn.classList.add('active');
-      document.getElementById('panel-' + tabKey).classList.add('active');
+      const targetBtn = btn || document.querySelector(`.tab-btn[onclick*="'${tabKey}'"]`);
+      if (targetBtn) targetBtn.classList.add('active');
+      const panel = document.getElementById('panel-' + tabKey);
+      if (panel) panel.classList.add('active');
       lucide.createIcons();
     }
 
     async function initApp() {
+      registerServiceWorker();
       try {
         const cfgRes = await fetch('/api/auth/config');
         if (cfgRes.ok) {
@@ -1583,14 +2429,26 @@
       }
 
       updateAuthUI();
+      setDefaultPeriodForMode();
       if (authRequired && !authToken) {
+        clearWorkspaceUI();
         openAuthModal();
         return;
       }
 
+      currentCode = '';
       await loadWorkspacesList();
-      await loadWorkspace(currentCode);
-      await runCalculation();
+      if (currentCode) {
+        setDefaultPeriodForMode();
+        await loadWorkspace(currentCode);
+        await runCalculation();
+        if (pendingUrlTab === 'gate' || pendingUrlTab === 'rules' || pendingUrlTab === 'payroll') {
+          switchTab(pendingUrlTab);
+          pendingUrlTab = '';
+        }
+      } else {
+        clearWorkspaceUI();
+      }
     }
 
     async function loadWorkspacesList() {
@@ -1600,7 +2458,20 @@
         const data = await res.json();
         const sel = document.getElementById('workspace-select');
         sel.innerHTML = '';
-        data.workspaces.forEach(w => {
+        const list = Array.isArray(data.workspaces) ? data.workspaces : [];
+        if (!list.length) {
+          currentCode = '';
+          const opt = document.createElement('option');
+          opt.value = '';
+          opt.textContent = lang === 'hi' ? 'अभी कोई कंपनी नहीं' : 'No company yet';
+          sel.appendChild(opt);
+          return;
+        }
+        if (pendingUrlCode && list.some(w => w.company_id === pendingUrlCode)) {
+          currentCode = pendingUrlCode;
+          pendingUrlCode = '';
+        }
+        list.forEach(w => {
           const opt = document.createElement('option');
           opt.value = w.company_id;
           const shortComp = w.company_name.length > 20 ? w.company_name.slice(0, 18) + '…' : w.company_name;
@@ -1609,8 +2480,8 @@
           if (w.company_id === currentCode) opt.selected = true;
           sel.appendChild(opt);
         });
-        if (data.workspaces.length && !data.workspaces.some(w => w.company_id === currentCode)) {
-          currentCode = data.workspaces[0].company_id;
+        if (!list.some(w => w.company_id === currentCode)) {
+          currentCode = list[0].company_id;
           sel.value = currentCode;
         }
       } catch (e) {
@@ -1619,20 +2490,36 @@
     }
 
     async function switchWorkspace(code) {
+      if (!code) {
+        clearWorkspaceUI();
+        return;
+      }
       currentCode = code;
+      knownNotifIds = new Set();
       await loadWorkspace(code);
       await runCalculation();
     }
 
     async function refreshWorkspaceState() {
+      if (!currentCode) {
+        showToast(lang === 'hi' ? 'कृपया पहले कंपनी बनाएं' : 'Please create a company workspace first');
+        return;
+      }
       await loadWorkspace(currentCode);
       showToast(lang === 'hi' ? 'डेटा ताज़ा किया गया' : 'Workspace refreshed');
     }
 
     async function loadWorkspace(code) {
+      if (!code) {
+        clearWorkspaceUI();
+        return;
+      }
       try {
         const res = await apiFetch(`/api/workspaces/${code}`);
-        if (!res.ok) return;
+        if (!res.ok) {
+          clearWorkspaceUI();
+          return;
+        }
         const data = await res.json();
         workspaceData = data.workspace;
         populateWorkspaceUI(workspaceData);
@@ -1642,14 +2529,18 @@
     }
 
     function populateWorkspaceUI(ws) {
+      toggleWorkspaceContainers(true);
+      syncSampleControlsVisibility();
       document.getElementById('cfg-comp-name').value = ws.company_name || '';
       document.getElementById('cfg-comp-sub').value = ws.company_subtext || '';
       document.getElementById('sheet-comp-name').textContent = ws.company_name || '';
       document.getElementById('sheet-comp-sub').textContent = ws.company_subtext || '';
       document.getElementById('sheet-ws-badge').textContent = ws.company_id;
+      const topCode = document.getElementById('topbar-ws-code');
+      if (topCode) topCode.textContent = ws.company_id;
 
       // Logo
-      const initial = (ws.company_name || 'A').charAt(0).toUpperCase();
+      const initial = (ws.company_name || 'H').charAt(0).toUpperCase();
       const logoBoxes = [document.getElementById('sheet-logo-box'), document.getElementById('settings-logo-preview')];
       logoBoxes.forEach(box => {
         if (ws.logo_url || ws.logo_filename) {
@@ -1675,12 +2566,12 @@
       // Salary quick controls
       const sal = ws.salary_config || {};
       document.getElementById('quick-wage-type').value = sal.wage_type || 'daily';
-      document.getElementById('quick-base-rate').value = sal.base_rate ?? 700;
+      document.getElementById('quick-base-rate').value = sal.base_rate ?? 0;
       const otSel = document.getElementById('quick-ot-mult');
       const targetMult = Number(sal.ot_multiplier ?? 1.0);
       const matchedOpt = Array.from(otSel.options).find(o => Math.abs(Number(o.value) - targetMult) < 0.001);
       otSel.value = matchedOpt ? matchedOpt.value : '1.0';
-      document.getElementById('quick-deductions').value = sal.deductions ?? 500;
+      document.getElementById('quick-deductions').value = sal.deductions ?? 0;
 
       // Shifts
       renderShiftsTable(ws.shifts || []);
@@ -1695,10 +2586,41 @@
 
       document.getElementById('qr-comp-label').textContent = ws.company_name;
       document.getElementById('qr-code-value').textContent = ws.company_id;
-      document.getElementById('real-qr-img').src = `/api/workspaces/${ws.company_id}/qr.svg?t=${Date.now()}`;
+      const qrImg = document.getElementById('real-qr-img');
+      if (qrImg) {
+        qrImg.style.display = 'block';
+        qrImg.src = `/api/workspaces/${ws.company_id}/qr.svg?t=${Date.now()}`;
+      }
       document.getElementById('link-open-worker').href = `worker.html?code=${ws.company_id}`;
 
       renderWorkersAndPunches(ws.workers || [], ws.live_punches || []);
+
+      // Owner Notifications
+      const nc = ws.notifications || {};
+      clearTgTokenPending = false;
+      document.getElementById('cfg-notif-enabled').checked = nc.enabled ?? true;
+      document.getElementById('cfg-notif-in').checked = nc.notify_on_in ?? true;
+      document.getElementById('cfg-notif-out').checked = nc.notify_on_out ?? true;
+      document.getElementById('cfg-notif-sound').checked = nc.sound_enabled ?? true;
+      document.getElementById('cfg-notif-voice').checked = nc.voice_enabled ?? false;
+      document.getElementById('cfg-notif-push').checked = nc.browser_push_enabled ?? true;
+      document.getElementById('cfg-notif-tg-enabled').checked = Boolean(nc.telegram_enabled);
+      document.getElementById('cfg-notif-tg-chat').value = nc.telegram_chat_id || '';
+      const tgTokInp = document.getElementById('cfg-notif-tg-token');
+      tgTokInp.value = '';
+      tgTokInp.placeholder = nc.has_telegram_token
+        ? (lang === 'hi' ? `सहेजा गया (${nc.telegram_token_mask}) — बदलने के लिए नया डालें` : `Saved (${nc.telegram_token_mask}) — leave blank to keep`)
+        : '123456:ABC-DEF...';
+      document.getElementById('btn-clear-tg-token').classList.toggle('hidden', !nc.has_telegram_token);
+
+      document.getElementById('cfg-notif-wh-enabled').checked = Boolean(nc.webhook_enabled);
+      document.getElementById('cfg-notif-wh-url').value = nc.webhook_url || '';
+
+      unreadNotifCount = ws.unread_notification_count || 0;
+      renderNotificationCenter();
+      fetchNotifications(!seededNotifWorkspaces.has(ws.company_id));
+      startNotificationPolling();
+      syncPushDeviceStatus();
     }
 
     function renderShiftsTable(shifts) {
@@ -1729,6 +2651,7 @@
     }
 
     function addShiftRow() {
+      if (!workspaceData) return;
       const name = document.getElementById('new-shift-name').value.trim();
       const st = document.getElementById('new-shift-start').value;
       const et = document.getElementById('new-shift-end').value;
@@ -1744,6 +2667,7 @@
     }
 
     function resetDefaultShifts() {
+      if (!workspaceData) return;
       workspaceData.shifts = [
         { name: "6a-2p", start_time: "06:00", end_time: "14:00", is_overnight: false },
         { name: "8:30a-5p", start_time: "08:30", end_time: "17:00", is_overnight: false },
@@ -1809,6 +2733,20 @@
           base_rate: Number(document.getElementById('quick-base-rate').value),
           ot_multiplier: Number(document.getElementById('quick-ot-mult').value),
           deductions: Number(document.getElementById('quick-deductions').value)
+        },
+        notifications: {
+          enabled: document.getElementById('cfg-notif-enabled').checked,
+          notify_on_in: document.getElementById('cfg-notif-in').checked,
+          notify_on_out: document.getElementById('cfg-notif-out').checked,
+          sound_enabled: document.getElementById('cfg-notif-sound').checked,
+          voice_enabled: document.getElementById('cfg-notif-voice').checked,
+          browser_push_enabled: document.getElementById('cfg-notif-push').checked,
+          telegram_enabled: document.getElementById('cfg-notif-tg-enabled').checked,
+          telegram_bot_token: document.getElementById('cfg-notif-tg-token').value.trim(),
+          clear_telegram_token: clearTgTokenPending,
+          telegram_chat_id: document.getElementById('cfg-notif-tg-chat').value.trim(),
+          webhook_enabled: document.getElementById('cfg-notif-wh-enabled').checked,
+          webhook_url: document.getElementById('cfg-notif-wh-url').value.trim()
         }
       };
 
@@ -1830,6 +2768,10 @@
     async function handleLogoUpload(event) {
       const file = event.target.files[0];
       if (!file) return;
+      if (!currentCode || !workspaceData) {
+        showToast(lang === 'hi' ? 'कृपया पहले कंपनी बनाएं' : 'Please create a company workspace first');
+        return;
+      }
       const fd = new FormData();
       fd.append('file', file);
       fd.append('company_code', currentCode);
@@ -1861,6 +2803,7 @@
     }
 
     function loadDemoText() {
+      if (!isGuestDemoMode() || currentCode !== 'APEX-882') return;
       const y = document.getElementById('sel-year').value;
       const m = String(document.getElementById('sel-month').value).padStart(2, '0');
       document.getElementById('raw-punch-input').value = `Name: Ramesh Kumar
@@ -1888,6 +2831,11 @@ Name: Suresh Verma
     }
 
     async function runCalculation() {
+      if (!currentCode) {
+        calcResult = null;
+        clearCalculationUI();
+        return;
+      }
       const payload = {
         company_code: currentCode,
         year: Number(document.getElementById('sel-year').value),
@@ -1898,6 +2846,20 @@ Name: Suresh Verma
           base_rate: Number(document.getElementById('quick-base-rate').value),
           ot_multiplier: Number(document.getElementById('quick-ot-mult').value),
           deductions: Number(document.getElementById('quick-deductions').value)
+        },
+        notifications: {
+          enabled: document.getElementById('cfg-notif-enabled').checked,
+          notify_on_in: document.getElementById('cfg-notif-in').checked,
+          notify_on_out: document.getElementById('cfg-notif-out').checked,
+          sound_enabled: document.getElementById('cfg-notif-sound').checked,
+          voice_enabled: document.getElementById('cfg-notif-voice').checked,
+          browser_push_enabled: document.getElementById('cfg-notif-push').checked,
+          telegram_enabled: document.getElementById('cfg-notif-tg-enabled').checked,
+          telegram_bot_token: document.getElementById('cfg-notif-tg-token').value.trim(),
+          clear_telegram_token: clearTgTokenPending,
+          telegram_chat_id: document.getElementById('cfg-notif-tg-chat').value.trim(),
+          webhook_enabled: document.getElementById('cfg-notif-wh-enabled').checked,
+          webhook_url: document.getElementById('cfg-notif-wh-url').value.trim()
         }
       };
 
@@ -1906,7 +2868,11 @@ Name: Suresh Verma
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
-      if (!res.ok) return;
+      if (!res.ok) {
+        calcResult = null;
+        clearCalculationUI();
+        return;
+      }
       calcResult = await res.json();
       if (activeEmpIdx >= calcResult.employees.length) activeEmpIdx = 0;
       renderEmployeeTabs();
@@ -1936,7 +2902,10 @@ Name: Suresh Verma
     }
 
     function renderActiveSheet() {
-      if (!calcResult || !calcResult.employees.length) return;
+      if (!workspaceData || !calcResult || !calcResult.employees || !calcResult.employees.length) {
+        clearCalculationUI();
+        return;
+      }
       const emp = calcResult.employees[activeEmpIdx];
       const sal = emp.salary;
 
@@ -2016,7 +2985,11 @@ Name: Suresh Verma
       const xTime = document.getElementById('fix-exit').value || '17:00';
       const box = document.getElementById('raw-punch-input');
       if (!box.value.trim()) {
-        loadDemoText();
+        if (isGuestDemoMode() && currentCode === 'APEX-882') {
+          loadDemoText();
+        } else if (calcResult && calcResult.employees && calcResult.employees[activeEmpIdx]) {
+          box.value = `Name: ${calcResult.employees[activeEmpIdx].employee_name}`;
+        }
       }
       const [y, m, d] = fixTargetDate.split('-');
       const ddmmyyyy = `${d}-${m}-${y}`;
@@ -2037,6 +3010,14 @@ Name: Suresh Verma
     }
 
     async function downloadOfficialPdf() {
+      if (!currentCode || !workspaceData) {
+        showToast(lang === 'hi' ? 'कृपया पहले कंपनी बनाएं' : 'Please create a company workspace first');
+        return;
+      }
+      if (!calcResult || !calcResult.employees || !calcResult.employees.length) {
+        showToast(lang === 'hi' ? 'पीडीएफ के लिए कोई उपस्थिति रिकॉर्ड नहीं है' : 'No attendance records to export');
+        return;
+      }
       const btn = document.getElementById('btn-download-pdf');
       btn.disabled = true;
       try {
@@ -2080,8 +3061,10 @@ Name: Suresh Verma
       document.getElementById('modal-new-company').classList.add('hidden');
     }
     async function createNewWorkspace() {
-      const name = document.getElementById('new-comp-name').value.trim();
-      const sub = document.getElementById('new-comp-sub').value.trim();
+      const nameEl = document.getElementById('new-comp-name');
+      const subEl = document.getElementById('new-comp-sub');
+      const name = nameEl.value.trim();
+      const sub = subEl.value.trim();
       if (!name) return;
       const res = await apiFetch('/api/workspaces', {
         method: 'POST',
@@ -2090,12 +3073,18 @@ Name: Suresh Verma
       });
       if (res.ok) {
         const data = await res.json();
+        nameEl.value = '';
+        subEl.value = '';
         closeNewWorkspaceModal();
         currentCode = data.workspace.company_id;
+        setDefaultPeriodForMode();
         await loadWorkspacesList();
         await loadWorkspace(currentCode);
         await runCalculation();
         showToast(lang === 'hi' ? `नया कार्यस्थल बना: ${currentCode}` : `Created workspace ${currentCode}`);
+      } else {
+        const err = await res.json().catch(() => ({}));
+        showToast(err.error || (lang === 'hi' ? 'कार्यस्थल बनाने में त्रुटि' : 'Failed to create workspace'));
       }
     }
 
@@ -2123,47 +3112,61 @@ Name: Suresh Verma
     function renderWorkersAndPunches(workers, punches) {
       const tbody = document.getElementById('workers-tbody');
       tbody.innerHTML = '';
-      workers.forEach(w => {
+      if (!workers.length) {
         const tr = document.createElement('tr');
-        const pinBadge = w.has_pin
-          ? `<span style="display:inline-block;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600;background:#ECFDF5;color:#15803D;white-space:nowrap;">${lang === 'hi' ? 'पिन सेट' : 'PIN set'}</span>`
-          : `<span style="font-size:11px;color:var(--ink-subtle);white-space:nowrap;">${lang === 'hi' ? 'कोई पिन नहीं' : 'No PIN'}</span>`;
-        tr.innerHTML = `
-          <td class="mono" style="white-space:nowrap;">${w.worker_id}</td>
-          <td style="font-weight:500;white-space:nowrap;">${w.name}</td>
-          <td style="white-space:nowrap;">${w.hindi_name || w.name}</td>
-          <td class="mono" style="white-space:nowrap;">₹${w.daily_wage}</td>
-          <td style="white-space:nowrap;">${pinBadge}</td>
-          <td style="text-align:right;white-space:nowrap;">
-            <button type="button" class="btn btn-secondary btn-sm" onclick="editWorkerRow('${String(w.worker_id).replace(/'/g, "\\'")}')">
-              ${lang === 'hi' ? 'पिन / संपादित' : 'Edit / PIN'}
-            </button>
-          </td>
-        `;
+        tr.innerHTML = `<td colspan="6" style="text-align:center; color:var(--ink-muted); padding:14px;">${
+          lang === 'hi'
+            ? 'अभी कोई कर्मचारी नहीं जोड़ा गया है। नीचे से अपना पहला कर्मचारी जोड़ें।'
+            : 'No workers added yet. Add your first worker below.'
+        }</td>`;
         tbody.appendChild(tr);
-      });
+      } else {
+        workers.forEach(w => {
+          const tr = document.createElement('tr');
+          const pinBadge = w.has_pin
+            ? `<span style="display:inline-block;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:600;background:#ECFDF5;color:#15803D;white-space:nowrap;">${lang === 'hi' ? 'पिन सेट' : 'PIN set'}</span>`
+            : `<span style="font-size:11px;color:var(--ink-subtle);white-space:nowrap;">${lang === 'hi' ? 'कोई पिन नहीं' : 'No PIN'}</span>`;
+          tr.innerHTML = `
+            <td class="mono" style="white-space:nowrap;">${w.worker_id}</td>
+            <td style="font-weight:600;white-space:nowrap;">${w.name}</td>
+            <td style="white-space:nowrap;">${w.hindi_name || w.name}</td>
+            <td class="mono" style="white-space:nowrap;">₹${w.daily_wage}</td>
+            <td style="white-space:nowrap;">${pinBadge}</td>
+            <td style="text-align:right;white-space:nowrap;">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="editWorkerRow('${String(w.worker_id).replace(/'/g, "\\'")}')">
+                ${lang === 'hi' ? 'पिन / संपादित' : 'Edit / PIN'}
+              </button>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+      }
 
       const listEl = document.getElementById('live-punches-list');
       if (!punches.length) {
         listEl.textContent = lang === 'hi'
-          ? 'आज अभी तक फोन से कोई हाज़िरी दर्ज नहीं हुई है।'
-          : 'No mobile punches recorded yet today. Open the Worker screen to test a punch.';
+          ? 'अभी तक फोन से कोई हाज़िरी दर्ज नहीं हुई है।'
+          : 'No mobile punches recorded yet.';
         return;
       }
       listEl.innerHTML = '';
       punches.slice(0, 8).forEach(p => {
         const row = document.createElement('div');
-        row.style.cssText = 'display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--border);';
+        row.style.cssText = 'display:flex; justify-content:space-between; padding:7px 0; border-bottom:1px solid var(--border);';
         row.innerHTML = `<span><strong>${p.worker_name}</strong> (${p.worker_id}) — ${p.punch_type}</span><span class="mono">${p.date_str} ${p.time_str} (${p.distance_meters}m)</span>`;
         listEl.appendChild(row);
       });
     }
 
     async function addWorker() {
+      if (!currentCode || !workspaceData) {
+        showToast(lang === 'hi' ? 'कृपया पहले कंपनी बनाएं' : 'Please create a company workspace first');
+        return;
+      }
       const wid = document.getElementById('new-w-id').value.trim();
       const name = document.getElementById('new-w-name').value.trim();
       const hi = document.getElementById('new-w-hi').value.trim();
-      const wage = Number(document.getElementById('new-w-wage').value || 700);
+      const wage = Number(document.getElementById('new-w-wage').value || 0);
       const pin = document.getElementById('new-w-pin').value.trim();
       if (!wid || !name) return;
       const res = await apiFetch(`/api/workspaces/${currentCode}/workers`, {
@@ -2178,12 +3181,14 @@ Name: Suresh Verma
         document.getElementById('new-w-id').value = '';
         document.getElementById('new-w-name').value = '';
         document.getElementById('new-w-hi').value = '';
+        document.getElementById('new-w-wage').value = '';
         document.getElementById('new-w-pin').value = '';
         showToast(lang === 'hi' ? 'कर्मचारी सहेजा गया' : 'Worker saved to workspace');
       }
     }
 
     function printQrSignboard() {
+      if (!currentCode || !workspaceData) return;
       const card = document.getElementById('qr-signboard-card').innerHTML;
       const win = window.open('', '', 'width=520,height=650');
       win.document.write(`<html><head><title>QR Signboard</title><style>body{font-family:sans-serif;text-align:center;padding:40px;} .no-print{display:none;}</style></head><body>${card}</body></html>`);
@@ -2193,6 +3198,7 @@ Name: Suresh Verma
     }
 
     async function copyWorkerLink() {
+      if (!currentCode) return;
       const link = `${window.location.origin}/worker?code=${currentCode}`;
       try {
         await navigator.clipboard.writeText(link);
@@ -2213,6 +3219,535 @@ Name: Suresh Verma
       const u = new SpeechSynthesisUtterance(text);
       u.lang = lang === 'hi' ? 'hi-IN' : 'en-US';
       window.speechSynthesis.speak(u);
+    }
+
+    // ----------------------------------------------------------------------
+    // Owner Punch Notifications, Web Push (VAPID), Audio Chime & Live Polling
+    // ----------------------------------------------------------------------
+
+    function unlockAudioContext() {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) {
+        audioCtx = new AC();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+    }
+    ['pointerdown', 'keydown'].forEach(ev => {
+      document.addEventListener(ev, unlockAudioContext, { once: true, passive: true });
+    });
+
+    function playPunchChime(punchType) {
+      try {
+        unlockAudioContext();
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        const freqs = punchType === 'OUT' ? [880, 659.25] : (punchType === 'TEST' ? [880, 1174.66] : [783.99, 1046.5]);
+        freqs.forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+          gain.gain.setValueAtTime(0.001, now + idx * 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.22, now + idx * 0.14 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.28);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + idx * 0.14);
+          osc.stop(now + idx * 0.14 + 0.3);
+        });
+      } catch (e) {}
+    }
+
+    function speakPunchAlert(n) {
+      if (!('speechSynthesis' in window) || !n) return;
+      try {
+        const wName = lang === 'hi' ? (n.worker_hindi || n.worker_name) : n.worker_name;
+        const text = n.punch_type === 'OUT'
+          ? (lang === 'hi' ? `${wName} ने ${n.time_str} पर छुट्टी दर्ज की।` : `${n.worker_name} punched out at ${n.time_str}.`)
+          : (n.punch_type === 'TEST'
+            ? (lang === 'hi' ? 'हाज़िरी सूचना प्रणाली सक्रिय है।' : 'Haaziri punch alerts are active.')
+            : (lang === 'hi' ? `${wName} ने ${n.time_str} पर हाज़िरी लगाई।` : `${n.worker_name} punched in at ${n.time_str}.`));
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = lang === 'hi' ? 'hi-IN' : 'en-US';
+        window.speechSynthesis.speak(u);
+      } catch (e) {}
+    }
+
+    function showLiveAlertCard(n) {
+      const stack = document.getElementById('live-alert-stack');
+      if (!stack || !n) return;
+      const card = document.createElement('div');
+      const cls = n.punch_type === 'OUT' ? 'out' : (n.punch_type === 'TEST' ? 'test' : '');
+      card.className = 'live-alert-card ' + cls;
+      const badgeLabel = n.punch_type === 'OUT'
+        ? (lang === 'hi' ? 'प्रस्थान (OUT)' : 'PUNCH OUT')
+        : (n.punch_type === 'TEST' ? (lang === 'hi' ? 'परीक्षण' : 'TEST') : (lang === 'hi' ? 'आगमन (IN)' : 'PUNCH IN'));
+      const badgeColor = n.punch_type === 'OUT' ? '#FCA5A5' : (n.punch_type === 'TEST' ? '#FDE68A' : '#86EFAC');
+
+      card.innerHTML = `
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+          <span style="display:inline-flex; align-items:center; gap:6px; font-family:var(--font-mono); font-size:11px; font-weight:700; color:${badgeColor};">
+            <i data-lucide="bell-ring" width="14" height="14"></i>
+            ${escapeHtml(badgeLabel)} • ${escapeHtml(n.time_str || '')}
+          </span>
+          <button type="button" onclick="this.closest('.live-alert-card').remove()" style="background:rgba(255,255,255,0.14); border:none; color:#fff; border-radius:6px; padding:3px 8px; font-size:11px; font-weight:600; cursor:pointer;">
+            ${lang === 'hi' ? 'बंद करें' : 'Dismiss'}
+          </button>
+        </div>
+        <div style="font-family:var(--font-display); font-size:14.5px; font-weight:700;">
+          ${escapeHtml(n.title || n.worker_name)}
+        </div>
+        <div style="font-size:12.5px; color:#D1DFDA; line-height:1.35;">
+          ${escapeHtml(n.message || '')}
+        </div>
+      `;
+      stack.prepend(card);
+      while (stack.children.length > 4) {
+        stack.lastElementChild.remove();
+      }
+      lucide.createIcons();
+      setTimeout(() => {
+        if (card.parentElement) card.remove();
+      }, 30000);
+    }
+
+    async function showBrowserNotificationFallback(n) {
+      if (!('Notification' in window) || Notification.permission !== 'granted') return;
+      const nc = (workspaceData && workspaceData.notifications) || {};
+      if (nc.browser_push_enabled === false) return;
+      const tag = 'haaziri-punch-' + (n.punch_id || n.id);
+      const opts = {
+        body: n.message || '',
+        icon: '/assets/apple-touch-icon.png',
+        badge: '/assets/favicon-32x32.png',
+        tag,
+        renotify: false,
+        requireInteraction: true,
+        data: { url: `/dashboard?code=${encodeURIComponent(currentCode)}&tab=gate`, company_code: currentCode }
+      };
+      try {
+        if (swRegistration && swRegistration.showNotification) {
+          const existing = await swRegistration.getNotifications({ tag });
+          if (existing && existing.length > 0) return;
+          await swRegistration.showNotification(n.title || 'Haaziri Punch Alert', opts);
+          return;
+        }
+        const notif = new Notification(n.title || 'Haaziri Punch Alert', opts);
+        notif.onclick = () => {
+          window.focus();
+          notif.close();
+        };
+      } catch (e) {}
+    }
+
+    function triggerUnignorableAlert(n) {
+      const nc = (workspaceData && workspaceData.notifications) || {};
+      if (nc.enabled === false) return;
+      showLiveAlertCard(n);
+      if (nc.sound_enabled !== false) {
+        playPunchChime(n.punch_type);
+      }
+      if (nc.voice_enabled) {
+        speakPunchAlert(n);
+      }
+      showBrowserNotificationFallback(n);
+    }
+
+    function urlBase64ToUint8Array(base64String) {
+      const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+      const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+      const rawData = window.atob(base64);
+      const outputArray = new Uint8Array(rawData.length);
+      for (let i = 0; i < rawData.length; ++i) {
+        outputArray[i] = rawData.charCodeAt(i);
+      }
+      return outputArray;
+    }
+
+    async function registerServiceWorker() {
+      if (!('serviceWorker' in navigator)) return null;
+      try {
+        swRegistration = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+        navigator.serviceWorker.addEventListener('message', async (ev) => {
+          const msg = ev.data || {};
+          if (msg.type === 'HAAZIRI_PUNCH') {
+            if (currentCode) {
+              await fetchNotifications(false);
+              await refreshLivePunchesSilently();
+            }
+          } else if (msg.type === 'HAAZIRI_FOCUS_COMPANY') {
+            if (msg.company_code && msg.company_code !== currentCode) {
+              const sel = document.getElementById('workspace-select');
+              if (sel) sel.value = msg.company_code;
+              await switchWorkspace(msg.company_code);
+            }
+            if (msg.tab) switchTab(msg.tab);
+          }
+        });
+        syncPushDeviceStatus();
+        return swRegistration;
+      } catch (e) {
+        console.log('Service worker registration skipped:', e);
+        return null;
+      }
+    }
+
+    async function syncPushDeviceStatus() {
+      const statusEl = document.getElementById('n-push-device-status');
+      const enableCardBtn = document.getElementById('btn-enable-push-card');
+      const disableCardBtn = document.getElementById('btn-disable-push-card');
+      const popBanner = document.getElementById('np-push-banner');
+      const nudgeBar = document.getElementById('push-nudge-bar');
+
+      const hasNotif = 'Notification' in window;
+      const perm = hasNotif ? Notification.permission : 'unsupported';
+      let isSubscribed = false;
+
+      if (swRegistration && swRegistration.pushManager) {
+        try {
+          const sub = await swRegistration.pushManager.getSubscription();
+          isSubscribed = Boolean(sub);
+        } catch (e) {}
+      }
+
+      if (statusEl) {
+        if (!hasNotif) {
+          statusEl.textContent = lang === 'hi' ? 'यह ब्राउज़र पुश सूचना का समर्थन नहीं करता' : 'Browser notifications are not supported on this browser';
+        } else if (perm === 'denied') {
+          statusEl.textContent = lang === 'hi' ? 'ब्राउज़र में सूचनाएं ब्लॉक हैं — साइट सेटिंग से अनुमति दें' : 'Blocked in browser — allow Notifications in site settings';
+        } else if (isSubscribed) {
+          statusEl.textContent = lang === 'hi'
+            ? `सक्रिय (${pushSubscriptionCount || 1} डिवाइस पंजीकृत)`
+            : `Active on this device (${pushSubscriptionCount || 1} device subscribed)`;
+        } else if (perm === 'granted') {
+          statusEl.textContent = lang === 'hi'
+            ? 'ब्राउज़र अनुमति मिली है — बैकग्राउंड पुश जोड़ने के लिए सक्षम करें'
+            : 'Browser permission granted — click Enable to link background push';
+        } else {
+          statusEl.textContent = lang === 'hi'
+            ? 'बंद है — टैब बंद रहने पर भी तुरंत सूचना पाने के लिए चालू करें'
+            : 'Not enabled yet — enable to get alerts even when the dashboard tab is closed';
+        }
+      }
+
+      if (enableCardBtn) enableCardBtn.classList.toggle('hidden', isSubscribed || perm === 'denied' || !hasNotif);
+      if (disableCardBtn) disableCardBtn.classList.toggle('hidden', !isSubscribed);
+      if (popBanner) {
+        popBanner.classList.toggle('hidden', !currentCode || isSubscribed || perm === 'denied' || !hasNotif);
+      }
+      if (nudgeBar) {
+        const showNudge = Boolean(currentCode) && hasNotif && !isSubscribed && perm === 'default' && !pushNudgeDismissed;
+        nudgeBar.classList.toggle('hidden', !showNudge);
+      }
+    }
+
+    function dismissPushNudge() {
+      pushNudgeDismissed = true;
+      sessionStorage.setItem('haaziri_push_nudge_dismissed', '1');
+      const nudgeBar = document.getElementById('push-nudge-bar');
+      if (nudgeBar) nudgeBar.classList.add('hidden');
+    }
+
+    async function enableBrowserPushAlerts() {
+      unlockAudioContext();
+      if (!currentCode) {
+        showToast(lang === 'hi' ? 'कृपया पहले कंपनी चुनें' : 'Select a company workspace first');
+        return;
+      }
+      if (!('Notification' in window)) {
+        showToast(lang === 'hi' ? 'यह ब्राउज़र सूचना समर्थित नहीं है' : 'Notifications not supported in this browser');
+        return;
+      }
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') {
+        syncPushDeviceStatus();
+        showToast(lang === 'hi' ? 'सूचना अनुमति नहीं मिली' : 'Notification permission was not granted');
+        return;
+      }
+
+      try {
+        if (!swRegistration) {
+          await registerServiceWorker();
+        }
+        if (swRegistration && swRegistration.pushManager) {
+          if (!latestVapidPublicKey) {
+            await fetchNotifications(true);
+          }
+          if (latestVapidPublicKey) {
+            let sub = await swRegistration.pushManager.getSubscription();
+            if (!sub) {
+              sub = await swRegistration.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: urlBase64ToUint8Array(latestVapidPublicKey)
+              });
+            }
+            const res = await apiFetch(`/api/workspaces/${currentCode}/push-subscriptions`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(sub.toJSON())
+            });
+            if (res.ok) {
+              const d = await res.json();
+              pushSubscriptionCount = d.subscription_count || 1;
+            }
+          }
+        }
+        playPunchChime('TEST');
+        syncPushDeviceStatus();
+        showToast(lang === 'hi' ? 'पुश सूचनाएं चालू हो गईं!' : 'Instant punch alerts enabled on this device!');
+      } catch (e) {
+        syncPushDeviceStatus();
+        showToast(lang === 'hi' ? 'ब्राउज़र अलर्ट चालू (सीमित बैकग्राउंड पुश)' : 'Browser alerts enabled (in-tab notifications active)');
+      }
+    }
+
+    async function disableBrowserPushAlerts() {
+      if (!currentCode || !swRegistration || !swRegistration.pushManager) return;
+      try {
+        const sub = await swRegistration.pushManager.getSubscription();
+        if (sub) {
+          const endpoint = sub.endpoint;
+          await sub.unsubscribe();
+          const res = await apiFetch(`/api/workspaces/${currentCode}/push-subscriptions`, {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ endpoint })
+          });
+          if (res.ok) {
+            const d = await res.json();
+            pushSubscriptionCount = d.subscription_count || 0;
+          }
+        }
+        syncPushDeviceStatus();
+        showToast(lang === 'hi' ? 'इस डिवाइस पर पुश बंद किया गया' : 'Push alerts turned off on this device');
+      } catch (e) {}
+    }
+
+    function clearTelegramTokenFlag() {
+      clearTgTokenPending = true;
+      const inp = document.getElementById('cfg-notif-tg-token');
+      if (inp) {
+        inp.value = '';
+        inp.placeholder = '123456:ABC-DEF...';
+      }
+      document.getElementById('btn-clear-tg-token').classList.add('hidden');
+      showToast(lang === 'hi' ? 'बॉट टोकन हटाने के लिए नियम सहेजें' : 'Click Save alerts to clear the saved Telegram token');
+    }
+
+    function toggleNotifPopover(ev) {
+      if (ev) ev.stopPropagation();
+      unlockAudioContext();
+      const pop = document.getElementById('notif-popover');
+      if (!pop) return;
+      const willOpen = pop.classList.contains('hidden');
+      pop.classList.toggle('hidden', !willOpen);
+      if (willOpen && currentCode) {
+        fetchNotifications(false);
+        syncPushDeviceStatus();
+      }
+    }
+
+    document.addEventListener('click', (ev) => {
+      const wrap = document.getElementById('notif-wrap');
+      const pop = document.getElementById('notif-popover');
+      if (wrap && pop && !wrap.contains(ev.target)) {
+        pop.classList.add('hidden');
+      }
+    });
+
+    function openNotificationSettings() {
+      const pop = document.getElementById('notif-popover');
+      if (pop) pop.classList.add('hidden');
+      switchTab('gate');
+      const card = document.getElementById('card-notif-settings');
+      if (card) {
+        setTimeout(() => card.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+      }
+    }
+
+    function renderNotificationCenter() {
+      const badge = document.getElementById('notif-badge-count');
+      if (badge) {
+        if (unreadNotifCount > 0) {
+          badge.textContent = unreadNotifCount > 99 ? '99+' : String(unreadNotifCount);
+          badge.classList.remove('hidden');
+          badge.classList.add('pulse');
+        } else {
+          badge.textContent = '0';
+          badge.classList.add('hidden');
+          badge.classList.remove('pulse');
+        }
+      }
+
+      const listEl = document.getElementById('notif-popover-list');
+      if (!listEl) return;
+      if (!notificationsList.length) {
+        listEl.innerHTML = `<div style="padding:20px 14px; text-align:center; font-size:12.5px; color:var(--ink-subtle);">${
+          lang === 'hi' ? 'अभी तक कोई पंच सूचना नहीं आई है।' : 'No punch alerts yet.'
+        }</div>`;
+        return;
+      }
+
+      listEl.innerHTML = '';
+      notificationsList.forEach(n => {
+        const item = document.createElement('div');
+        item.className = 'notif-item' + (n.is_read ? '' : ' unread');
+        const pillCls = n.punch_type === 'OUT' ? 'notif-type-out' : (n.punch_type === 'TEST' ? 'notif-type-test' : 'notif-type-in');
+        item.innerHTML = `
+          <span class="notif-type-pill ${pillCls}">${escapeHtml(n.punch_type)}</span>
+          <div style="min-width:0; flex:1;">
+            <div style="display:flex; justify-content:space-between; gap:8px; align-items:center;">
+              <strong style="font-size:12.5px; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(n.worker_name)}</strong>
+              <span class="mono" style="font-size:11px; color:var(--ink-subtle); flex-shrink:0;">${escapeHtml(n.time_str)}</span>
+            </div>
+            <div style="font-size:11.5px; color:var(--ink-muted); margin-top:2px;">${escapeHtml(n.message)}</div>
+          </div>
+          ${n.is_read ? '' : '<span style="width:8px;height:8px;border-radius:50%;background:var(--spruce);margin-top:6px;flex-shrink:0;"></span>'}
+        `;
+        item.onclick = () => {
+          if (!n.is_read) markNotificationRead(n.id);
+          openNotificationSettings();
+        };
+        listEl.appendChild(item);
+      });
+    }
+
+    async function fetchNotifications(isInitialSeed = false) {
+      if (!currentCode) return;
+      const targetCode = currentCode;
+      try {
+        const res = await fetch(`/api/workspaces/${targetCode}/notifications?limit=25`, {
+          headers: authToken ? { 'Authorization': 'Bearer ' + authToken } : {}
+        });
+        if (!res.ok || targetCode !== currentCode) return;
+        const data = await res.json();
+        const items = Array.isArray(data.notifications) ? data.notifications : [];
+        latestVapidPublicKey = data.vapid_public_key || latestVapidPublicKey;
+        pushSubscriptionCount = Number(data.push_subscription_count || 0);
+        unreadNotifCount = Number(data.unread_count || 0);
+        notificationsList = items;
+
+        if (isInitialSeed || !seededNotifWorkspaces.has(targetCode)) {
+          items.forEach(n => knownNotifIds.add(n.id));
+          seededNotifWorkspaces.add(targetCode);
+        } else {
+          const fresh = items.filter(n => !knownNotifIds.has(n.id));
+          fresh.forEach(n => knownNotifIds.add(n.id));
+          if (fresh.length > 0) {
+            fresh.slice().reverse().forEach(n => triggerUnignorableAlert(n));
+            refreshLivePunchesSilently();
+          }
+        }
+        renderNotificationCenter();
+        syncPushDeviceStatus();
+      } catch (e) {}
+    }
+
+    async function refreshLivePunchesSilently() {
+      if (!currentCode || !workspaceData) return;
+      try {
+        const res = await fetch(`/api/workspaces/${currentCode}`, {
+          headers: authToken ? { 'Authorization': 'Bearer ' + authToken } : {}
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.workspace) {
+          workspaceData.live_punches = data.workspace.live_punches || [];
+          renderWorkersAndPunches(workspaceData.workers || [], workspaceData.live_punches);
+        }
+      } catch (e) {}
+    }
+
+    function startNotificationPolling() {
+      stopNotificationPolling();
+      if (!currentCode) return;
+      notifPollTimer = setInterval(() => {
+        if (!document.hidden && currentCode) {
+          fetchNotifications(false);
+        }
+      }, 5000);
+    }
+
+    function stopNotificationPolling() {
+      if (notifPollTimer) {
+        clearInterval(notifPollTimer);
+        notifPollTimer = null;
+      }
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && currentCode) {
+        fetchNotifications(false);
+      }
+    });
+
+    async function markNotificationRead(id) {
+      if (!currentCode || !id) return;
+      const res = await apiFetch(`/api/workspaces/${currentCode}/notifications/read`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: [id] })
+      });
+      if (res.ok) {
+        const d = await res.json();
+        unreadNotifCount = Number(d.unread_count || 0);
+        notificationsList = notificationsList.map(n => n.id === id ? { ...n, is_read: true } : n);
+        renderNotificationCenter();
+      }
+    }
+
+    async function markAllNotificationsRead() {
+      if (!currentCode) return;
+      const res = await apiFetch(`/api/workspaces/${currentCode}/notifications/read`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: [] })
+      });
+      if (res.ok) {
+        unreadNotifCount = 0;
+        notificationsList = notificationsList.map(n => ({ ...n, is_read: true }));
+        renderNotificationCenter();
+      }
+    }
+
+    async function sendTestNotification() {
+      if (!currentCode) return;
+      unlockAudioContext();
+      const btn = document.getElementById('btn-test-notif');
+      if (btn) btn.disabled = true;
+      try {
+        const res = await apiFetch(`/api/workspaces/${currentCode}/notifications/test`, {
+          method: 'POST'
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const n = data.notification;
+          if (n && n.id) {
+            knownNotifIds.add(n.id);
+            notificationsList = [n, ...notificationsList].slice(0, 25);
+            unreadNotifCount += 1;
+            renderNotificationCenter();
+            triggerUnignorableAlert(n);
+          }
+          const del = data.delivery || {};
+          const parts = [];
+          if (del.web_push_sent) parts.push(`${del.web_push_sent} browser push`);
+          if (del.telegram_sent) parts.push('Telegram');
+          if (del.webhook_sent) parts.push('Webhook/ntfy');
+          const summary = parts.length
+            ? (lang === 'hi' ? `परीक्षण सूचना भेजी गई (${parts.join(', ')})` : `Test alert sent (${parts.join(', ')})`)
+            : (lang === 'hi' ? 'डैशबोर्ड परीक्षण सूचना भेजी गई' : 'Dashboard test alert triggered');
+          showToast(summary);
+          if (Array.isArray(del.errors) && del.errors.length) {
+            console.warn('Notification channel errors:', del.errors);
+          }
+        }
+      } finally {
+        if (btn) btn.disabled = false;
+      }
     }
 
     const UI_COPY = {
@@ -2321,7 +3856,40 @@ Name: Suresh Verma
         'm-auth-lbl-email': 'Email address',
         'm-auth-lbl-pass': 'Password (min 6 characters)',
         'm-auth-cancel': 'Cancel',
-        'btn-auth-signout': 'Sign out'
+        'btn-auth-signout': 'Sign out',
+        'empty-ws-title': 'Create your company workspace',
+        'empty-ws-desc': 'Your account has no companies yet. Create your company to configure shifts, enroll workers, and calculate monthly payroll.',
+        'txt-empty-create-company': 'Create company',
+        'rules-empty-desc': 'Create a company workspace first to configure shifts, rules, and branding.',
+        'txt-rules-create-company': 'Create company',
+        'gate-empty-desc': 'Create a company workspace first to view your Gate QR signboard, GPS geofence, and worker roster.',
+        'txt-gate-create-company': 'Create company',
+        'np-title': 'Punch Alerts',
+        'np-mark-read': 'Mark all read',
+        'np-push-status-txt': 'Turn on browser push alerts so you never miss a punch',
+        'np-btn-enable-push': 'Enable',
+        'txt-push-nudge': 'Get instant browser & phone push notifications whenever a worker punches in or out.',
+        'btn-nudge-enable': 'Enable punch alerts',
+        'btn-nudge-dismiss': 'Later',
+        'g-notif-title': 'Owner punch notifications',
+        'txt-test-notif': 'Send test alert',
+        'txt-save-notif': 'Save alerts',
+        'n-chk-enabled': 'Enable punch alerts for this company',
+        'n-chk-in': 'Notify on Punch In',
+        'n-chk-out': 'Notify on Punch Out',
+        'n-chk-sound': 'Play loud alert chime in dashboard',
+        'n-chk-voice': 'Speak punch alerts aloud (Hindi / English)',
+        'n-chk-push': 'Send Browser / Phone Push notifications',
+        'n-push-device-title': 'This device browser push',
+        'btn-enable-push-card': 'Enable on this device',
+        'btn-disable-push-card': 'Turn off',
+        'n-chk-tg': 'Free Telegram text-message alerts (instant phone alert even when browser is closed)',
+        'n-lbl-tg-token': 'Telegram Bot Token',
+        'n-lbl-tg-chat': 'Telegram Chat ID',
+        'n-tg-hint': 'Free setup: message @BotFather on Telegram with /newbot to get a token, message your new bot, and paste your Chat ID (via @userinfobot).',
+        'n-chk-wh': 'Free ntfy.sh / Webhook URL (Slack, Discord, or free ntfy mobile app)',
+        'n-lbl-wh-url': 'Webhook or ntfy.sh topic URL',
+        'n-wh-hint': 'Tip: install the free ntfy app on Android/iOS, subscribe to a private topic URL like https://ntfy.sh/haaziri-myplant-9182, and paste it above.'
       },
       hi: {
         'txt-brand-name': 'हाज़िरी',
@@ -2428,7 +3996,40 @@ Name: Suresh Verma
         'm-auth-lbl-email': 'ईमेल पता',
         'm-auth-lbl-pass': 'पासवर्ड (कम से कम 6 अक्षर)',
         'm-auth-cancel': 'रद्द करें',
-        'btn-auth-signout': 'साइन आउट'
+        'btn-auth-signout': 'साइन आउट',
+        'empty-ws-title': 'अपनी कंपनी का कार्यस्थल बनाएं',
+        'empty-ws-desc': 'आपके खाते में अभी तक कोई कंपनी नहीं है। शिफ्ट सेट करने, कर्मचारी जोड़ने और वेतन गणना शुरू करने के लिए अपनी कंपनी बनाएं।',
+        'txt-empty-create-company': 'कंपनी बनाएं',
+        'rules-empty-desc': 'शिफ्ट, नियम और ब्रांडिंग सेट करने के लिए पहले एक कंपनी कार्यस्थल बनाएं।',
+        'txt-rules-create-company': 'कंपनी बनाएं',
+        'gate-empty-desc': 'गेट क्यूआर साइनबोर्ड, जीपीएस सीमा और कर्मचारी सूची देखने के लिए पहले एक कंपनी कार्यस्थल बनाएं।',
+        'txt-gate-create-company': 'कंपनी बनाएं',
+        'np-title': 'हाज़िरी सूचनाएं',
+        'np-mark-read': 'सभी पढ़ा मानें',
+        'np-push-status-txt': 'तुरंत सूचना पाने के लिए ब्राउज़र पुश अलर्ट चालू करें',
+        'np-btn-enable-push': 'चालू करें',
+        'txt-push-nudge': 'जब भी कोई कर्मचारी हाज़िरी लगाए या छुट्टी दर्ज करे, तुरंत ब्राउज़र और फोन पर अलर्ट पाएं।',
+        'btn-nudge-enable': 'अलर्ट चालू करें',
+        'btn-nudge-dismiss': 'बाद में',
+        'g-notif-title': 'मालिक पंच सूचनाएं',
+        'txt-test-notif': 'टेस्ट अलर्ट भेजें',
+        'txt-save-notif': 'नियम सहेजें',
+        'n-chk-enabled': 'इस कंपनी के लिए पंच अलर्ट चालू रखें',
+        'n-chk-in': 'आगमन (Punch In) पर सूचना दें',
+        'n-chk-out': 'प्रस्थान (Punch Out) पर सूचना दें',
+        'n-chk-sound': 'डैशबोर्ड में तेज अलर्ट घंटी बजाएं',
+        'n-chk-voice': 'आवाज़ में बोलकर सूचना सुनाएं (हिंदी / अंग्रेजी)',
+        'n-chk-push': 'ब्राउज़र / फोन पुश नोटिफिकेशन भेजें',
+        'n-push-device-title': 'इस डिवाइस पर ब्राउज़र पुश',
+        'btn-enable-push-card': 'इस डिवाइस पर चालू करें',
+        'btn-disable-push-card': 'बंद करें',
+        'n-chk-tg': 'मुफ्त Telegram टेक्स्ट अलर्ट (ब्राउज़र बंद होने पर भी फोन पर तुरंत संदेश)',
+        'n-lbl-tg-token': 'Telegram Bot Token',
+        'n-lbl-tg-chat': 'Telegram Chat ID',
+        'n-tg-hint': 'मुफ्त सेटअप: Telegram पर @BotFather को /newbot भेजकर टोकन लें, अपने बॉट को मैसेज करें और @userinfobot से अपनी Chat ID डालें।',
+        'n-chk-wh': 'मुफ्त ntfy.sh / Webhook URL (ntfy मोबाइल ऐप, Slack या Discord)',
+        'n-lbl-wh-url': 'Webhook या ntfy.sh टॉपिक URL',
+        'n-wh-hint': 'सुझाव: फोन पर मुफ्त ntfy ऐप इंस्टॉल करें, https://ntfy.sh/haaziri-myplant-9182 जैसा निजी टॉपिक जोड़ें और ऊपर पेस्ट करें।'
       }
     };
 
@@ -2444,10 +4045,18 @@ Name: Suresh Verma
       });
       updateAuthUI();
       switchAuthMode(authMode);
+      if (!currentCode) {
+        const sel = document.getElementById('workspace-select');
+        if (sel) sel.innerHTML = `<option value="">${lang === 'hi' ? 'अभी कोई कंपनी नहीं' : 'No company yet'}</option>`;
+        const topCode = document.getElementById('topbar-ws-code');
+        if (topCode) topCode.textContent = lang === 'hi' ? 'कोई कंपनी नहीं' : 'No company';
+      }
       if (workspaceData) {
         renderShiftsTable(workspaceData.shifts || []);
         renderWorkersAndPunches(workspaceData.workers || [], workspaceData.live_punches || []);
       }
+      renderNotificationCenter();
+      syncPushDeviceStatus();
       renderActiveSheet();
     }
 

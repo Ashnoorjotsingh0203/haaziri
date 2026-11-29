@@ -12,8 +12,10 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -26,6 +28,13 @@ import (
 // ErrNotFound is returned when a workspace or entity does not exist.
 var ErrNotFound = errors.New("not found")
 
+var idSeq atomic.Uint64
+
+func nextID(prefix string, now time.Time) string {
+	n := idSeq.Add(1)
+	return fmt.Sprintf("%s-%d-%d", prefix, now.UnixMilli(), n)
+}
+
 // UpdateWorkspacePayload carries partial workspace configuration updates.
 type UpdateWorkspacePayload struct {
 	CompanyName    *string                   `json:"company_name,omitempty"`
@@ -35,6 +44,7 @@ type UpdateWorkspacePayload struct {
 	Rules          map[string]any            `json:"rules,omitempty"`
 	SalaryConfig   map[string]any            `json:"salary_config,omitempty"`
 	Geofence       map[string]any            `json:"geofence,omitempty"`
+	Notifications  map[string]any            `json:"notifications,omitempty"`
 	Shifts         *[]models.ShiftDefinition `json:"shifts,omitempty"`
 }
 
@@ -60,6 +70,13 @@ type Store interface {
 	VerifyWorkerPIN(ctx context.Context, code, workerID, pin string) (bool, error)
 	RecordPunch(ctx context.Context, code, workerID, punchType, dateStr, timeStr string, distMeters float64, source string) (*models.LivePunch, error)
 	GetPunchesForMonth(ctx context.Context, code string, year, month int) ([]models.LivePunch, error)
+	CreateNotification(ctx context.Context, n models.OwnerNotification) (*models.OwnerNotification, error)
+	ListNotifications(ctx context.Context, code string, limit int) ([]models.OwnerNotification, int, error)
+	MarkNotificationsRead(ctx context.Context, code string, ids []string) (int, error)
+	UpsertPushSubscription(ctx context.Context, sub models.PushSubscription) error
+	ListPushSubscriptions(ctx context.Context, code string) ([]models.PushSubscription, error)
+	DeletePushSubscription(ctx context.Context, code, endpoint string) error
+	GetOrCreateVAPIDKeys(ctx context.Context, gen func() (models.VAPIDKeys, error)) (models.VAPIDKeys, error)
 	Close()
 }
 
@@ -162,6 +179,45 @@ func mergeJSONMap[T any](current T, patch map[string]any) T {
 	return updated
 }
 
+func applyNotificationPatch(current models.NotificationConfig, patch map[string]any) models.NotificationConfig {
+	if len(patch) == 0 {
+		return current
+	}
+	prevToken := current.TelegramBotToken
+	cleaned := make(map[string]any, len(patch))
+	clearToken := false
+	for k, v := range patch {
+		switch k {
+		case "has_telegram_token", "telegram_token_mask":
+			continue
+		case "clear_telegram_token":
+			if b, ok := v.(bool); ok && b {
+				clearToken = true
+			}
+		case "telegram_bot_token":
+			if s, ok := v.(string); ok {
+				trimmed := strings.TrimSpace(s)
+				if trimmed != "" {
+					cleaned[k] = trimmed
+				}
+			}
+		default:
+			cleaned[k] = v
+		}
+	}
+	updated := mergeJSONMap(current, cleaned)
+	if clearToken {
+		updated.TelegramBotToken = ""
+	} else if _, provided := cleaned["telegram_bot_token"]; !provided {
+		updated.TelegramBotToken = prevToken
+	}
+	updated.TelegramChatID = strings.TrimSpace(updated.TelegramChatID)
+	updated.WebhookURL = strings.TrimSpace(updated.WebhookURL)
+	updated.HasTelegramToken = false
+	updated.TelegramTokenMask = ""
+	return updated
+}
+
 // ----------------------------------------------------------------------
 // PostgresStore (Supabase PostgreSQL via pgxpool)
 // ----------------------------------------------------------------------
@@ -220,9 +276,8 @@ func (s *PostgresStore) Close() {
 // EnsureSchema idempotently creates tables, indexes, RLS, and seeds APEX-882 if empty.
 func (s *PostgresStore) EnsureSchema(ctx context.Context) error {
 	var existing *string
-	if err := s.pool.QueryRow(ctx, `SELECT to_regclass('public.workspaces')::text`).Scan(&existing); err == nil && existing != nil {
-		return nil
-	}
+	workspacesExist := s.pool.QueryRow(ctx, `SELECT to_regclass('public.workspaces')::text`).Scan(&existing) == nil && existing != nil
+
 	ddl := `
 	CREATE TABLE IF NOT EXISTS public.workspaces (
 		company_id TEXT PRIMARY KEY,
@@ -232,12 +287,14 @@ func (s *PostgresStore) EnsureSchema(ctx context.Context) error {
 		company_subtext TEXT NOT NULL DEFAULT '',
 		logo_filename TEXT,
 		logo_url TEXT,
-		rules JSONB NOT NULL DEFAULT '{"food_break_minutes":30,"grace_period_minutes":10,"standard_net_hours":8.0,"negative_ot_enabled":true,"late_entry_shifts_end":true,"early_entry_counts_ot":false,"sunday_is_full_ot":true,"marked_holidays":["2026-10-02","2026-10-20"],"double_shift_merge_threshold_mins":30}'::jsonb,
-		salary_config JSONB NOT NULL DEFAULT '{"wage_type":"daily","base_rate":700.0,"standard_monthly_days":26,"standard_hours_per_day":8.0,"ot_multiplier":1.0,"deductions":500.0}'::jsonb,
+		rules JSONB NOT NULL DEFAULT '{"food_break_minutes":30,"grace_period_minutes":10,"standard_net_hours":8.0,"negative_ot_enabled":true,"late_entry_shifts_end":true,"early_entry_counts_ot":false,"sunday_is_full_ot":true,"marked_holidays":[],"double_shift_merge_threshold_mins":30}'::jsonb,
+		salary_config JSONB NOT NULL DEFAULT '{"wage_type":"daily","base_rate":700.0,"standard_monthly_days":26,"standard_hours_per_day":8.0,"ot_multiplier":1.0,"deductions":0.0}'::jsonb,
 		geofence JSONB NOT NULL DEFAULT '{"enabled":true,"latitude":28.5355,"longitude":77.2732,"radius_meters":150}'::jsonb,
+		notification_config JSONB NOT NULL DEFAULT '{"enabled":true,"notify_on_in":true,"notify_on_out":true,"sound_enabled":true,"voice_enabled":false,"browser_push_enabled":true,"telegram_enabled":false,"webhook_enabled":false}'::jsonb,
 		created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 		updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 	);
+	ALTER TABLE public.workspaces ADD COLUMN IF NOT EXISTS notification_config JSONB NOT NULL DEFAULT '{"enabled":true,"notify_on_in":true,"notify_on_out":true,"sound_enabled":true,"voice_enabled":false,"browser_push_enabled":true,"telegram_enabled":false,"webhook_enabled":false}'::jsonb;
 	CREATE INDEX IF NOT EXISTS idx_workspaces_owner_id ON public.workspaces (owner_id);
 
 	CREATE TABLE IF NOT EXISTS public.shifts (
@@ -282,13 +339,69 @@ func (s *PostgresStore) EnsureSchema(ctx context.Context) error {
 	CREATE INDEX IF NOT EXISTS idx_punches_company_date ON public.punches (company_id, date_str DESC, recorded_at DESC);
 	CREATE INDEX IF NOT EXISTS idx_punches_company_worker_date ON public.punches (company_id, worker_id, date_str);
 
+	CREATE TABLE IF NOT EXISTS public.owner_notifications (
+		id TEXT PRIMARY KEY,
+		company_id TEXT NOT NULL REFERENCES public.workspaces(company_id) ON DELETE CASCADE,
+		punch_id TEXT NOT NULL DEFAULT '',
+		worker_id TEXT NOT NULL,
+		worker_name TEXT NOT NULL,
+		worker_hindi TEXT NOT NULL DEFAULT '',
+		punch_type TEXT NOT NULL CHECK (punch_type IN ('IN', 'OUT', 'TEST')),
+		date_str TEXT NOT NULL,
+		time_str TEXT NOT NULL,
+		distance_meters DOUBLE PRECISION NOT NULL DEFAULT 0,
+		title TEXT NOT NULL,
+		message TEXT NOT NULL,
+		is_read BOOLEAN NOT NULL DEFAULT FALSE,
+		created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+	);
+	CREATE INDEX IF NOT EXISTS idx_owner_notifications_company_created ON public.owner_notifications (company_id, created_at DESC);
+	CREATE INDEX IF NOT EXISTS idx_owner_notifications_company_unread ON public.owner_notifications (company_id, is_read) WHERE is_read = FALSE;
+
+	CREATE TABLE IF NOT EXISTS public.push_subscriptions (
+		id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+		company_id TEXT NOT NULL REFERENCES public.workspaces(company_id) ON DELETE CASCADE,
+		endpoint TEXT NOT NULL,
+		p256dh TEXT NOT NULL,
+		auth TEXT NOT NULL,
+		user_agent TEXT NOT NULL DEFAULT '',
+		created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+		updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+		UNIQUE (company_id, endpoint)
+	);
+	CREATE INDEX IF NOT EXISTS idx_push_subscriptions_company ON public.push_subscriptions (company_id);
+
+	CREATE TABLE IF NOT EXISTS public.app_settings (
+		key TEXT PRIMARY KEY,
+		value JSONB NOT NULL,
+		updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+	);
+
 	ALTER TABLE public.workspaces ENABLE ROW LEVEL SECURITY;
 	ALTER TABLE public.shifts ENABLE ROW LEVEL SECURITY;
 	ALTER TABLE public.workers ENABLE ROW LEVEL SECURITY;
 	ALTER TABLE public.punches ENABLE ROW LEVEL SECURITY;
+	ALTER TABLE public.owner_notifications ENABLE ROW LEVEL SECURITY;
+	ALTER TABLE public.push_subscriptions ENABLE ROW LEVEL SECURITY;
+	ALTER TABLE public.app_settings ENABLE ROW LEVEL SECURITY;
+	`
+	if _, err := s.pool.Exec(ctx, ddl); err != nil {
+		return err
+	}
+	if workspacesExist {
+		return nil
+	}
 
-	INSERT INTO public.workspaces (company_id, company_name, company_subtext, logo_filename)
-	VALUES ('APEX-882', 'Apex Precision Engineering Works Ltd.', 'Plot No. 42, Okhla Industrial Area Phase-III, New Delhi - 110020', 'company_logo.png')
+	seedDDL := `
+	INSERT INTO public.workspaces (company_id, company_name, company_subtext, logo_filename, rules, salary_config)
+	VALUES (
+		'APEX-882',
+		'Apex Precision Engineering Works Ltd.',
+		'Plot No. 42, Okhla Industrial Area Phase-III, New Delhi - 110020',
+		'company_logo.png',
+		'{"food_break_minutes":30,"grace_period_minutes":10,"standard_net_hours":8.0,"negative_ot_enabled":true,"late_entry_shifts_end":true,"early_entry_counts_ot":false,"sunday_is_full_ot":true,"marked_holidays":["2026-10-02","2026-10-20"],"double_shift_merge_threshold_mins":30}'::jsonb,
+		'{"wage_type":"daily","base_rate":700.0,"standard_monthly_days":26,"standard_hours_per_day":8.0,"ot_multiplier":1.0,"deductions":500.0}'::jsonb
+	)
 	ON CONFLICT (company_id) DO NOTHING;
 
 	INSERT INTO public.shifts (company_id, sort_order, name, start_time, end_time, clock_hours, net_hours, is_overnight) VALUES
@@ -306,20 +419,35 @@ func (s *PostgresStore) EnsureSchema(ctx context.Context) error {
 		('APEX-882', '103', 'Anita Devi',   'अनीता देवी',  'Quality Inspector', 680.0)
 	ON CONFLICT (company_id, worker_id) DO NOTHING;
 	`
-	_, err := s.pool.Exec(ctx, ddl)
+	_, err := s.pool.Exec(ctx, seedDDL)
 	return err
 }
 
 func (s *PostgresStore) ListWorkspacesSummary(ctx context.Context, ownerID string) ([]models.WorkspaceSummary, error) {
-	q := `
-		SELECT w.company_id, w.company_name,
-			(SELECT COUNT(*) FROM public.workers wk WHERE wk.company_id = w.company_id) AS worker_count,
-			(SELECT COUNT(*) FROM public.shifts sh WHERE sh.company_id = w.company_id) AS shift_count
-		FROM public.workspaces w
-		WHERE w.owner_id IS NULL OR w.owner_id = NULLIF($1, '')::uuid
-		ORDER BY w.created_at ASC, w.company_id ASC
-	`
-	rows, err := s.pool.Query(ctx, q, strings.TrimSpace(ownerID))
+	trimmedOwner := strings.TrimSpace(ownerID)
+	var rows pgx.Rows
+	var err error
+	if trimmedOwner == "" {
+		q := `
+			SELECT w.company_id, w.company_name,
+				(SELECT COUNT(*) FROM public.workers wk WHERE wk.company_id = w.company_id) AS worker_count,
+				(SELECT COUNT(*) FROM public.shifts sh WHERE sh.company_id = w.company_id) AS shift_count
+			FROM public.workspaces w
+			WHERE w.owner_id IS NULL
+			ORDER BY w.created_at ASC, w.company_id ASC
+		`
+		rows, err = s.pool.Query(ctx, q)
+	} else {
+		q := `
+			SELECT w.company_id, w.company_name,
+				(SELECT COUNT(*) FROM public.workers wk WHERE wk.company_id = w.company_id) AS worker_count,
+				(SELECT COUNT(*) FROM public.shifts sh WHERE sh.company_id = w.company_id) AS shift_count
+			FROM public.workspaces w
+			WHERE w.owner_id = $1::uuid
+			ORDER BY w.created_at ASC, w.company_id ASC
+		`
+		rows, err = s.pool.Query(ctx, q, trimmedOwner)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -344,16 +472,16 @@ func (s *PostgresStore) GetWorkspace(ctx context.Context, code string) (*models.
 
 	var ws models.Workspace
 	var ownerID, ownerEmail, logoFilename, logoURL *string
-	var rulesRaw, salaryRaw, geoRaw []byte
+	var rulesRaw, salaryRaw, geoRaw, notifRaw []byte
 
 	err := s.pool.QueryRow(ctx, `
 		SELECT company_id, owner_id::text, owner_email, company_name, company_subtext,
-		       logo_filename, logo_url, rules, salary_config, geofence
+		       logo_filename, logo_url, rules, salary_config, geofence, notification_config
 		FROM public.workspaces
 		WHERE company_id = $1
 	`, normCode).Scan(
 		&ws.CompanyID, &ownerID, &ownerEmail, &ws.CompanyName, &ws.CompanySubtext,
-		&logoFilename, &logoURL, &rulesRaw, &salaryRaw, &geoRaw,
+		&logoFilename, &logoURL, &rulesRaw, &salaryRaw, &geoRaw, &notifRaw,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
@@ -381,6 +509,8 @@ func (s *PostgresStore) GetWorkspace(ctx context.Context, code string) (*models.
 	_ = json.Unmarshal(salaryRaw, &ws.SalaryConfig)
 	ws.Geofence = models.DefaultGeoFence()
 	_ = json.Unmarshal(geoRaw, &ws.Geofence)
+	ws.Notifications = models.DefaultNotificationConfig()
+	_ = json.Unmarshal(notifRaw, &ws.Notifications)
 
 	// Load shifts
 	shiftRows, err := s.pool.Query(ctx, `
@@ -441,6 +571,10 @@ func (s *PostgresStore) GetWorkspace(ctx context.Context, code string) (*models.
 		ws.LivePunches = append(ws.LivePunches, p)
 	}
 
+	_ = s.pool.QueryRow(ctx, `
+		SELECT COUNT(*) FROM public.owner_notifications WHERE company_id = $1 AND is_read = FALSE
+	`, normCode).Scan(&ws.UnreadNotificationCount)
+
 	return &ws, nil
 }
 
@@ -455,9 +589,16 @@ func (s *PostgresStore) CreateWorkspace(ctx context.Context, name, subtext, owne
 	if sub == "" {
 		sub = "Registered Workplace"
 	}
-	rulesBytes, _ := json.Marshal(models.DefaultRulesConfig())
-	salBytes, _ := json.Marshal(models.DefaultSalaryConfig())
+	rulesCfg := models.DefaultRulesConfig()
+	rulesCfg.MarkedHolidays = []string{}
+	salCfg := models.DefaultSalaryConfig()
+	salCfg.BaseRate = 0
+	salCfg.Deductions = 0
+
+	rulesBytes, _ := json.Marshal(rulesCfg)
+	salBytes, _ := json.Marshal(salCfg)
 	geoBytes, _ := json.Marshal(models.DefaultGeoFence())
+	notifBytes, _ := json.Marshal(models.DefaultNotificationConfig())
 
 	var ownerIDPtr, ownerEmailPtr *string
 	if strings.TrimSpace(ownerID) != "" {
@@ -476,9 +617,9 @@ func (s *PostgresStore) CreateWorkspace(ctx context.Context, name, subtext, owne
 	defer tx.Rollback(ctx)
 
 	_, err = tx.Exec(ctx, `
-		INSERT INTO public.workspaces (company_id, owner_id, owner_email, company_name, company_subtext, rules, salary_config, geofence)
-		VALUES ($1, $2::uuid, $3, $4, $5, $6::jsonb, $7::jsonb, $8::jsonb)
-	`, code, ownerIDPtr, ownerEmailPtr, strings.TrimSpace(name), sub, string(rulesBytes), string(salBytes), string(geoBytes))
+		INSERT INTO public.workspaces (company_id, owner_id, owner_email, company_name, company_subtext, rules, salary_config, geofence, notification_config)
+		VALUES ($1, $2::uuid, $3, $4, $5, $6::jsonb, $7::jsonb, $8::jsonb, $9::jsonb)
+	`, code, ownerIDPtr, ownerEmailPtr, strings.TrimSpace(name), sub, string(rulesBytes), string(salBytes), string(geoBytes), string(notifBytes))
 	if err != nil {
 		return nil, err
 	}
@@ -491,14 +632,6 @@ func (s *PostgresStore) CreateWorkspace(ctx context.Context, name, subtext, owne
 		if err != nil {
 			return nil, err
 		}
-	}
-
-	_, err = tx.Exec(ctx, `
-		INSERT INTO public.workers (company_id, worker_id, name, hindi_name, role, daily_wage)
-		VALUES ($1, '101', 'Worker One', 'कर्मचारी 1', 'Staff', 650.0)
-	`, code)
-	if err != nil {
-		return nil, err
 	}
 
 	if err := tx.Commit(ctx); err != nil {
@@ -533,10 +666,14 @@ func (s *PostgresStore) UpdateWorkspaceConfig(ctx context.Context, code string, 
 	if len(payload.Geofence) > 0 {
 		ws.Geofence = mergeJSONMap(ws.Geofence, payload.Geofence)
 	}
+	if len(payload.Notifications) > 0 {
+		ws.Notifications = applyNotificationPatch(ws.Notifications, payload.Notifications)
+	}
 
 	rulesBytes, _ := json.Marshal(ws.Rules)
 	salBytes, _ := json.Marshal(ws.SalaryConfig)
 	geoBytes, _ := json.Marshal(ws.Geofence)
+	notifBytes, _ := json.Marshal(ws.Notifications)
 
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -553,9 +690,10 @@ func (s *PostgresStore) UpdateWorkspaceConfig(ctx context.Context, code string, 
 		    rules = $6::jsonb,
 		    salary_config = $7::jsonb,
 		    geofence = $8::jsonb,
+		    notification_config = $9::jsonb,
 		    updated_at = NOW()
 		WHERE company_id = $1
-	`, ws.CompanyID, ws.CompanyName, ws.CompanySubtext, ws.LogoFilename, ws.LogoURL, string(rulesBytes), string(salBytes), string(geoBytes))
+	`, ws.CompanyID, ws.CompanyName, ws.CompanySubtext, ws.LogoFilename, ws.LogoURL, string(rulesBytes), string(salBytes), string(geoBytes), string(notifBytes))
 	if err != nil {
 		return nil, err
 	}
@@ -674,7 +812,7 @@ func (s *PostgresStore) RecordPunch(ctx context.Context, code, workerID, punchTy
 	}
 	now := time.Now()
 	rec := models.LivePunch{
-		ID:             fmt.Sprintf("P-%d", now.UnixMilli()),
+		ID:             nextID("P", now),
 		DateStr:        dateStr,
 		WorkerID:       wid,
 		WorkerName:     wName,
@@ -723,12 +861,186 @@ func (s *PostgresStore) GetPunchesForMonth(ctx context.Context, code string, yea
 	return out, rows.Err()
 }
 
+func (s *PostgresStore) CreateNotification(ctx context.Context, n models.OwnerNotification) (*models.OwnerNotification, error) {
+	now := time.Now().UTC()
+	if n.ID == "" {
+		n.ID = nextID("N", now)
+	}
+	n.CompanyID = strings.ToUpper(strings.TrimSpace(n.CompanyID))
+	n.PunchType = strings.ToUpper(strings.TrimSpace(n.PunchType))
+	if n.CreatedAt == "" {
+		n.CreatedAt = now.Format(time.RFC3339)
+	}
+	_, err := s.pool.Exec(ctx, `
+		INSERT INTO public.owner_notifications
+			(id, company_id, punch_id, worker_id, worker_name, worker_hindi, punch_type, date_str, time_str, distance_meters, title, message, is_read, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+	`, n.ID, n.CompanyID, n.PunchID, n.WorkerID, n.WorkerName, n.WorkerHindi, n.PunchType, n.DateStr, n.TimeStr, n.DistanceMeters, n.Title, n.Message, n.IsRead, now)
+	if err != nil {
+		return nil, err
+	}
+	return &n, nil
+}
+
+func (s *PostgresStore) ListNotifications(ctx context.Context, code string, limit int) ([]models.OwnerNotification, int, error) {
+	normCode := strings.ToUpper(strings.TrimSpace(code))
+	if limit <= 0 || limit > 100 {
+		limit = 30
+	}
+	rows, err := s.pool.Query(ctx, `
+		SELECT id, company_id, punch_id, worker_id, worker_name, worker_hindi, punch_type, date_str, time_str, distance_meters, title, message, is_read, created_at
+		FROM public.owner_notifications
+		WHERE company_id = $1
+		ORDER BY created_at DESC
+		LIMIT $2
+	`, normCode, limit)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+
+	out := make([]models.OwnerNotification, 0)
+	for rows.Next() {
+		var n models.OwnerNotification
+		var createdAt time.Time
+		if err := rows.Scan(&n.ID, &n.CompanyID, &n.PunchID, &n.WorkerID, &n.WorkerName, &n.WorkerHindi, &n.PunchType, &n.DateStr, &n.TimeStr, &n.DistanceMeters, &n.Title, &n.Message, &n.IsRead, &createdAt); err != nil {
+			return nil, 0, err
+		}
+		n.CreatedAt = createdAt.UTC().Format(time.RFC3339)
+		out = append(out, n)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
+
+	var unread int
+	if err := s.pool.QueryRow(ctx, `
+		SELECT COUNT(*) FROM public.owner_notifications WHERE company_id = $1 AND is_read = FALSE
+	`, normCode).Scan(&unread); err != nil {
+		return nil, 0, err
+	}
+	return out, unread, nil
+}
+
+func (s *PostgresStore) MarkNotificationsRead(ctx context.Context, code string, ids []string) (int, error) {
+	normCode := strings.ToUpper(strings.TrimSpace(code))
+	if len(ids) == 0 {
+		if _, err := s.pool.Exec(ctx, `
+			UPDATE public.owner_notifications SET is_read = TRUE WHERE company_id = $1 AND is_read = FALSE
+		`, normCode); err != nil {
+			return 0, err
+		}
+	} else {
+		rawIDs, _ := json.Marshal(ids)
+		if _, err := s.pool.Exec(ctx, `
+			UPDATE public.owner_notifications
+			SET is_read = TRUE
+			WHERE company_id = $1
+			  AND is_read = FALSE
+			  AND id IN (SELECT jsonb_array_elements_text($2::jsonb))
+		`, normCode, string(rawIDs)); err != nil {
+			return 0, err
+		}
+	}
+
+	var unread int
+	err := s.pool.QueryRow(ctx, `
+		SELECT COUNT(*) FROM public.owner_notifications WHERE company_id = $1 AND is_read = FALSE
+	`, normCode).Scan(&unread)
+	return unread, err
+}
+
+func (s *PostgresStore) UpsertPushSubscription(ctx context.Context, sub models.PushSubscription) error {
+	normCode := strings.ToUpper(strings.TrimSpace(sub.CompanyID))
+	_, err := s.pool.Exec(ctx, `
+		INSERT INTO public.push_subscriptions (company_id, endpoint, p256dh, auth, user_agent, updated_at)
+		VALUES ($1, $2, $3, $4, $5, NOW())
+		ON CONFLICT (company_id, endpoint) DO UPDATE SET
+			p256dh = EXCLUDED.p256dh,
+			auth = EXCLUDED.auth,
+			user_agent = EXCLUDED.user_agent,
+			updated_at = NOW()
+	`, normCode, strings.TrimSpace(sub.Endpoint), strings.TrimSpace(sub.P256DH), strings.TrimSpace(sub.Auth), strings.TrimSpace(sub.UserAgent))
+	return err
+}
+
+func (s *PostgresStore) ListPushSubscriptions(ctx context.Context, code string) ([]models.PushSubscription, error) {
+	normCode := strings.ToUpper(strings.TrimSpace(code))
+	rows, err := s.pool.Query(ctx, `
+		SELECT id::text, company_id, endpoint, p256dh, auth, user_agent, created_at
+		FROM public.push_subscriptions
+		WHERE company_id = $1
+		ORDER BY updated_at DESC
+	`, normCode)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := make([]models.PushSubscription, 0)
+	for rows.Next() {
+		var sub models.PushSubscription
+		var createdAt time.Time
+		if err := rows.Scan(&sub.ID, &sub.CompanyID, &sub.Endpoint, &sub.P256DH, &sub.Auth, &sub.UserAgent, &createdAt); err != nil {
+			return nil, err
+		}
+		sub.CreatedAt = createdAt.UTC().Format(time.RFC3339)
+		out = append(out, sub)
+	}
+	return out, rows.Err()
+}
+
+func (s *PostgresStore) DeletePushSubscription(ctx context.Context, code, endpoint string) error {
+	normCode := strings.ToUpper(strings.TrimSpace(code))
+	_, err := s.pool.Exec(ctx, `
+		DELETE FROM public.push_subscriptions WHERE company_id = $1 AND endpoint = $2
+	`, normCode, strings.TrimSpace(endpoint))
+	return err
+}
+
+func (s *PostgresStore) GetOrCreateVAPIDKeys(ctx context.Context, gen func() (models.VAPIDKeys, error)) (models.VAPIDKeys, error) {
+	var raw []byte
+	err := s.pool.QueryRow(ctx, `SELECT value FROM public.app_settings WHERE key = 'vapid_keys'`).Scan(&raw)
+	if err == nil {
+		var keys models.VAPIDKeys
+		if json.Unmarshal(raw, &keys) == nil && keys.PublicKey != "" && keys.PrivateKey != "" {
+			return keys, nil
+		}
+	} else if !errors.Is(err, pgx.ErrNoRows) {
+		return models.VAPIDKeys{}, err
+	}
+
+	generated, err := gen()
+	if err != nil {
+		return models.VAPIDKeys{}, err
+	}
+	valBytes, _ := json.Marshal(generated)
+	if _, err := s.pool.Exec(ctx, `
+		INSERT INTO public.app_settings (key, value, updated_at)
+		VALUES ('vapid_keys', $1::jsonb, NOW())
+		ON CONFLICT (key) DO NOTHING
+	`, string(valBytes)); err != nil {
+		return models.VAPIDKeys{}, err
+	}
+
+	if err := s.pool.QueryRow(ctx, `SELECT value FROM public.app_settings WHERE key = 'vapid_keys'`).Scan(&raw); err == nil {
+		var stored models.VAPIDKeys
+		if json.Unmarshal(raw, &stored) == nil && stored.PublicKey != "" && stored.PrivateKey != "" {
+			return stored, nil
+		}
+	}
+	return generated, nil
+}
+
 // ----------------------------------------------------------------------
 // JSONFallbackStore (used locally before DATABASE_URL is connected)
 // ----------------------------------------------------------------------
 
 type jsonRoot struct {
-	Workspaces map[string]*models.Workspace `json:"workspaces"`
+	Workspaces        map[string]*models.Workspace          `json:"workspaces"`
+	Notifications     map[string][]models.OwnerNotification `json:"notifications,omitempty"`
+	PushSubscriptions map[string][]models.PushSubscription  `json:"push_subscriptions,omitempty"`
+	VAPIDKeys         *models.VAPIDKeys                     `json:"vapid_keys,omitempty"`
 }
 
 // JSONFallbackStore provides local JSON persistence until Supabase Postgres is configured.
@@ -763,6 +1075,23 @@ func (s *JSONFallbackStore) loadOrSeed() {
 		if raw, err := os.ReadFile(s.filePath); err == nil {
 			var root jsonRoot
 			if json.Unmarshal(raw, &root) == nil && len(root.Workspaces) > 0 {
+				var rawRoot struct {
+					Workspaces map[string]map[string]json.RawMessage `json:"workspaces"`
+				}
+				_ = json.Unmarshal(raw, &rawRoot)
+				for code, ws := range root.Workspaces {
+					if wsFields, ok := rawRoot.Workspaces[code]; ok {
+						if _, hasNotif := wsFields["notifications"]; !hasNotif {
+							ws.Notifications = models.DefaultNotificationConfig()
+						}
+					}
+				}
+				if root.Notifications == nil {
+					root.Notifications = make(map[string][]models.OwnerNotification)
+				}
+				if root.PushSubscriptions == nil {
+					root.PushSubscriptions = make(map[string][]models.PushSubscription)
+				}
 				s.data = root
 				return
 			}
@@ -780,6 +1109,7 @@ func (s *JSONFallbackStore) loadOrSeed() {
 				Rules:          models.DefaultRulesConfig(),
 				SalaryConfig:   models.DefaultSalaryConfig(),
 				Geofence:       models.DefaultGeoFence(),
+				Notifications:  models.DefaultNotificationConfig(),
 				Workers: []models.WorkerProfile{
 					{WorkerID: "101", Name: "Ramesh Kumar", HindiName: "रमेश कुमार", Role: "Lathe Operator", DailyWage: 700},
 					{WorkerID: "102", Name: "Suresh Verma", HindiName: "सुरेश वर्मा", Role: "Press Technician", DailyWage: 750},
@@ -788,11 +1118,16 @@ func (s *JSONFallbackStore) loadOrSeed() {
 				LivePunches: []models.LivePunch{},
 			},
 		},
+		Notifications:     make(map[string][]models.OwnerNotification),
+		PushSubscriptions: make(map[string][]models.PushSubscription),
 	}
 	s.saveLocked()
 }
 
 func (s *JSONFallbackStore) saveLocked() {
+	if s.filePath == "" {
+		return
+	}
 	_ = os.MkdirAll(filepath.Dir(s.filePath), 0o755)
 	if raw, err := json.MarshalIndent(s.data, "", "  "); err == nil {
 		_ = os.WriteFile(s.filePath, raw, 0o644)
@@ -809,9 +1144,14 @@ func cloneWorkspace(ws *models.Workspace) *models.Workspace {
 func (s *JSONFallbackStore) ListWorkspacesSummary(_ context.Context, ownerID string) ([]models.WorkspaceSummary, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
+	trimmedOwner := strings.TrimSpace(ownerID)
 	out := make([]models.WorkspaceSummary, 0, len(s.data.Workspaces))
 	for code, ws := range s.data.Workspaces {
-		if ws.OwnerID != "" && ws.OwnerID != strings.TrimSpace(ownerID) {
+		if trimmedOwner == "" {
+			if ws.OwnerID != "" {
+				continue
+			}
+		} else if ws.OwnerID != trimmedOwner {
 			continue
 		}
 		out = append(out, models.WorkspaceSummary{
@@ -821,17 +1161,29 @@ func (s *JSONFallbackStore) ListWorkspacesSummary(_ context.Context, ownerID str
 			ShiftCount:  len(ws.Shifts),
 		})
 	}
+	sort.Slice(out, func(i, j int) bool {
+		return out[i].CompanyID < out[j].CompanyID
+	})
 	return out, nil
 }
 
 func (s *JSONFallbackStore) GetWorkspace(_ context.Context, code string) (*models.Workspace, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	ws, ok := s.data.Workspaces[strings.ToUpper(strings.TrimSpace(code))]
+	normCode := strings.ToUpper(strings.TrimSpace(code))
+	ws, ok := s.data.Workspaces[normCode]
 	if !ok {
 		return nil, ErrNotFound
 	}
-	return cloneWorkspace(ws), nil
+	cp := cloneWorkspace(ws)
+	unread := 0
+	for _, n := range s.data.Notifications[normCode] {
+		if !n.IsRead {
+			unread++
+		}
+	}
+	cp.UnreadNotificationCount = unread
+	return cp, nil
 }
 
 func (s *JSONFallbackStore) CreateWorkspace(_ context.Context, name, subtext, ownerID, ownerEmail string) (*models.Workspace, error) {
@@ -845,6 +1197,12 @@ func (s *JSONFallbackStore) CreateWorkspace(_ context.Context, name, subtext, ow
 	if sub == "" {
 		sub = "Registered Workplace"
 	}
+	rulesCfg := models.DefaultRulesConfig()
+	rulesCfg.MarkedHolidays = []string{}
+	salCfg := models.DefaultSalaryConfig()
+	salCfg.BaseRate = 0
+	salCfg.Deductions = 0
+
 	ws := &models.Workspace{
 		CompanyID:      code,
 		OwnerID:        ownerID,
@@ -852,10 +1210,11 @@ func (s *JSONFallbackStore) CreateWorkspace(_ context.Context, name, subtext, ow
 		CompanyName:    strings.TrimSpace(name),
 		CompanySubtext: sub,
 		Shifts:         models.DefaultShifts(),
-		Rules:          models.DefaultRulesConfig(),
-		SalaryConfig:   models.DefaultSalaryConfig(),
+		Rules:          rulesCfg,
+		SalaryConfig:   salCfg,
 		Geofence:       models.DefaultGeoFence(),
-		Workers:        []models.WorkerProfile{{WorkerID: "101", Name: "Worker One", HindiName: "कर्मचारी 1", Role: "Staff", DailyWage: 650}},
+		Notifications:  models.DefaultNotificationConfig(),
+		Workers:        []models.WorkerProfile{},
 		LivePunches:    []models.LivePunch{},
 	}
 	s.data.Workspaces[code] = ws
@@ -866,7 +1225,8 @@ func (s *JSONFallbackStore) CreateWorkspace(_ context.Context, name, subtext, ow
 func (s *JSONFallbackStore) UpdateWorkspaceConfig(_ context.Context, code string, payload UpdateWorkspacePayload) (*models.Workspace, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	ws, ok := s.data.Workspaces[strings.ToUpper(strings.TrimSpace(code))]
+	normCode := strings.ToUpper(strings.TrimSpace(code))
+	ws, ok := s.data.Workspaces[normCode]
 	if !ok {
 		return nil, ErrNotFound
 	}
@@ -891,6 +1251,9 @@ func (s *JSONFallbackStore) UpdateWorkspaceConfig(_ context.Context, code string
 	if len(payload.Geofence) > 0 {
 		ws.Geofence = mergeJSONMap(ws.Geofence, payload.Geofence)
 	}
+	if len(payload.Notifications) > 0 {
+		ws.Notifications = applyNotificationPatch(ws.Notifications, payload.Notifications)
+	}
 	if payload.Shifts != nil {
 		cleaned := normalizeShifts(*payload.Shifts, ws.Rules.FoodBreakMinutes)
 		if len(cleaned) > 0 {
@@ -898,7 +1261,15 @@ func (s *JSONFallbackStore) UpdateWorkspaceConfig(_ context.Context, code string
 		}
 	}
 	s.saveLocked()
-	return cloneWorkspace(ws), nil
+	cp := cloneWorkspace(ws)
+	unread := 0
+	for _, n := range s.data.Notifications[normCode] {
+		if !n.IsRead {
+			unread++
+		}
+	}
+	cp.UnreadNotificationCount = unread
+	return cp, nil
 }
 
 func (s *JSONFallbackStore) UpsertWorker(_ context.Context, code string, input WorkerInput) (*models.WorkerProfile, error) {
@@ -979,7 +1350,7 @@ func (s *JSONFallbackStore) RecordPunch(_ context.Context, code, workerID, punch
 	}
 	now := time.Now()
 	rec := models.LivePunch{
-		ID:             fmt.Sprintf("P-%d", now.UnixMilli()),
+		ID:             nextID("P", now),
 		DateStr:        dateStr,
 		WorkerID:       workerID,
 		WorkerName:     wName,
@@ -1010,4 +1381,165 @@ func (s *JSONFallbackStore) GetPunchesForMonth(_ context.Context, code string, y
 		}
 	}
 	return out, nil
+}
+
+func (s *JSONFallbackStore) CreateNotification(_ context.Context, n models.OwnerNotification) (*models.OwnerNotification, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	normCode := strings.ToUpper(strings.TrimSpace(n.CompanyID))
+	if _, ok := s.data.Workspaces[normCode]; !ok {
+		return nil, ErrNotFound
+	}
+	now := time.Now().UTC()
+	if n.ID == "" {
+		n.ID = nextID("N", now)
+	}
+	n.CompanyID = normCode
+	n.PunchType = strings.ToUpper(strings.TrimSpace(n.PunchType))
+	if n.CreatedAt == "" {
+		n.CreatedAt = now.Format(time.RFC3339)
+	}
+	if s.data.Notifications == nil {
+		s.data.Notifications = make(map[string][]models.OwnerNotification)
+	}
+	list := append([]models.OwnerNotification{n}, s.data.Notifications[normCode]...)
+	if len(list) > 200 {
+		list = list[:200]
+	}
+	s.data.Notifications[normCode] = list
+	s.saveLocked()
+	return &n, nil
+}
+
+func (s *JSONFallbackStore) ListNotifications(_ context.Context, code string, limit int) ([]models.OwnerNotification, int, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	normCode := strings.ToUpper(strings.TrimSpace(code))
+	if _, ok := s.data.Workspaces[normCode]; !ok {
+		return nil, 0, ErrNotFound
+	}
+	if limit <= 0 || limit > 100 {
+		limit = 30
+	}
+	list := s.data.Notifications[normCode]
+	unread := 0
+	for _, n := range list {
+		if !n.IsRead {
+			unread++
+		}
+	}
+	nOut := len(list)
+	if nOut > limit {
+		nOut = limit
+	}
+	out := make([]models.OwnerNotification, nOut)
+	copy(out, list[:nOut])
+	return out, unread, nil
+}
+
+func (s *JSONFallbackStore) MarkNotificationsRead(_ context.Context, code string, ids []string) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	normCode := strings.ToUpper(strings.TrimSpace(code))
+	if _, ok := s.data.Workspaces[normCode]; !ok {
+		return 0, ErrNotFound
+	}
+	idSet := make(map[string]struct{}, len(ids))
+	for _, id := range ids {
+		idSet[id] = struct{}{}
+	}
+	list := s.data.Notifications[normCode]
+	unread := 0
+	for i := range list {
+		if len(idSet) == 0 {
+			list[i].IsRead = true
+		} else if _, ok := idSet[list[i].ID]; ok {
+			list[i].IsRead = true
+		}
+		if !list[i].IsRead {
+			unread++
+		}
+	}
+	s.data.Notifications[normCode] = list
+	s.saveLocked()
+	return unread, nil
+}
+
+func (s *JSONFallbackStore) UpsertPushSubscription(_ context.Context, sub models.PushSubscription) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	normCode := strings.ToUpper(strings.TrimSpace(sub.CompanyID))
+	if _, ok := s.data.Workspaces[normCode]; !ok {
+		return ErrNotFound
+	}
+	if s.data.PushSubscriptions == nil {
+		s.data.PushSubscriptions = make(map[string][]models.PushSubscription)
+	}
+	sub.CompanyID = normCode
+	sub.Endpoint = strings.TrimSpace(sub.Endpoint)
+	sub.P256DH = strings.TrimSpace(sub.P256DH)
+	sub.Auth = strings.TrimSpace(sub.Auth)
+	sub.UserAgent = strings.TrimSpace(sub.UserAgent)
+	if sub.CreatedAt == "" {
+		sub.CreatedAt = time.Now().UTC().Format(time.RFC3339)
+	}
+	list := s.data.PushSubscriptions[normCode]
+	replaced := false
+	for i := range list {
+		if list[i].Endpoint == sub.Endpoint {
+			sub.ID = list[i].ID
+			list[i] = sub
+			replaced = true
+			break
+		}
+	}
+	if !replaced {
+		sub.ID = nextID("SUB", time.Now())
+		list = append(list, sub)
+	}
+	s.data.PushSubscriptions[normCode] = list
+	s.saveLocked()
+	return nil
+}
+
+func (s *JSONFallbackStore) ListPushSubscriptions(_ context.Context, code string) ([]models.PushSubscription, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	normCode := strings.ToUpper(strings.TrimSpace(code))
+	list := s.data.PushSubscriptions[normCode]
+	out := make([]models.PushSubscription, len(list))
+	copy(out, list)
+	return out, nil
+}
+
+func (s *JSONFallbackStore) DeletePushSubscription(_ context.Context, code, endpoint string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	normCode := strings.ToUpper(strings.TrimSpace(code))
+	target := strings.TrimSpace(endpoint)
+	list := s.data.PushSubscriptions[normCode]
+	filtered := make([]models.PushSubscription, 0, len(list))
+	for _, sub := range list {
+		if sub.Endpoint != target {
+			filtered = append(filtered, sub)
+		}
+	}
+	s.data.PushSubscriptions[normCode] = filtered
+	s.saveLocked()
+	return nil
+}
+
+func (s *JSONFallbackStore) GetOrCreateVAPIDKeys(_ context.Context, gen func() (models.VAPIDKeys, error)) (models.VAPIDKeys, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.data.VAPIDKeys != nil && s.data.VAPIDKeys.PublicKey != "" && s.data.VAPIDKeys.PrivateKey != "" {
+		return *s.data.VAPIDKeys, nil
+	}
+	keys, err := gen()
+	if err != nil {
+		return models.VAPIDKeys{}, err
+	}
+	s.data.VAPIDKeys = &keys
+	s.saveLocked()
+	return keys, nil
 }

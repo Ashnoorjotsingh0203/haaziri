@@ -76,6 +76,28 @@ async def serve_worker():
     return _serve_static_html("worker.html")
 
 
+def _serve_asset_file(filename: str, media_type: str):
+    target = os.path.join(ASSETS_DIR, filename)
+    if os.path.exists(target):
+        return FileResponse(target, media_type=media_type)
+    return JSONResponse({"error": f"{filename} not found"}, status_code=404)
+
+
+@app.get("/favicon.ico")
+async def serve_favicon_ico():
+    return _serve_asset_file("favicon.ico", "image/x-icon")
+
+
+@app.get("/favicon.svg")
+async def serve_favicon_svg():
+    return _serve_asset_file("favicon.svg", "image/svg+xml")
+
+
+@app.get("/apple-touch-icon.png")
+async def serve_apple_touch_icon():
+    return _serve_asset_file("apple-touch-icon.png", "image/png")
+
+
 # ----------------------------------------------------------------------
 # Multi-Tenant Workspace ("Classroom") APIs
 # ----------------------------------------------------------------------
@@ -165,6 +187,46 @@ async def upload_company_logo(
 # ----------------------------------------------------------------------
 # Worker Self-Punch Portal Endpoint (with Real Geofence & Persistence)
 # ----------------------------------------------------------------------
+
+@app.get("/api/worker/workspace/{code}")
+async def get_worker_workspace(code: str):
+    ws = store.get_workspace(code)
+    if not ws:
+        return JSONResponse({"error": f"Workspace '{code}' not found."}, status_code=404)
+    public_workers = [
+        {
+            "worker_id": w.get("worker_id", ""),
+            "name": w.get("name", ""),
+            "hindi_name": w.get("hindi_name", ""),
+            "has_pin": bool(w.get("has_pin", False)),
+        }
+        for w in ws.get("workers", [])
+    ]
+    return JSONResponse({
+        "workspace": {
+            "company_id": ws["company_id"],
+            "company_name": ws["company_name"],
+            "geofence": ws.get("geofence", {}),
+            "workers": public_workers,
+        }
+    })
+
+
+@app.get("/api/worker/attendance")
+@app.get("/api/worker/attendance/{rest:path}")
+@app.get("/api/worker/history")
+@app.get("/api/worker/history/{rest:path}")
+@app.get("/api/worker/punches")
+@app.get("/api/worker/punches/{rest:path}")
+async def worker_history_forbidden(rest: str = ""):
+    return JSONResponse(
+        {
+            "error": "FORBIDDEN",
+            "message": "Workers cannot view past attendance. Only the owner can view attendance records.",
+        },
+        status_code=403,
+    )
+
 
 @app.post("/api/worker/punch")
 async def record_worker_punch(
@@ -325,8 +387,10 @@ def _prepare_calculation(payload: Dict[str, Any]):
 
     if raw_text:
         emp_groups = PunchLogParser.parse_multi_employee(raw_text)
-    else:
+    elif ws["company_id"] == "APEX-882":
         emp_groups = _get_demo_punches_for_month(year, month)
+    else:
+        emp_groups = [(w["name"], []) for w in ws.get("workers", [])]
 
     sheets = []
     salaries = []

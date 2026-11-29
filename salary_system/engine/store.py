@@ -49,9 +49,7 @@ class WorkspaceStore:
             {"worker_id": "101", "name": "Ramesh Kumar", "hindi_name": "रमेश कुमार", "role": "Lathe Operator", "daily_wage": 700.0},
             {"worker_id": "102", "name": "Suresh Verma", "hindi_name": "सुरेश वर्मा", "role": "Press Technician", "daily_wage": 750.0},
             {"worker_id": "103", "name": "Anita Devi", "hindi_name": "अनीता देवी", "role": "Quality Inspector", "daily_wage": 680.0},
-        ] if seed_demo_logs else [
-            {"worker_id": "101", "name": "Worker One", "hindi_name": "कर्मचारी 1", "role": "Staff", "daily_wage": 650.0}
-        ]
+        ] if seed_demo_logs else []
         return {
             "company_id": code,
             "company_name": name,
@@ -66,16 +64,16 @@ class WorkspaceStore:
                 "late_entry_shifts_end": True,
                 "early_entry_counts_ot": False,
                 "sunday_is_full_ot": True,
-                "marked_holidays": ["2026-10-02", "2026-10-20"],
+                "marked_holidays": ["2026-10-02", "2026-10-20"] if seed_demo_logs else [],
                 "double_shift_merge_threshold_mins": 30,
             },
             "salary_config": {
                 "wage_type": "daily",
-                "base_rate": 700.0,
+                "base_rate": 700.0 if seed_demo_logs else 0.0,
                 "standard_monthly_days": 26,
                 "standard_hours_per_day": 8.0,
                 "ot_multiplier": 1.0,
-                "deductions": 500.0,
+                "deductions": 500.0 if seed_demo_logs else 0.0,
             },
             "geofence": {
                 "enabled": True,

@@ -4,32 +4,42 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Haaziri — Attendance Sheets & Payroll Engine</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16x16.png">
+  <link rel="shortcut icon" href="/assets/favicon.ico">
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Manrope:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet">
   <script src="vendor/lucide.min.js"></script>
   <style>
     :root {
-      --canvas: #F7F8FA;
+      --canvas: #F2F4F2;
       --surface: #FFFFFF;
-      --recessed: #EEF1F6;
-      --border: #D8DEE8;
-      --border-strong: #B8C2D1;
-      --ink: #111827;
-      --ink-muted: #4B5563;
-      --ink-subtle: #6B7280;
-      --navy: #1F3A5F;
-      --navy-hover: #162B47;
+      --surface-tint: #F8FAF8;
+      --recessed: #E7ECE8;
+      --border: #D4DCD6;
+      --border-strong: #B6C4BA;
+      --ink: #111A18;
+      --ink-muted: #4A5955;
+      --ink-subtle: #667570;
+      --spruce: #0F5248;
+      --spruce-hover: #0A3D35;
+      --spruce-deep: #092B26;
+      --spruce-soft: #E6F2EF;
+      --copper: #C46A1A;
+      --amber-light: #F59E0B;
       --emerald: #15803D;
       --emerald-bg: #ECFDF5;
-      --crimson: #DC2626;
+      --crimson: #C81E1E;
       --sunday-bg: #FADBD8;
       --holiday-bg: #D6EAF8;
       --missing-bg: #FFF2CC;
       --total-bg: #E8E8E8;
-      --font-display: 'Bricolage Grotesque', 'Noto Sans Devanagari', sans-serif;
-      --font-sans: 'IBM Plex Sans', 'Noto Sans Devanagari', sans-serif;
-      --font-mono: 'IBM Plex Mono', monospace;
+      --font-display: 'Sora', 'Noto Sans Devanagari', sans-serif;
+      --font-sans: 'Manrope', 'Noto Sans Devanagari', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
     }
 
     *, *::before, *::after { box-sizing: border-box; }
@@ -41,12 +51,12 @@
       background-color: var(--canvas);
       color: var(--ink);
       font-family: var(--font-sans);
-      line-height: 1.55;
+      line-height: 1.6;
       -webkit-font-smoothing: antialiased;
     }
 
     .container {
-      max-width: 1180px;
+      max-width: 1200px;
       margin: 0 auto;
       padding: 0 24px;
     }
@@ -54,7 +64,7 @@
     /* Typography */
     h1, h2, h3, .font-display {
       font-family: var(--font-display);
-      letter-spacing: -0.02em;
+      letter-spacing: -0.025em;
       margin: 0;
       color: var(--ink);
     }
@@ -72,40 +82,62 @@
       gap: 8px;
       font-family: var(--font-sans);
       font-size: 14px;
-      font-weight: 500;
-      padding: 10px 18px;
-      border-radius: 6px;
+      font-weight: 600;
+      padding: 11px 20px;
+      border-radius: 10px;
       border: 1px solid transparent;
       cursor: pointer;
       text-decoration: none;
-      transition: background-color 140ms ease, border-color 140ms ease, transform 80ms ease;
+      transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease, transform 90ms ease;
     }
     .btn:active { transform: translateY(1px); }
-    .btn:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+    .btn:focus-visible { outline: 2px solid var(--spruce); outline-offset: 2px; }
 
     .btn-primary {
-      background-color: var(--navy);
+      background-color: var(--spruce);
       color: #FFFFFF;
+      box-shadow: 0 6px 16px -6px rgba(15, 82, 72, 0.45);
     }
-    .btn-primary:hover { background-color: var(--navy-hover); }
+    .btn-primary:hover {
+      background-color: var(--spruce-hover);
+      box-shadow: 0 10px 22px -8px rgba(15, 82, 72, 0.55);
+    }
 
     .btn-secondary {
       background-color: var(--surface);
       color: var(--ink);
       border-color: var(--border-strong);
     }
-    .btn-secondary:hover { background-color: var(--recessed); }
+    .btn-secondary:hover {
+      background-color: var(--surface-tint);
+      border-color: var(--spruce);
+      color: var(--spruce);
+    }
 
     .btn-ghost {
       background-color: transparent;
       color: var(--ink-muted);
-      padding: 8px 12px;
+      padding: 9px 14px;
     }
-    .btn-ghost:hover { color: var(--ink); background-color: var(--recessed); }
+    .btn-ghost:hover {
+      color: var(--ink);
+      background-color: var(--recessed);
+    }
+
+    .btn-light {
+      background-color: #FFFFFF;
+      color: var(--spruce-deep);
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+    .btn-light:hover {
+      background-color: #F2F7F5;
+    }
 
     /* Header */
     .site-header {
-      background-color: var(--surface);
+      background-color: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--border);
       position: sticky;
       top: 0;
@@ -116,14 +148,14 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      height: 64px;
+      height: 68px;
       gap: 16px;
     }
 
     .brand {
       display: inline-flex;
       align-items: center;
-      gap: 10px;
+      gap: 11px;
       text-decoration: none;
       color: var(--ink);
     }
@@ -138,16 +170,26 @@
     .nav-links {
       display: flex;
       align-items: center;
-      gap: 24px;
+      gap: 6px;
+      padding: 4px;
+      background-color: var(--canvas);
+      border: 1px solid var(--border);
+      border-radius: 999px;
     }
 
     .nav-links a {
       text-decoration: none;
       color: var(--ink-muted);
-      font-size: 14px;
-      font-weight: 500;
+      font-size: 13.5px;
+      font-weight: 600;
+      padding: 6px 14px;
+      border-radius: 999px;
+      transition: background-color 140ms ease, color 140ms ease;
     }
-    .nav-links a:hover { color: var(--ink); }
+    .nav-links a:hover {
+      color: var(--ink);
+      background-color: var(--surface);
+    }
 
     .header-actions {
       display: flex;
@@ -158,9 +200,9 @@
     .lang-toggle {
       display: inline-flex;
       padding: 3px;
-      background-color: var(--recessed);
+      background-color: var(--canvas);
       border: 1px solid var(--border);
-      border-radius: 6px;
+      border-radius: 9px;
     }
 
     .lang-toggle button {
@@ -168,34 +210,41 @@
       background: transparent;
       color: var(--ink-muted);
       font-family: var(--font-sans);
-      font-size: 13px;
-      font-weight: 500;
-      padding: 5px 11px;
-      border-radius: 4px;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 6px;
       cursor: pointer;
+      transition: background-color 140ms ease, color 140ms ease;
     }
 
     .lang-toggle button.active {
-      background-color: var(--surface);
-      color: var(--ink);
-      box-shadow: 0 1px 2px rgba(17, 24, 39, 0.08);
+      background-color: var(--spruce);
+      color: #FFFFFF;
     }
 
     /* Hero */
     .hero {
-      padding: 56px 0 64px;
+      padding: 56px 0 68px;
       border-bottom: 1px solid var(--border);
       background-color: var(--surface);
+      background-image:
+        radial-gradient(circle at 85% 15%, rgba(15, 82, 72, 0.06), transparent 42%),
+        linear-gradient(to right, rgba(212, 220, 214, 0.25) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(212, 220, 214, 0.25) 1px, transparent 1px);
+      background-size: 100% 100%, 36px 36px, 36px 36px;
     }
 
     .hero-grid {
       display: grid;
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
       gap: 40px;
       align-items: center;
     }
 
-    @media (min-width: 960px) {
+    .hero-grid > * { min-width: 0; }
+
+    @media (min-width: 980px) {
       .hero-grid {
         grid-template-columns: 5fr 7fr;
         gap: 48px;
@@ -203,16 +252,17 @@
     }
 
     .hero-title {
-      font-size: clamp(32px, 4.2vw, 46px);
+      font-size: clamp(32px, 4.1vw, 46px);
       line-height: 1.12;
       font-weight: 700;
       max-width: 16ch;
+      color: var(--ink);
     }
 
     .hero-copy {
       margin: 18px 0 28px;
       font-size: 16px;
-      line-height: 1.6;
+      line-height: 1.65;
       color: var(--ink-muted);
       max-width: 48ch;
     }
@@ -226,10 +276,12 @@
     /* Interactive Ledger Specimen */
     .ledger-specimen {
       border: 1px solid var(--border-strong);
-      border-radius: 8px;
+      border-radius: 16px;
       background-color: var(--surface);
       overflow: hidden;
-      box-shadow: 0 12px 32px -12px rgba(31, 58, 95, 0.14);
+      box-shadow:
+        0 24px 48px -20px rgba(9, 43, 38, 0.18),
+        0 2px 6px rgba(17, 26, 24, 0.04);
     }
 
     .specimen-toolbar {
@@ -237,19 +289,24 @@
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      padding: 12px 16px;
-      background-color: var(--recessed);
-      border-bottom: 1px solid var(--border);
+      gap: 10px;
+      padding: 14px 18px;
+      background-color: var(--spruce-deep);
+      color: #FFFFFF;
     }
 
     .specimen-title {
-      font-size: 13px;
+      font-family: var(--font-display);
+      font-size: 13.5px;
       font-weight: 600;
-      color: var(--ink);
+      color: #FFFFFF;
       display: flex;
       align-items: center;
       gap: 8px;
+    }
+
+    .specimen-title i, .specimen-title svg {
+      color: var(--amber-light);
     }
 
     .scenario-tabs {
@@ -259,30 +316,35 @@
     }
 
     .scenario-tab {
-      border: 1px solid var(--border-strong);
-      background-color: var(--surface);
-      color: var(--ink-muted);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background-color: rgba(255, 255, 255, 0.08);
+      color: rgba(255, 255, 255, 0.85);
       font-family: var(--font-sans);
       font-size: 12px;
-      font-weight: 500;
-      padding: 5px 10px;
-      border-radius: 4px;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 7px;
       cursor: pointer;
+      transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+    }
+    .scenario-tab:hover {
+      background-color: rgba(255, 255, 255, 0.16);
+      color: #FFFFFF;
     }
 
     .scenario-tab.active {
-      background-color: var(--navy);
-      border-color: var(--navy);
-      color: #FFFFFF;
+      background-color: #FFFFFF;
+      border-color: #FFFFFF;
+      color: var(--spruce-deep);
     }
 
     .specimen-controls {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 12px;
-      padding: 14px 16px;
+      padding: 16px 18px;
       border-bottom: 1px solid var(--border);
-      background-color: #FAFBFD;
+      background-color: var(--surface-tint);
     }
 
     @media (max-width: 600px) {
@@ -292,20 +354,117 @@
     .field-group label {
       display: block;
       font-size: 12px;
-      font-weight: 500;
+      font-weight: 600;
       color: var(--ink-muted);
-      margin-bottom: 4px;
+      margin-bottom: 5px;
     }
 
     .field-group input, .field-group select {
       width: 100%;
-      padding: 7px 10px;
+      padding: 8px 11px;
       font-family: var(--font-mono);
       font-size: 13px;
+      font-weight: 500;
       color: var(--ink);
       background-color: var(--surface);
       border: 1px solid var(--border-strong);
-      border-radius: 5px;
+      border-radius: 8px;
+      transition: border-color 140ms ease, box-shadow 140ms ease;
+    }
+    .field-group input:focus, .field-group select:focus {
+      outline: none;
+      border-color: var(--spruce);
+      box-shadow: 0 0 0 3px rgba(15, 82, 72, 0.14);
+    }
+
+    /* Live Interactive Shift Timeline */
+    .timeline-viz {
+      padding: 14px 18px;
+      background-color: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .timeline-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    .timeline-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .timeline-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      background: var(--recessed);
+      color: var(--ink);
+    }
+    .timeline-pill.ot-pos {
+      background: var(--emerald-bg);
+      color: var(--emerald);
+    }
+    .timeline-pill.ot-neg {
+      background: #FEF2F2;
+      color: var(--crimson);
+    }
+
+    .timeline-track {
+      position: relative;
+      height: 16px;
+      background-color: var(--recessed);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .timeline-seg-shift {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      background-color: rgba(15, 82, 72, 0.22);
+      border-radius: 999px;
+      transition: left 200ms ease, width 200ms ease;
+    }
+
+    .timeline-seg-worked {
+      position: absolute;
+      top: 2px;
+      bottom: 2px;
+      background-color: var(--spruce);
+      border-radius: 999px;
+      transition: left 200ms ease, width 200ms ease;
+    }
+
+    .timeline-seg-ot {
+      position: absolute;
+      top: 2px;
+      bottom: 2px;
+      background-color: var(--copper);
+      border-radius: 999px;
+      transition: left 200ms ease, width 200ms ease;
+    }
+
+    .timeline-scale {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--ink-subtle);
+      margin-top: 5px;
     }
 
     .specimen-table {
@@ -315,25 +474,25 @@
     }
 
     .specimen-table th {
-      background-color: var(--navy);
+      background-color: var(--spruce);
       color: #FFFFFF;
       font-weight: 600;
       text-align: left;
-      padding: 9px 12px;
+      padding: 10px 14px;
       font-size: 12px;
     }
 
     .specimen-table td {
-      padding: 10px 12px;
+      padding: 11px 14px;
       border-bottom: 1px solid var(--border);
       color: var(--ink);
     }
 
     .specimen-note {
-      padding: 12px 16px;
+      padding: 14px 18px;
       font-size: 13px;
       color: var(--ink-muted);
-      background-color: #FAFBFD;
+      background-color: var(--surface-tint);
       display: flex;
       align-items: flex-start;
       gap: 10px;
@@ -341,76 +500,84 @@
 
     /* Sections */
     .section {
-      padding: 64px 0;
+      padding: 72px 0;
       border-bottom: 1px solid var(--border);
     }
 
     .section-header {
       max-width: 58ch;
-      margin-bottom: 36px;
+      margin-bottom: 40px;
     }
 
     .section-title {
-      font-size: clamp(24px, 3vw, 32px);
+      font-size: clamp(24px, 3vw, 33px);
       line-height: 1.2;
       font-weight: 700;
       margin-bottom: 10px;
     }
 
     .section-lead {
-      font-size: 15px;
+      font-size: 15.5px;
       color: var(--ink-muted);
       margin: 0;
     }
 
-    /* 3-Step Sequence Grid */
+    /* 3-Step Pipeline */
     .steps-grid {
       display: grid;
       grid-template-columns: 1fr;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      background-color: var(--surface);
-      overflow: hidden;
+      gap: 16px;
     }
 
-    @media (min-width: 768px) {
+    @media (min-width: 820px) {
       .steps-grid {
         grid-template-columns: repeat(3, 1fr);
+        gap: 20px;
       }
     }
 
     .step-cell {
-      padding: 28px 24px;
-      border-bottom: 1px solid var(--border);
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 26px 24px;
+      transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+    }
+    .step-cell:hover {
+      border-color: var(--spruce);
+      box-shadow: 0 14px 28px -16px rgba(15, 82, 72, 0.22);
+      transform: translateY(-2px);
     }
 
-    @media (min-width: 768px) {
-      .step-cell {
-        border-bottom: none;
-        border-right: 1px solid var(--border);
-      }
-      .step-cell:last-child { border-right: none; }
+    .step-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
     }
-    .step-cell:last-child { border-bottom: none; }
 
     .step-num {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 28px;
-      height: 28px;
-      border-radius: 50%;
-      background-color: var(--navy);
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background-color: var(--spruce);
       color: #FFFFFF;
       font-family: var(--font-mono);
-      font-size: 13px;
-      font-weight: 600;
-      margin-bottom: 14px;
+      font-size: 13.5px;
+      font-weight: 700;
+    }
+
+    .step-icon {
+      color: var(--spruce);
+      opacity: 0.85;
     }
 
     .step-cell h3 {
       font-size: 18px;
-      font-weight: 600;
+      font-weight: 700;
       margin-bottom: 8px;
     }
 
@@ -420,109 +587,146 @@
       color: var(--ink-muted);
     }
 
-    /* Dual Workspace Split */
+    /* Dual Workspace Split (Contrasting Light Console vs Dark Kiosk) */
     .split-grid {
       display: grid;
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
       gap: 24px;
     }
+    .split-grid > * { min-width: 0; }
 
-    @media (min-width: 820px) {
-      .split-grid { grid-template-columns: 1fr 1fr; }
+    @media (min-width: 840px) {
+      .split-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
 
     .role-panel {
       background-color: var(--surface);
       border: 1px solid var(--border-strong);
-      border-radius: 8px;
-      padding: 28px;
+      border-top: 4px solid var(--spruce);
+      border-radius: 16px;
+      padding: 30px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: 20px;
+      gap: 24px;
+      box-shadow: 0 10px 28px -18px rgba(17, 26, 24, 0.14);
     }
 
     .role-panel.tinted {
-      background-color: var(--recessed);
+      background-color: var(--spruce-deep);
+      border-color: var(--spruce-deep);
+      border-top: 4px solid var(--amber-light);
+      color: #F4F7F5;
+    }
+
+    .role-panel.tinted h3 {
+      color: #FFFFFF;
+    }
+
+    .role-panel.tinted .role-desc {
+      color: #C7D6D1 !important;
     }
 
     .role-head {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 13px;
       margin-bottom: 12px;
     }
 
     .role-icon {
-      width: 38px;
-      height: 38px;
-      border-radius: 6px;
-      background-color: var(--surface);
-      border: 1px solid var(--border-strong);
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      background-color: var(--spruce-soft);
+      border: 1px solid rgba(15, 82, 72, 0.2);
       display: flex;
       align-items: center;
       justify-content: center;
-      color: var(--navy);
+      color: var(--spruce);
       flex-shrink: 0;
+    }
+
+    .role-panel.tinted .role-icon {
+      background-color: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.18);
+      color: var(--amber-light);
     }
 
     .role-list {
       list-style: none;
       padding: 0;
-      margin: 16px 0 0;
+      margin: 18px 0 0;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 12px;
     }
 
     .role-list li {
       display: flex;
       align-items: flex-start;
-      gap: 10px;
+      gap: 11px;
       font-size: 14px;
       color: var(--ink-muted);
     }
 
-    .role-list li i {
-      color: var(--navy);
-      margin-top: 2px;
+    .role-panel.tinted .role-list li {
+      color: #DCE7E3;
+    }
+
+    .role-list li i, .role-list li svg {
+      color: var(--spruce);
+      margin-top: 3px;
       flex-shrink: 0;
+    }
+
+    .role-panel.tinted .role-list li i,
+    .role-panel.tinted .role-list li svg {
+      color: var(--amber-light);
     }
 
     /* Rule & Color Spec Table */
     .spec-grid {
       display: grid;
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
       gap: 24px;
     }
+    .spec-grid > * { min-width: 0; }
 
-    @media (min-width: 820px) {
+    @media (min-width: 860px) {
       .spec-grid { grid-template-columns: 7fr 5fr; }
     }
 
     .spec-box {
       background-color: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
       overflow: hidden;
+      min-width: 0;
     }
 
     .spec-box-head {
-      padding: 14px 18px;
-      background-color: var(--recessed);
+      padding: 15px 18px;
+      background-color: var(--surface-tint);
       border-bottom: 1px solid var(--border);
+      font-family: var(--font-display);
       font-weight: 600;
       font-size: 14px;
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 9px;
+      color: var(--ink);
+    }
+
+    .spec-box-head i, .spec-box-head svg {
+      color: var(--spruce);
     }
 
     .swatch-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 11px 16px;
+      padding: 12px 18px;
       border-bottom: 1px solid var(--border);
       font-size: 13px;
     }
@@ -532,8 +736,8 @@
       display: inline-block;
       width: 18px;
       height: 18px;
-      border-radius: 3px;
-      border: 1px solid rgba(17, 24, 39, 0.18);
+      border-radius: 4px;
+      border: 1px solid rgba(17, 26, 24, 0.22);
       vertical-align: middle;
       margin-right: 10px;
     }
@@ -550,7 +754,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 16px;
-      font-size: 13px;
+      font-size: 13.5px;
       color: var(--ink-muted);
     }
 
@@ -561,19 +765,33 @@
     }
 
     .footer-links a {
-      color: var(--ink-muted);
+      color: var(--spruce);
+      font-weight: 600;
       text-decoration: none;
     }
-    .footer-links a:hover { color: var(--ink); }
+    .footer-links a:hover { text-decoration: underline; }
 
-    @media (max-width: 760px) {
+    @media (max-width: 820px) {
       .nav-links { display: none; }
       .header-actions .btn-ghost { display: none; }
     }
 
+    @media (max-width: 600px) {
+      .container { padding: 0 16px; }
+      .header-inner { height: auto; min-height: 58px; padding: 10px 0; gap: 8px; }
+      .brand { gap: 8px; }
+      .brand-name { font-size: 17px; }
+      .header-actions { gap: 6px; }
+      .lang-toggle button { padding: 5px 8px; font-size: 11.5px; }
+      #nav-dash-btn { padding: 8px 11px; font-size: 12px; white-space: nowrap; }
+      .hero { padding: 36px 0 48px; }
+      .section { padding: 48px 0; }
+      .role-panel { padding: 22px 18px; }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
-      .btn { transition: none; }
+      .btn, .step-cell, .timeline-seg-shift, .timeline-seg-worked, .timeline-seg-ot { transition: none; }
     }
   </style>
 </head>
@@ -583,10 +801,10 @@
   <header class="site-header">
     <div class="container header-inner">
       <a href="landing.html" class="brand">
-        <svg width="30" height="30" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-          <rect x="2" y="2" width="28" height="28" rx="6" fill="#1F3A5F"/>
-          <path d="M9 9V23M23 9V23M9 16H23" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="square"/>
-          <circle cx="23" cy="9" r="2.2" fill="#D97706"/>
+        <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="28" height="28" rx="7" fill="#0F5248"/>
+          <path d="M9.5 9V23M22.5 9V23M9.5 16H22.5" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"/>
+          <circle cx="22.5" cy="9.5" r="2.4" fill="#F59E0B"/>
         </svg>
         <span class="brand-name" id="txt-brand-name">Haaziri</span>
       </a>
@@ -651,11 +869,11 @@
           <div class="specimen-controls">
             <div class="field-group">
               <label for="sim-entry" id="lbl-sim-entry">Entry time</label>
-              <input type="time" id="sim-entry" value="08:45" onchange="recalcHero()">
+              <input type="time" id="sim-entry" value="08:45" oninput="recalcHero()" onchange="recalcHero()">
             </div>
             <div class="field-group">
               <label for="sim-exit" id="lbl-sim-exit">Exit time</label>
-              <input type="time" id="sim-exit" value="17:45" onchange="recalcHero()">
+              <input type="time" id="sim-exit" value="17:45" oninput="recalcHero()" onchange="recalcHero()">
             </div>
             <div class="field-group">
               <label for="sim-day" id="lbl-sim-day">Day type</label>
@@ -664,6 +882,29 @@
                 <option value="sunday" id="opt-sun">Sunday</option>
                 <option value="holiday" id="opt-hol">Marked holiday</option>
               </select>
+            </div>
+          </div>
+
+          <!-- Interactive Shift Timeline Visualizer -->
+          <div class="timeline-viz" aria-hidden="true">
+            <div class="timeline-head">
+              <span class="mono" id="viz-shift-span">Shift 8:30a-5p</span>
+              <div class="timeline-badges">
+                <span class="timeline-pill" id="viz-net-pill">Net 8:15</span>
+                <span class="timeline-pill ot-pos" id="viz-ot-pill">OT 0:30</span>
+              </div>
+            </div>
+            <div class="timeline-track">
+              <div class="timeline-seg-shift" id="viz-bar-shift" style="left:35%; width:35%;"></div>
+              <div class="timeline-seg-worked" id="viz-bar-worked" style="left:36%; width:34%;"></div>
+              <div class="timeline-seg-ot" id="viz-bar-ot" style="left:70%; width:3%;"></div>
+            </div>
+            <div class="timeline-scale">
+              <span>00:00</span>
+              <span>06:00</span>
+              <span>12:00</span>
+              <span>18:00</span>
+              <span>24:00</span>
             </div>
           </div>
 
@@ -684,14 +925,14 @@
                   <td class="mono" id="td-in">08:45</td>
                   <td class="mono" id="td-out">17:45</td>
                   <td class="mono" id="td-shift">8:30a-5p</td>
-                  <td class="mono" style="text-align: right; font-weight: 600;" id="td-ot">0:30</td>
+                  <td class="mono" style="text-align: right; font-weight: 700;" id="td-ot">0:30</td>
                 </tr>
               </tbody>
             </table>
           </div>
 
           <div class="specimen-note">
-            <i data-lucide="info" width="16" height="16" style="flex-shrink:0; margin-top:2px; color:#1F3A5F;"></i>
+            <i data-lucide="info" width="16" height="16" style="flex-shrink:0; margin-top:2px; color:#0F5248;"></i>
             <span id="specimen-explanation">Entered 15 minutes late (beyond 10-minute grace buffer). Expected shift end pushed to 17:15; exiting at 17:45 yields 0:30 overtime after the 30-minute break.</span>
           </div>
         </div>
@@ -708,17 +949,26 @@
 
         <div class="steps-grid">
           <div class="step-cell">
-            <div class="step-num">1</div>
+            <div class="step-top">
+              <div class="step-num">1</div>
+              <i data-lucide="file-up" width="20" height="20" class="step-icon"></i>
+            </div>
             <h3 id="s1-title">Upload logs or collect punches</h3>
             <p id="s1-copy">Drop in a monthly biometric PDF, paste plain text lines, or let workers punch in directly on their own phones.</p>
           </div>
           <div class="step-cell">
-            <div class="step-num">2</div>
+            <div class="step-top">
+              <div class="step-num">2</div>
+              <i data-lucide="sliders-horizontal" width="20" height="20" class="step-icon"></i>
+            </div>
             <h3 id="s2-title">Apply your factory rules</h3>
             <p id="s2-copy">Haaziri matches the nearest shift, deducts your meal break, applies grace buffers, and separates regular days from Sundays and holidays.</p>
           </div>
           <div class="step-cell">
-            <div class="step-num">3</div>
+            <div class="step-top">
+              <div class="step-num">3</div>
+              <i data-lucide="printer" width="20" height="20" class="step-icon"></i>
+            </div>
             <h3 id="s3-title">Export A4 attendance sheets</h3>
             <p id="s3-copy">Generate one color-coded A4 portrait page per employee complete with total overtime hours, legend, and net payable salary.</p>
           </div>
@@ -746,7 +996,7 @@
                   <h3 id="own-title">Owner payroll console</h3>
                 </div>
               </div>
-              <p style="font-size: 14px; color: var(--ink-muted); margin: 0;" id="own-desc">
+              <p class="role-desc" style="font-size: 14.5px; color: var(--ink-muted); margin: 0;" id="own-desc">
                 Configure shifts, overtime formulas, holidays, and company branding without writing formulas in spreadsheets.
               </p>
               <ul class="role-list">
@@ -761,6 +1011,10 @@
                 <li>
                   <i data-lucide="printer" width="16" height="16"></i>
                   <span id="own-l3">Download A4 portrait PDFs stamped with your company name and logo.</span>
+                </li>
+                <li>
+                  <i data-lucide="lock" width="16" height="16"></i>
+                  <span id="own-l4">Only the owner can inspect past attendance history, monthly sheets, and salary slips.</span>
                 </li>
               </ul>
             </div>
@@ -780,7 +1034,7 @@
                   <h3 id="wrk-title">Worker gate punch screen</h3>
                 </div>
               </div>
-              <p style="font-size: 14px; color: var(--ink-muted); margin: 0;" id="wrk-desc">
+              <p class="role-desc" style="font-size: 14.5px; margin: 0;" id="wrk-desc">
                 Built for shop-floor phones in bright daylight, with Hindi labels, large touch targets, and spoken confirmation.
               </p>
               <ul class="role-list">
@@ -796,10 +1050,14 @@
                   <i data-lucide="volume-2" width="16" height="16"></i>
                   <span id="wrk-l3">Speaks attendance confirmation aloud in Hindi so anyone can verify a punch.</span>
                 </li>
+                <li>
+                  <i data-lucide="eye-off" width="16" height="16"></i>
+                  <span id="wrk-l4">Workers can only punch in or out — past attendance records remain hidden from workers.</span>
+                </li>
               </ul>
             </div>
             <div>
-              <a href="worker.html" class="btn btn-secondary" id="wrk-btn">Open worker punch screen</a>
+              <a href="worker.html" class="btn btn-light" id="wrk-btn">Open worker punch screen</a>
             </div>
           </div>
         </div>
@@ -820,24 +1078,26 @@
               <i data-lucide="clock" width="16" height="16"></i>
               <span id="box-shifts-title">Default shift schedule (30-min food break deducted)</span>
             </div>
-            <table class="specimen-table">
-              <thead>
-                <tr>
-                  <th id="th-def-shift">Shift code</th>
-                  <th id="th-def-window">Window</th>
-                  <th id="th-def-clock">Clock hrs</th>
-                  <th id="th-def-net">Net worked</th>
-                </tr>
-              </thead>
-              <tbody class="mono">
-                <tr><td>6a-2p</td><td>06:00 - 14:00</td><td>8:00</td><td>7:30</td></tr>
-                <tr><td>8:30a-5p</td><td>08:30 - 17:00</td><td>8:30</td><td>8:00</td></tr>
-                <tr><td>9a-6p</td><td>09:00 - 18:00</td><td>9:00</td><td>8:30</td></tr>
-                <tr><td>7p-3:30a</td><td>19:00 - 03:30 (+1d)</td><td>8:30</td><td>8:00</td></tr>
-                <tr><td>7:30p-4:30a</td><td>19:30 - 04:30 (+1d)</td><td>9:00</td><td>8:30</td></tr>
-                <tr><td>8p-5:30a</td><td>20:00 - 05:30 (+1d)</td><td>9:30</td><td>9:00</td></tr>
-              </tbody>
-            </table>
+            <div style="overflow-x:auto;">
+              <table class="specimen-table">
+                <thead>
+                  <tr>
+                    <th id="th-def-shift">Shift code</th>
+                    <th id="th-def-window">Window</th>
+                    <th id="th-def-clock">Clock hrs</th>
+                    <th id="th-def-net">Net worked</th>
+                  </tr>
+                </thead>
+                <tbody class="mono">
+                  <tr><td>6a-2p</td><td>06:00 - 14:00</td><td>8:00</td><td>7:30</td></tr>
+                  <tr><td>8:30a-5p</td><td>08:30 - 17:00</td><td>8:30</td><td>8:00</td></tr>
+                  <tr><td>9a-6p</td><td>09:00 - 18:00</td><td>9:00</td><td>8:30</td></tr>
+                  <tr><td>7p-3:30a</td><td>19:00 - 03:30 (+1d)</td><td>8:30</td><td>8:00</td></tr>
+                  <tr><td>7:30p-4:30a</td><td>19:30 - 04:30 (+1d)</td><td>9:00</td><td>8:30</td></tr>
+                  <tr><td>8p-5:30a</td><td>20:00 - 05:30 (+1d)</td><td>9:30</td><td>9:00</td></tr>
+                </tbody>
+              </table>
+            </div>
           </div>
 
           <div class="spec-box">
@@ -928,6 +1188,62 @@
       recalcHero();
     }
 
+    function updateTimelineViz(entryM, exitM, best, netM, otM, dayType) {
+      const clampPct = (m) => Math.max(0, Math.min(100, (m / 1440) * 100));
+      const shiftStartPct = clampPct(best.start);
+      const shiftEndPct = clampPct(Math.min(1440, best.start + best.clock));
+      const workStartPct = clampPct(entryM);
+      const workEndPct = clampPct(Math.min(1440, exitM));
+
+      const barShift = document.getElementById('viz-bar-shift');
+      const barWorked = document.getElementById('viz-bar-worked');
+      const barOt = document.getElementById('viz-bar-ot');
+
+      if (barShift) {
+        barShift.style.left = shiftStartPct.toFixed(1) + '%';
+        barShift.style.width = Math.max(2, shiftEndPct - shiftStartPct).toFixed(1) + '%';
+      }
+
+      if (barWorked) {
+        const coreEnd = otM > 0 && dayType === 'regular'
+          ? clampPct(Math.min(1440, exitM - otM))
+          : workEndPct;
+        barWorked.style.left = workStartPct.toFixed(1) + '%';
+        barWorked.style.width = Math.max(2, coreEnd - workStartPct).toFixed(1) + '%';
+        barWorked.style.backgroundColor = otM < 0 ? '#C81E1E' : '#0F5248';
+      }
+
+      if (barOt) {
+        if (otM > 0) {
+          const otStart = dayType === 'regular'
+            ? clampPct(Math.min(1440, exitM - otM))
+            : workStartPct;
+          const otW = Math.max(1.5, workEndPct - otStart);
+          barOt.style.display = 'block';
+          barOt.style.left = otStart.toFixed(1) + '%';
+          barOt.style.width = otW.toFixed(1) + '%';
+        } else {
+          barOt.style.display = 'none';
+        }
+      }
+
+      const spanEl = document.getElementById('viz-shift-span');
+      const netPill = document.getElementById('viz-net-pill');
+      const otPill = document.getElementById('viz-ot-pill');
+      if (spanEl) spanEl.textContent = (lang === 'hi' ? 'शिफ्ट ' : 'Shift ') + best.name;
+      if (netPill) {
+        const safeNet = Math.max(0, netM);
+        netPill.textContent = (lang === 'hi' ? 'शुद्ध ' : 'Net ') + `${Math.floor(safeNet / 60)}:${String(safeNet % 60).padStart(2, '0')}`;
+      }
+      if (otPill) {
+        const neg = otM < 0;
+        const absM = Math.abs(otM);
+        const f = `${neg ? '-' : '+'}${Math.floor(absM / 60)}:${String(absM % 60).padStart(2, '0')}`;
+        otPill.textContent = `OT ${f}`;
+        otPill.className = 'timeline-pill ' + (neg ? 'ot-neg' : 'ot-pos');
+      }
+    }
+
     function recalcHero() {
       const entryStr = document.getElementById('sim-entry').value;
       const exitStr = document.getElementById('sim-exit').value;
@@ -1004,9 +1320,10 @@
       const formatted = `${neg ? '-' : ''}${Math.floor(absM / 60)}:${String(absM % 60).padStart(2, '0')}`;
       const otCell = document.getElementById('td-ot');
       otCell.textContent = formatted;
-      otCell.style.color = neg ? '#DC2626' : '#111827';
+      otCell.style.color = neg ? '#DC2626' : '#111A18';
 
       document.getElementById('specimen-explanation').textContent = lang === 'hi' ? msgHi : msgEn;
+      updateTimelineViz(entryM, exitM, best, netM, otM, dayType);
     }
 
     const COPY = {
@@ -1051,12 +1368,14 @@
         'own-l1': 'Add or edit custom shifts, meal breaks, and grace buffer minutes.',
         'own-l2': 'Parse multi-employee PDF exports or copy-pasted text automatically.',
         'own-l3': 'Download A4 portrait PDFs stamped with your company name and logo.',
+        'own-l4': 'Only the owner can inspect past attendance history, monthly sheets, and salary slips.',
         'own-btn': 'Open payroll workspace',
         'wrk-title': 'Worker gate punch screen',
         'wrk-desc': 'Built for shop-floor phones in bright daylight, with Hindi labels, large touch targets, and spoken confirmation.',
         'wrk-l1': 'Workers scan your gate QR signboard or enter the company code to join.',
         'wrk-l2': 'GPS boundary check ensures punches only record within your factory radius.',
         'wrk-l3': 'Speaks attendance confirmation aloud in Hindi so anyone can verify a punch.',
+        'wrk-l4': 'Workers can only punch in or out — past attendance records remain hidden from workers.',
         'wrk-btn': 'Open worker punch screen',
         'rule-title': 'Built-in factory shift and A4 color rules',
         'rule-lead': 'Starts pre-configured with six standard day and night shifts, adjustable anytime inside your company settings.',
@@ -1118,12 +1437,14 @@
         'own-l1': 'अपनी शिफ्ट का समय, भोजन अवकाश और छूट समय खुद जोड़ें या बदलें।',
         'own-l2': 'कई कर्मचारियों वाले पीडीएफ या टेक्स्ट लॉग को एक साथ पढ़कर गणना करें।',
         'own-l3': 'अपनी कंपनी के नाम और लोगो के साथ प्रिंट-तैयार A4 पीडीएफ डाउनलोड करें।',
+        'own-l4': 'पिछली हाज़िरी का पूरा इतिहास, मासिक शीट और वेतन पर्ची केवल मालिक देख सकते हैं।',
         'own-btn': 'पेरोल कार्यस्थल खोलें',
         'wrk-title': 'कर्मचारी गेट पंच स्क्रीन',
         'wrk-desc': 'तेज धूप में मोबाइल पर आसानी से पढ़ने के लिए बनाया गया, बड़े बटन और हिंदी आवाज़ के साथ।',
         'wrk-l1': 'कर्मचारी गेट पर लगे क्यूआर कोड को स्कैन करके या कोड डालकर जुड़ते हैं।',
         'wrk-l2': 'जीपीएस जांच सुनिश्चित करती है कि हाज़िरी केवल कारखाने के भीतर से ही लगे।',
         'wrk-l3': 'हाज़िरी लगने के बाद हिंदी में बोलकर पुष्टि सुनाता है ताकि कोई भ्रम न रहे।',
+        'wrk-l4': 'कर्मचारी केवल हाज़िरी लगा सकते हैं — पिछला रिकॉर्ड केवल मालिक ही देख सकते हैं।',
         'wrk-btn': 'कर्मचारी पंच स्क्रीन खोलें',
         'rule-title': 'मानक फैक्ट्री शिफ्ट और A4 रंग नियम',
         'rule-lead': '6 मानक दिन और रात की शिफ्ट के साथ तैयार आता है, जिसे कंपनी सेटिंग में कभी भी बदला जा सकता है।',

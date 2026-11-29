@@ -20,16 +20,16 @@ CREATE TABLE IF NOT EXISTS public.workspaces (
         "late_entry_shifts_end": true,
         "early_entry_counts_ot": false,
         "sunday_is_full_ot": true,
-        "marked_holidays": ["2026-10-02", "2026-10-20"],
+        "marked_holidays": [],
         "double_shift_merge_threshold_mins": 30
     }'::jsonb,
     salary_config JSONB NOT NULL DEFAULT '{
         "wage_type": "daily",
-        "base_rate": 700.0,
+        "base_rate": 0.0,
         "standard_monthly_days": 26,
         "standard_hours_per_day": 8.0,
         "ot_multiplier": 1.0,
-        "deductions": 500.0
+        "deductions": 0.0
     }'::jsonb,
     geofence JSONB NOT NULL DEFAULT '{
         "enabled": true,
@@ -37,9 +37,31 @@ CREATE TABLE IF NOT EXISTS public.workspaces (
         "longitude": 77.2732,
         "radius_meters": 150
     }'::jsonb,
+    notification_config JSONB NOT NULL DEFAULT '{
+        "enabled": true,
+        "notify_on_in": true,
+        "notify_on_out": true,
+        "sound_enabled": true,
+        "voice_enabled": false,
+        "browser_push_enabled": true,
+        "telegram_enabled": false,
+        "webhook_enabled": false
+    }'::jsonb,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE public.workspaces
+    ADD COLUMN IF NOT EXISTS notification_config JSONB NOT NULL DEFAULT '{
+        "enabled": true,
+        "notify_on_in": true,
+        "notify_on_out": true,
+        "sound_enabled": true,
+        "voice_enabled": false,
+        "browser_push_enabled": true,
+        "telegram_enabled": false,
+        "webhook_enabled": false
+    }'::jsonb;
 
 CREATE INDEX IF NOT EXISTS idx_workspaces_owner_id
     ON public.workspaces (owner_id);
@@ -93,11 +115,66 @@ CREATE INDEX IF NOT EXISTS idx_punches_company_date
 CREATE INDEX IF NOT EXISTS idx_punches_company_worker_date
     ON public.punches (company_id, worker_id, date_str);
 
--- 5. Lock tables with Row Level Security (only Go backend / postgres role accesses them)
+-- 5. Owner Punch Notifications (Persistent Inbox & Unread State)
+CREATE TABLE IF NOT EXISTS public.owner_notifications (
+    id TEXT PRIMARY KEY,
+    company_id TEXT NOT NULL REFERENCES public.workspaces(company_id) ON DELETE CASCADE,
+    punch_id TEXT NOT NULL DEFAULT '',
+    worker_id TEXT NOT NULL,
+    worker_name TEXT NOT NULL,
+    worker_hindi TEXT NOT NULL DEFAULT '',
+    punch_type TEXT NOT NULL CHECK (punch_type IN ('IN', 'OUT', 'TEST')),
+    date_str TEXT NOT NULL,
+    time_str TEXT NOT NULL,
+    distance_meters DOUBLE PRECISION NOT NULL DEFAULT 0,
+    title TEXT NOT NULL,
+    message TEXT NOT NULL,
+    is_read BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_owner_notifications_company_created
+    ON public.owner_notifications (company_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_owner_notifications_company_unread
+    ON public.owner_notifications (company_id, is_read)
+    WHERE is_read = FALSE;
+
+-- 6. Browser Web Push Subscriptions per Company
+CREATE TABLE IF NOT EXISTS public.push_subscriptions (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    company_id TEXT NOT NULL REFERENCES public.workspaces(company_id) ON DELETE CASCADE,
+    endpoint TEXT NOT NULL,
+    p256dh TEXT NOT NULL,
+    auth TEXT NOT NULL,
+    user_agent TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (company_id, endpoint)
+);
+
+CREATE INDEX IF NOT EXISTS idx_push_subscriptions_company
+    ON public.push_subscriptions (company_id);
+
+-- 7. Internal App Settings (e.g., auto-generated VAPID keypair for Web Push)
+CREATE TABLE IF NOT EXISTS public.app_settings (
+    key TEXT PRIMARY KEY,
+    value JSONB NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 8. Lock tables with Row Level Security (only Go backend / postgres role accesses them)
 ALTER TABLE public.workspaces ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.shifts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.workers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.punches ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.owner_notifications ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.push_subscriptions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.app_settings ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON TABLE public.owner_notifications FROM anon, authenticated;
+REVOKE ALL ON TABLE public.push_subscriptions FROM anon, authenticated;
+REVOKE ALL ON TABLE public.app_settings FROM anon, authenticated;
 
 -- 6. Create public storage bucket for Company Logos
 DO $$
@@ -111,12 +188,14 @@ END $$;
 
 -- 7. Seed Default Demo Workspace (APEX-882)
 INSERT INTO public.workspaces (
-    company_id, company_name, company_subtext, logo_filename
+    company_id, company_name, company_subtext, logo_filename, rules, salary_config
 ) VALUES (
     'APEX-882',
     'Apex Precision Engineering Works Ltd.',
     'Plot No. 42, Okhla Industrial Area Phase-III, New Delhi - 110020',
-    'company_logo.png'
+    'company_logo.png',
+    '{"food_break_minutes":30,"grace_period_minutes":10,"standard_net_hours":8.0,"negative_ot_enabled":true,"late_entry_shifts_end":true,"early_entry_counts_ot":false,"sunday_is_full_ot":true,"marked_holidays":["2026-10-02","2026-10-20"],"double_shift_merge_threshold_mins":30}'::jsonb,
+    '{"wage_type":"daily","base_rate":700.0,"standard_monthly_days":26,"standard_hours_per_day":8.0,"ot_multiplier":1.0,"deductions":500.0}'::jsonb
 ) ON CONFLICT (company_id) DO NOTHING;
 
 INSERT INTO public.shifts (company_id, sort_order, name, start_time, end_time, clock_hours, net_hours, is_overnight) VALUES

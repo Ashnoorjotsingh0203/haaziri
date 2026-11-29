@@ -1,0 +1,20 @@
+{
+  "name": "Haaziri — Payroll & Attendance Workspace",
+  "short_name": "Haaziri",
+  "start_url": "/dashboard",
+  "display": "standalone",
+  "background_color": "#092B26",
+  "theme_color": "#0F5248",
+  "icons": [
+    {
+      "src": "/assets/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "/assets/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

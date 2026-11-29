@@ -4,30 +4,37 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>हाज़िरी — कर्मचारी पंच स्क्रीन</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16x16.png">
+  <link rel="shortcut icon" href="/assets/favicon.ico">
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Manrope:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
   <script src="vendor/lucide.min.js"></script>
   <style>
     :root {
-      --backdrop: #E9EEF4;
+      --backdrop: #E9EEEA;
       --surface: #FFFFFF;
-      --subtle: #F6F8FB;
-      --navy-deep: #102238;
-      --navy: #162C46;
-      --amber: #D97706;
-      --amber-soft: #FEF3C7;
-      --border: #D4DCE6;
-      --border-strong: #B4C0D0;
-      --ink: #0F172A;
-      --ink-muted: #475569;
+      --subtle: #F6F9F7;
+      --spruce-deep: #092B26;
+      --spruce: #0F5248;
+      --spruce-hover: #0A3D35;
+      --spruce-soft: #E6F2EF;
+      --amber: #F59E0B;
+      --amber-text: #FBBF24;
+      --border: #D4DCD6;
+      --border-strong: #B6C4BA;
+      --ink: #111A18;
+      --ink-muted: #4A5955;
       --green: #15803D;
       --green-hover: #166534;
-      --red: #B91C1C;
+      --red: #C81E1E;
       --red-hover: #991B1B;
-      --font-display: 'Bricolage Grotesque', 'Noto Sans Devanagari', sans-serif;
-      --font-sans: 'IBM Plex Sans', 'Noto Sans Devanagari', sans-serif;
-      --font-mono: 'IBM Plex Mono', monospace;
+      --font-display: 'Sora', 'Noto Sans Devanagari', sans-serif;
+      --font-sans: 'Manrope', 'Noto Sans Devanagari', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
     }
 
     *, *::before, *::after { box-sizing: border-box; }
@@ -39,8 +46,11 @@
       font-family: var(--font-sans);
       color: var(--ink);
       background-color: var(--backdrop);
-      background-image: radial-gradient(#CBD5E1 1px, transparent 1px);
-      background-size: 20px 20px;
+      background-image:
+        radial-gradient(circle at 18% 12%, rgba(15, 82, 72, 0.08), transparent 45%),
+        linear-gradient(to right, rgba(182, 196, 186, 0.3) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(182, 196, 186, 0.3) 1px, transparent 1px);
+      background-size: 100% 100%, 28px 28px, 28px 28px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -55,27 +65,30 @@
 
     .terminal-shell {
       width: 100%;
-      max-width: 920px;
+      max-width: 960px;
       background: var(--surface);
       border: 1px solid var(--border-strong);
-      border-radius: 16px;
+      border-radius: 20px;
       overflow: hidden;
-      box-shadow: 0 22px 48px -18px rgba(16, 34, 56, 0.22);
+      box-shadow:
+        0 28px 56px -22px rgba(9, 43, 38, 0.28),
+        0 2px 8px rgba(17, 26, 24, 0.06);
       display: grid;
       grid-template-columns: 1fr;
     }
 
-    @media (min-width: 820px) {
+    @media (min-width: 840px) {
       .terminal-shell {
-        grid-template-columns: 340px 1fr;
+        grid-template-columns: 356px 1fr;
       }
     }
 
     /* LEFT: TIMECLOCK & LOCATION PANEL */
     .clock-column {
-      background: var(--navy-deep);
-      color: #F8FAFC;
-      padding: 20px;
+      background: var(--spruce-deep);
+      background-image: radial-gradient(circle at 90% 10%, rgba(245, 158, 11, 0.1), transparent 48%);
+      color: #F4F7F5;
+      padding: 22px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -94,9 +107,9 @@
       align-items: center;
       gap: 8px;
       background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      border-radius: 8px;
-      padding: 5px 8px 5px 10px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 10px;
+      padding: 5px 8px 5px 11px;
     }
 
     .live-dot {
@@ -110,23 +123,24 @@
 
     .code-btn {
       border: none;
-      background: rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.16);
       color: #FFFFFF;
       font-family: var(--font-sans);
-      font-size: 11px;
+      font-size: 11.5px;
       font-weight: 600;
-      padding: 3px 8px;
-      border-radius: 5px;
+      padding: 4px 9px;
+      border-radius: 6px;
       cursor: pointer;
+      transition: background-color 140ms ease;
     }
-    .code-btn:hover { background: rgba(255, 255, 255, 0.24); }
+    .code-btn:hover { background: rgba(255, 255, 255, 0.26); }
 
     .lang-pill {
       display: inline-flex;
       background: rgba(255, 255, 255, 0.1);
       padding: 3px;
-      border-radius: 7px;
-      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
     }
     .lang-pill button {
       border: none;
@@ -134,55 +148,55 @@
       color: rgba(255, 255, 255, 0.8);
       font-family: var(--font-sans);
       font-size: 12px;
-      font-weight: 500;
-      padding: 4px 10px;
-      border-radius: 5px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 6px;
       cursor: pointer;
+      transition: background-color 140ms ease, color 140ms ease;
     }
     .lang-pill button.active {
       background: #FFFFFF;
-      color: var(--navy-deep);
-      font-weight: 600;
+      color: var(--spruce-deep);
     }
 
     .clock-face {
-      padding: 14px 0 12px;
-      border-top: 1px solid rgba(255, 255, 255, 0.1);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 16px 0 14px;
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
     }
 
     .clock-digits {
       font-family: var(--font-mono);
       font-size: clamp(34px, 4.4vw, 44px);
-      font-weight: 600;
+      font-weight: 700;
       letter-spacing: -0.02em;
       line-height: 1.05;
       color: #FFFFFF;
     }
 
     .clock-date {
-      font-size: 13px;
-      color: #CBD5E1;
-      margin-top: 5px;
+      font-size: 13.5px;
+      color: #C7D6D1;
+      margin-top: 6px;
     }
 
     .company-title {
       font-family: var(--font-display);
-      font-size: 15px;
+      font-size: 15.5px;
       font-weight: 600;
-      color: #FBBF24;
-      margin-top: 8px;
-      line-height: 1.3;
+      color: var(--amber-text);
+      margin-top: 10px;
+      line-height: 1.35;
     }
 
     .geo-panel {
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: 10px;
-      padding: 12px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 12px;
+      padding: 13px;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 9px;
     }
 
     .geo-row {
@@ -197,10 +211,10 @@
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      padding: 3px 9px;
+      padding: 3px 10px;
       border-radius: 999px;
       font-size: 11.5px;
-      font-weight: 600;
+      font-weight: 700;
     }
     .status-ok { background: #DCFCE7; color: #166534; }
     .status-bad { background: #FEE2E2; color: #991B1B; }
@@ -210,27 +224,50 @@
       align-items: center;
       justify-content: space-between;
       font-size: 11.5px;
-      color: #94A3B8;
+      color: #B4C8C1;
     }
 
     .geo-links button {
-      background: none;
-      border: none;
-      padding: 0;
-      color: #E2E8F0;
-      text-decoration: underline;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 6px;
+      padding: 3px 8px;
+      color: #FFFFFF;
+      text-decoration: none;
       cursor: pointer;
       font-family: var(--font-sans);
-      font-size: 11.5px;
+      font-size: 11px;
+      font-weight: 600;
+      transition: background-color 140ms ease;
+    }
+    .geo-links button:hover {
+      background: rgba(255, 255, 255, 0.2);
     }
 
     .last-punch-strip {
-      background: rgba(21, 128, 61, 0.22);
-      border: 1px solid rgba(74, 222, 128, 0.35);
-      border-radius: 8px;
-      padding: 9px 11px;
-      font-size: 12px;
+      background: rgba(21, 128, 61, 0.26);
+      border: 1px solid rgba(74, 222, 128, 0.42);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
       color: #DCFCE7;
+    }
+
+    .worker-privacy-note {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      text-align: center;
+      line-height: 1.35;
     }
 
     .left-footer {
@@ -245,27 +282,28 @@
       align-items: center;
       justify-content: center;
       gap: 6px;
-      padding: 8px 10px;
-      border-radius: 7px;
+      padding: 9px 10px;
+      border-radius: 9px;
       border: 1px solid rgba(255, 255, 255, 0.18);
-      background: rgba(255, 255, 255, 0.06);
+      background: rgba(255, 255, 255, 0.08);
       color: #F8FAFC;
       font-family: var(--font-sans);
-      font-size: 12px;
-      font-weight: 500;
+      font-size: 12.5px;
+      font-weight: 600;
       text-decoration: none;
       cursor: pointer;
       white-space: nowrap;
+      transition: background-color 140ms ease;
     }
-    .btn-ghost-dark:hover { background: rgba(255, 255, 255, 0.13); }
+    .btn-ghost-dark:hover { background: rgba(255, 255, 255, 0.16); }
 
     /* RIGHT: WORKER SELECTION, PIN & PUNCH KEYS */
     .action-column {
-      padding: 20px;
+      padding: 22px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: 16px;
+      gap: 18px;
       background: var(--surface);
     }
 
@@ -274,12 +312,12 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      margin-bottom: 10px;
+      margin-bottom: 12px;
     }
 
     .section-label {
       font-family: var(--font-display);
-      font-size: 16px;
+      font-size: 17px;
       font-weight: 700;
       color: var(--ink);
     }
@@ -294,44 +332,52 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 6px 11px;
-      border-radius: 7px;
+      padding: 7px 12px;
+      border-radius: 9px;
       border: 1px solid var(--border-strong);
       background: var(--subtle);
-      color: var(--navy);
+      color: var(--spruce);
       font-family: var(--font-sans);
-      font-size: 12px;
-      font-weight: 600;
+      font-size: 12.5px;
+      font-weight: 700;
       cursor: pointer;
+      transition: background-color 140ms ease, border-color 140ms ease;
+    }
+    .voice-lookup-btn:hover {
+      background: var(--spruce-soft);
+      border-color: var(--spruce);
     }
     .voice-lookup-btn.listening {
       background: #FEF2F2;
       border-color: var(--red);
       color: var(--red);
+      box-shadow: 0 0 0 3px rgba(200, 30, 30, 0.16);
     }
 
     .search-box {
       position: relative;
-      margin-bottom: 10px;
+      margin-bottom: 12px;
     }
     .search-box input {
       width: 100%;
-      padding: 8px 12px 8px 34px;
+      padding: 9px 12px 9px 36px;
       border: 1px solid var(--border-strong);
-      border-radius: 8px;
+      border-radius: 10px;
       font-family: var(--font-sans);
-      font-size: 13px;
+      font-size: 13.5px;
       color: var(--ink);
       background: var(--subtle);
+      transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
     }
     .search-box input:focus {
       outline: none;
-      border-color: var(--navy);
+      border-color: var(--spruce);
       background: #FFFFFF;
+      box-shadow: 0 0 0 3px rgba(15, 82, 72, 0.14);
     }
     .search-box i, .search-box svg {
       position: absolute;
-      left: 11px;
+      left: 12px;
       top: 50%;
       transform: translateY(-50%);
       color: var(--ink-muted);
@@ -341,68 +387,72 @@
     .worker-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 8px;
-      max-height: 235px;
+      gap: 9px;
+      max-height: 245px;
       overflow-y: auto;
       padding-right: 2px;
     }
 
-    @media (min-width: 820px) {
+    @media (min-width: 840px) {
       .worker-grid {
-        grid-template-columns: repeat(auto-fill, minmax(152px, 1fr));
+        grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
       }
     }
 
     .worker-card {
       position: relative;
-      min-height: 60px;
-      padding: 10px 11px;
-      border: 1px solid var(--border-strong);
-      border-radius: 10px;
+      min-height: 64px;
+      padding: 11px 12px;
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
       background: var(--surface);
       cursor: pointer;
       display: flex;
       align-items: center;
       gap: 10px;
       text-align: left;
-      box-shadow: inset 0 0 0 1px transparent;
-      transition: border-color 120ms ease, background-color 120ms ease, box-shadow 120ms ease;
+      transition: border-color 130ms ease, background-color 130ms ease, box-shadow 130ms ease, transform 90ms ease;
     }
     .worker-card:hover {
       background: var(--subtle);
+      border-color: var(--border-strong);
+    }
+    .worker-card:active {
+      transform: scale(0.99);
     }
     .worker-card.selected {
-      border-color: var(--navy);
-      box-shadow: inset 0 0 0 1.5px var(--navy);
-      background: #EFF5FC;
+      border-color: var(--spruce);
+      box-shadow: 0 0 0 1px var(--spruce), 0 8px 18px -12px rgba(15, 82, 72, 0.35);
+      background: var(--spruce-soft);
     }
 
     .avatar-circle {
-      width: 36px;
-      height: 36px;
-      border-radius: 9px;
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
       background: var(--subtle);
       border: 1px solid var(--border);
-      color: var(--navy);
+      color: var(--spruce);
       display: flex;
       align-items: center;
       justify-content: center;
       font-family: var(--font-mono);
-      font-size: 12.5px;
-      font-weight: 600;
+      font-size: 13px;
+      font-weight: 700;
       flex-shrink: 0;
+      transition: background-color 130ms ease, color 130ms ease, border-color 130ms ease;
     }
     .worker-card.selected .avatar-circle {
-      background: var(--navy);
-      border-color: var(--navy);
+      background: var(--spruce);
+      border-color: var(--spruce);
       color: #FFFFFF;
     }
 
     .pin-strip {
       background: var(--subtle);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 11px 14px;
+      border-radius: 12px;
+      padding: 12px 15px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -411,38 +461,40 @@
     }
     .pin-strip label {
       font-size: 13px;
-      font-weight: 600;
+      font-weight: 700;
       color: var(--ink);
     }
     .pin-strip input {
-      width: 150px;
+      width: 156px;
       padding: 8px 12px;
       font-family: var(--font-mono);
       font-size: 20px;
+      font-weight: 700;
       letter-spacing: 0.32em;
       text-align: center;
-      border: 1px solid var(--border-strong);
-      border-radius: 8px;
+      border: 1.5px solid var(--border-strong);
+      border-radius: 9px;
       background: #FFFFFF;
       color: var(--ink);
     }
     .pin-strip input:focus {
-      outline: 2px solid var(--navy);
-      border-color: var(--navy);
+      outline: none;
+      border-color: var(--spruce);
+      box-shadow: 0 0 0 3px rgba(15, 82, 72, 0.16);
     }
 
     /* Side-by-side Tactile Action Pads */
     .punch-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 10px;
+      gap: 12px;
     }
 
     .punch-btn {
       width: 100%;
       border: none;
-      border-radius: 12px;
-      padding: 15px 14px;
+      border-radius: 14px;
+      padding: 16px 15px;
       color: #FFFFFF;
       display: flex;
       align-items: center;
@@ -450,10 +502,11 @@
       cursor: pointer;
       font-family: var(--font-sans);
       text-align: left;
-      box-shadow: 0 6px 14px -6px rgba(15, 23, 42, 0.35);
-      transition: transform 90ms ease, background-color 140ms ease;
+      box-shadow: 0 10px 20px -10px rgba(17, 26, 24, 0.42);
+      transition: transform 90ms ease, background-color 140ms ease, box-shadow 140ms ease;
     }
     .punch-btn:active { transform: translateY(1px) scale(0.99); }
+    .punch-btn:focus-visible { outline: 3px solid var(--spruce); outline-offset: 2px; }
 
     .punch-in { background: var(--green); }
     .punch-in:hover { background: var(--green-hover); }
@@ -462,10 +515,10 @@
     .punch-out:hover { background: var(--red-hover); }
 
     .punch-icon-well {
-      width: 42px;
-      height: 42px;
-      border-radius: 9px;
-      background: rgba(255, 255, 255, 0.18);
+      width: 44px;
+      height: 44px;
+      border-radius: 11px;
+      background: rgba(255, 255, 255, 0.2);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -482,11 +535,11 @@
     .punch-sub-label {
       font-size: 11.5px;
       opacity: 0.92;
-      margin-top: 2px;
+      margin-top: 3px;
       line-height: 1.25;
     }
 
-    @media (max-width: 819px) {
+    @media (max-width: 839px) {
       body {
         padding: 0;
         background-image: none;
@@ -500,32 +553,32 @@
         min-height: 100vh;
       }
       .clock-column {
-        padding: 12px 14px;
-        gap: 8px;
+        padding: 14px 16px;
+        gap: 10px;
       }
       .clock-face {
-        padding: 8px 0;
+        padding: 10px 0;
         margin-top: 8px !important;
       }
       .geo-panel {
         margin-top: 8px !important;
-        padding: 8px 10px;
+        padding: 9px 11px;
       }
       .action-column {
-        padding: 12px 14px 16px;
-        gap: 10px;
+        padding: 14px 16px 20px;
+        gap: 12px;
       }
       .punch-grid {
         grid-template-columns: 1fr 1fr;
-        gap: 8px;
+        gap: 9px;
       }
       .punch-btn {
-        padding: 12px 10px;
+        padding: 13px 10px;
         gap: 8px;
       }
       .punch-icon-well {
-        width: 34px;
-        height: 34px;
+        width: 36px;
+        height: 36px;
       }
       .punch-main-label { font-size: 14.5px; }
       .punch-sub-label { font-size: 10.5px; }
@@ -536,7 +589,8 @@
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(15, 23, 42, 0.58);
+      background: rgba(9, 43, 38, 0.56);
+      backdrop-filter: blur(4px);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -545,27 +599,32 @@
     }
     .modal-box {
       background: #FFFFFF;
-      border-radius: 12px;
+      border-radius: 16px;
       border: 1px solid var(--border-strong);
-      padding: 22px;
-      max-width: 380px;
+      padding: 24px;
+      max-width: 390px;
       width: 100%;
       text-align: center;
-      box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.3);
+      box-shadow: 0 24px 48px -14px rgba(9, 43, 38, 0.35);
     }
     .modal-box input {
       width: 100%;
       padding: 10px 12px;
-      border: 1px solid var(--border-strong);
-      border-radius: 8px;
+      border: 1.5px solid var(--border-strong);
+      border-radius: 9px;
       font-family: var(--font-mono);
       font-size: 15px;
       text-transform: uppercase;
       margin: 12px 0 16px;
     }
     .modal-box input:focus {
-      outline: 2px solid var(--navy);
-      border-color: var(--navy);
+      outline: none;
+      border-color: var(--spruce);
+      box-shadow: 0 0 0 3px rgba(15, 82, 72, 0.14);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .worker-card, .punch-btn, .voice-lookup-btn, .code-btn, .lang-pill button { transition: none; }
     }
   </style>
 </head>
@@ -578,7 +637,7 @@
         <div class="top-meta-row">
           <div class="workspace-chip">
             <span class="live-dot"></span>
-            <span class="mono" style="font-size:13px; font-weight:600;" id="hdr-code">APEX-882</span>
+            <span class="mono" style="font-size:13px; font-weight:700;" id="hdr-code">—</span>
             <button type="button" class="code-btn" onclick="openCodeModal()" id="btn-change-code">बदलें</button>
           </div>
 
@@ -591,7 +650,7 @@
         <div class="clock-face" style="margin-top:14px;">
           <div class="clock-digits" id="live-clock">08:30:00</div>
           <div class="clock-date" id="live-date">रविवार, 29 नवम्बर 2026</div>
-          <div class="company-title" id="comp-title-display">Apex Precision Engineering Works Ltd.</div>
+          <div class="company-title" id="comp-title-display">—</div>
         </div>
 
         <div class="geo-panel" style="margin-top:14px;">
@@ -606,7 +665,7 @@
           </div>
           <div class="geo-links">
             <span id="lbl-geo-radius">सीमा: 150 मीटर</span>
-            <div style="display:flex; gap:10px;">
+            <div style="display:flex; gap:6px;">
               <button type="button" onclick="useRealGps()" id="btn-real-gps">असली जीपीएस</button>
               <button type="button" onclick="toggleSimMode()" id="btn-sim-gps">टेस्ट मोड</button>
             </div>
@@ -621,10 +680,6 @@
           <i data-lucide="volume-2" width="15" height="15"></i>
           <span id="txt-listen-guide">आवाज़ में सुनें</span>
         </button>
-        <a href="dashboard.html" class="btn-ghost-dark" id="link-owner-back">
-          <i data-lucide="layout-dashboard" width="15" height="15"></i>
-          <span id="txt-owner-back">मालिक डैशबोर्ड</span>
-        </a>
       </div>
     </aside>
 
@@ -681,32 +736,37 @@
             </div>
           </button>
         </div>
+
+        <div class="worker-privacy-note" id="worker-privacy-note">
+          <i data-lucide="lock" width="13" height="13" style="flex-shrink:0;"></i>
+          <span id="txt-worker-privacy">पिछली हाज़िरी का रिकॉर्ड गोपनीय है — केवल मालिक ही पुराना रिकॉर्ड देख सकते हैं।</span>
+        </div>
       </div>
     </main>
   </div>
 
   <!-- FEEDBACK MODAL -->
-  <div class="modal-backdrop hidden" id="result-modal">
+  <div class="modal-backdrop hidden" id="result-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <div class="modal-box">
-      <div id="modal-icon-wrap" style="width:54px; height:54px; border-radius:50%; margin:0 auto 12px; display:flex; align-items:center; justify-content:center;"></div>
+      <div id="modal-icon-wrap" style="width:56px; height:56px; border-radius:50%; margin:0 auto 12px; display:flex; align-items:center; justify-content:center;"></div>
       <h2 style="font-size:20px; margin:0 0 8px; font-family:var(--font-display);" id="modal-title"></h2>
       <p style="font-size:14px; color:var(--ink-muted); margin:0 0 14px;" id="modal-msg"></p>
-      <div class="mono" style="font-size:12px; padding:8px; background:var(--subtle); border-radius:6px; margin-bottom:16px;" id="modal-geo"></div>
-      <button type="button" onclick="closeResultModal()" style="width:100%; padding:10px; border:none; border-radius:8px; background:var(--navy); color:#FFF; font-size:14px; font-weight:600; cursor:pointer;" id="btn-modal-close">
+      <div class="mono" style="font-size:12px; padding:9px; background:var(--subtle); border-radius:8px; margin-bottom:16px;" id="modal-geo"></div>
+      <button type="button" onclick="closeResultModal()" style="width:100%; padding:11px; border:none; border-radius:10px; background:var(--spruce); color:#FFF; font-size:14px; font-weight:700; cursor:pointer;" id="btn-modal-close">
         ठीक है
       </button>
     </div>
   </div>
 
   <!-- STYLED WORKSPACE CODE MODAL (replaces browser prompt) -->
-  <div class="modal-backdrop hidden" id="code-modal">
+  <div class="modal-backdrop hidden" id="code-modal" role="dialog" aria-modal="true" aria-labelledby="m-code-title">
     <div class="modal-box" style="text-align:left;">
       <h3 style="margin:0 0 6px; font-family:var(--font-display); font-size:18px;" id="m-code-title">कंपनी कोड बदलें</h3>
       <p style="margin:0; font-size:13px; color:var(--ink-muted);" id="m-code-desc">अपने कारखाने का कार्यस्थल कोड दर्ज करें (जैसे APEX-882)।</p>
       <input type="text" id="input-company-code" placeholder="APEX-882">
       <div style="display:flex; justify-content:flex-end; gap:8px;">
-        <button type="button" onclick="closeCodeModal()" style="padding:9px 14px; border:1px solid var(--border-strong); background:#fff; border-radius:7px; cursor:pointer; font-weight:500;" id="m-code-cancel">रद्द करें</button>
-        <button type="button" onclick="applyCodeModal()" style="padding:9px 16px; border:none; background:var(--navy); color:#fff; border-radius:7px; cursor:pointer; font-weight:600;" id="m-code-apply">जोड़ें</button>
+        <button type="button" onclick="closeCodeModal()" style="padding:9px 14px; border:1px solid var(--border-strong); background:#fff; border-radius:8px; cursor:pointer; font-weight:600;" id="m-code-cancel">रद्द करें</button>
+        <button type="button" onclick="applyCodeModal()" style="padding:9px 16px; border:none; background:var(--spruce); color:#fff; border-radius:8px; cursor:pointer; font-weight:700;" id="m-code-apply">जोड़ें</button>
       </div>
     </div>
   </div>
@@ -715,14 +775,12 @@
     lucide.createIcons();
 
     const params = new URLSearchParams(window.location.search);
+    const hasExplicitCode = Boolean(params.get('code'));
     let companyCode = (params.get('code') || 'APEX-882').toUpperCase();
     let lang = 'hi';
     let workspace = null;
-    let workers = [
-      { worker_id: '101', name: 'Ramesh Kumar', hindi_name: 'रमेश कुमार', has_pin: false },
-      { worker_id: '102', name: 'Suresh Verma', hindi_name: 'सुरेश वर्मा', has_pin: false }
-    ];
-    let selectedWorkerId = '101';
+    let workers = [];
+    let selectedWorkerId = '';
     let factoryCoords = { lat: 28.5355, lng: 77.2732, radius: 150, enabled: true };
     let simInside = true;
     let liveCoords = null;
@@ -746,9 +804,13 @@
           const data = await res.json();
           workspace = data.workspace;
           document.getElementById('comp-title-display').textContent = workspace.company_name;
-          workers = workspace.workers || workers;
-          if (workers.length && !workers.find(w => w.worker_id === selectedWorkerId)) {
-            selectedWorkerId = workers[0].worker_id;
+          workers = Array.isArray(workspace.workers) ? workspace.workers : [];
+          if (workers.length) {
+            if (!workers.find(w => w.worker_id === selectedWorkerId)) {
+              selectedWorkerId = workers[0].worker_id;
+            }
+          } else {
+            selectedWorkerId = '';
           }
           const g = workspace.geofence || {};
           factoryCoords = {
@@ -760,8 +822,22 @@
           updateGeoUI();
           renderWorkers();
           updatePinUI();
+        } else {
+          workspace = null;
+          workers = [];
+          selectedWorkerId = '';
+          document.getElementById('comp-title-display').textContent = lang === 'hi' ? 'कंपनी कोड नहीं मिला' : 'Workspace not found';
+          renderWorkers();
+          updatePinUI();
         }
       } catch (e) {
+        if (!hasExplicitCode && !workers.length) {
+          workers = [
+            { worker_id: '101', name: 'Ramesh Kumar', hindi_name: 'रमेश कुमार', has_pin: false },
+            { worker_id: '102', name: 'Suresh Verma', hindi_name: 'सुरेश वर्मा', has_pin: false }
+          ];
+          selectedWorkerId = '101';
+        }
         renderWorkers();
         updatePinUI();
       }
@@ -796,6 +872,16 @@
         searchWrap.classList.toggle('hidden', workers.length <= 4 && !q);
       }
 
+      if (!filtered.length) {
+        const emptyEl = document.createElement('div');
+        emptyEl.style.cssText = 'grid-column: 1 / -1; padding: 18px; text-align: center; font-size: 13px; color: var(--ink-muted); border: 1px dashed var(--border-strong); border-radius: 10px;';
+        emptyEl.textContent = workers.length === 0
+          ? (lang === 'hi' ? 'इस कंपनी में अभी कोई कर्मचारी नहीं जोड़ा गया है।' : 'No workers registered in this company yet.')
+          : (lang === 'hi' ? 'कोई मिलता-जुलता कर्मचारी नहीं मिला।' : 'No matching worker found.');
+        grid.appendChild(emptyEl);
+        return;
+      }
+
       filtered.forEach(w => {
         const initials = (w.name || 'W').split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase();
         const card = document.createElement('button');
@@ -811,7 +897,7 @@
         info.style.minWidth = '0';
 
         const nm = document.createElement('div');
-        nm.style.cssText = 'font-weight:600; font-size:13.5px; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;';
+        nm.style.cssText = 'font-weight:700; font-size:13.5px; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;';
         nm.textContent = lang === 'hi' ? (w.hindi_name || w.name) : w.name;
 
         const meta = document.createElement('div');
@@ -827,7 +913,18 @@
       });
     }
 
+    function clearLastPunchStrip() {
+      const strip = document.getElementById('last-punch-strip');
+      if (strip) {
+        strip.classList.add('hidden');
+        strip.textContent = '';
+      }
+    }
+
     function selectWorker(id) {
+      if (selectedWorkerId !== id) {
+        clearLastPunchStrip();
+      }
       selectedWorkerId = id;
       const inp = document.getElementById('worker-pin-input');
       if (inp) inp.value = '';
@@ -854,6 +951,9 @@
     function applyCodeModal() {
       const next = document.getElementById('input-company-code').value.trim().toUpperCase();
       if (next) {
+        if (next !== companyCode) {
+          clearLastPunchStrip();
+        }
         companyCode = next;
         loadWorkspaceData();
       }
@@ -903,6 +1003,12 @@
     }
 
     async function submitPunch(punchType) {
+      if (!selectedWorkerId) {
+        const msg = lang === 'hi' ? 'कृपया पहले सूची से अपना नाम चुनें।' : 'Please select a worker first.';
+        speak(msg);
+        showResultModal(false, lang === 'hi' ? 'कर्मचारी चुनें' : 'Select worker', msg, '—');
+        return;
+      }
       const selectedW = workers.find(x => x.worker_id === selectedWorkerId);
       const pinInp = document.getElementById('worker-pin-input');
       const pinVal = pinInp ? pinInp.value.trim() : '';
@@ -969,7 +1075,7 @@
     function showResultModal(ok, title, msg, geo) {
       const iconWrap = document.getElementById('modal-icon-wrap');
       iconWrap.style.backgroundColor = ok ? '#DCFCE7' : '#FEE2E2';
-      iconWrap.style.color = ok ? '#15803D' : '#B91C1C';
+      iconWrap.style.color = ok ? '#15803D' : '#C81E1E';
       iconWrap.innerHTML = ok
         ? '<i data-lucide="check-circle-2" width="28" height="28"></i>'
         : '<i data-lucide="alert-triangle" width="28" height="28"></i>';
@@ -1041,7 +1147,7 @@
         'btn-out-main': 'छुट्टी दर्ज करें',
         'btn-out-sub': 'प्रस्थान समय दर्ज करें',
         'txt-listen-guide': 'आवाज़ में सुनें',
-        'txt-owner-back': 'मालिक डैशबोर्ड',
+        'txt-worker-privacy': 'पिछली हाज़िरी का रिकॉर्ड गोपनीय है — केवल मालिक ही पुराना रिकॉर्ड देख सकते हैं।',
         'btn-modal-close': 'ठीक है',
         'm-code-title': 'कंपनी कोड बदलें',
         'm-code-desc': 'अपने कारखाने का कार्यस्थल कोड दर्ज करें (जैसे APEX-882)।',
@@ -1062,7 +1168,7 @@
         'btn-out-main': 'Punch out',
         'btn-out-sub': 'Record departure time',
         'txt-listen-guide': 'Voice guide',
-        'txt-owner-back': 'Owner console',
+        'txt-worker-privacy': 'Past attendance history is private — only the owner can view attendance records.',
         'btn-modal-close': 'Close',
         'm-code-title': 'Switch company code',
         'm-code-desc': 'Enter your factory workspace code (e.g. APEX-882).',

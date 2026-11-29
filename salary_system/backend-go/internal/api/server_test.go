@@ -2,15 +2,21 @@ package api
 
 import (
 	"bytes"
+	"crypto/ecdh"
+	"crypto/rand"
+	"encoding/base64"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	salarysystem "haaziri/salary_system"
+	"haaziri/salary_system/backend-go/internal/notifier"
 	"haaziri/salary_system/backend-go/internal/store"
 	"haaziri/salary_system/backend-go/internal/supabase"
 )
@@ -151,6 +157,20 @@ func TestAuthRequiredBlocksAnonymousDashboard(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected public worker workspace 200, got %d", rec.Code)
 	}
+
+	// Owner notification endpoints require owner auth when AuthRequired=true
+	for _, ep := range []struct{ method, path string }{
+		{http.MethodGet, "/api/workspaces/APEX-882/notifications"},
+		{http.MethodPost, "/api/workspaces/APEX-882/notifications/read"},
+		{http.MethodPost, "/api/workspaces/APEX-882/notifications/test"},
+		{http.MethodPost, "/api/workspaces/APEX-882/push-subscriptions"},
+	} {
+		rec = httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(ep.method, ep.path, strings.NewReader(`{}`)))
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("expected 401 on %s %s when AuthRequired=true, got %d", ep.method, ep.path, rec.Code)
+		}
+	}
 }
 
 func TestEmbeddedFSModeForVercel(t *testing.T) {
@@ -161,11 +181,610 @@ func TestEmbeddedFSModeForVercel(t *testing.T) {
 	}, st, supabase.NewClient("", "", ""))
 	h := srv.Handler()
 
-	for _, path := range []string{"/", "/dashboard", "/worker", "/vendor/lucide.min.js", "/assets/company_logo.png"} {
+	for _, path := range []string{
+		"/",
+		"/dashboard",
+		"/worker",
+		"/setup",
+		"/sw.js",
+		"/manifest.webmanifest",
+		"/vendor/lucide.min.js",
+		"/assets/company_logo.png",
+		"/assets/favicon.svg",
+		"/assets/favicon-32x32.png",
+		"/assets/favicon-16x16.png",
+		"/assets/apple-touch-icon.png",
+		"/assets/favicon.ico",
+		"/favicon.ico",
+		"/favicon.svg",
+		"/apple-touch-icon.png",
+	} {
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
 		if rec.Code != http.StatusOK || rec.Body.Len() == 0 {
 			t.Fatalf("embedded GET %s failed: status=%d len=%d", path, rec.Code, rec.Body.Len())
+		}
+		if strings.HasSuffix(path, ".svg") && !strings.Contains(rec.Header().Get("Content-Type"), "image/svg+xml") {
+			t.Fatalf("embedded GET %s expected image/svg+xml, got %q", path, rec.Header().Get("Content-Type"))
+		}
+		if strings.HasSuffix(path, ".ico") && !strings.Contains(rec.Header().Get("Content-Type"), "image/x-icon") {
+			t.Fatalf("embedded GET %s expected image/x-icon, got %q", path, rec.Header().Get("Content-Type"))
+		}
+		if path == "/sw.js" && !strings.Contains(rec.Header().Get("Content-Type"), "javascript") {
+			t.Fatalf("embedded GET /sw.js expected javascript Content-Type, got %q", rec.Header().Get("Content-Type"))
+		}
+		if path == "/" || path == "/dashboard" || path == "/worker" || path == "/setup" {
+			if !strings.Contains(rec.Body.String(), "/assets/favicon.svg") {
+				t.Fatalf("expected favicon link in %s", path)
+			}
+		}
+	}
+}
+
+func TestOwnerPunchNotificationsEndToEnd(t *testing.T) {
+	var mu sync.Mutex
+	pushCount := 0
+	var tgMessages []string
+	var webhookPayloads []map[string]any
+
+	pushSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		pushCount++
+		mu.Unlock()
+		w.WriteHeader(http.StatusCreated)
+	}))
+	defer pushSrv.Close()
+
+	tgSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		mu.Lock()
+		if txt, ok := body["text"].(string); ok {
+			tgMessages = append(tgMessages, txt)
+		}
+		mu.Unlock()
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer tgSrv.Close()
+
+	hookSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		mu.Lock()
+		webhookPayloads = append(webhookPayloads, body)
+		mu.Unlock()
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer hookSrv.Close()
+
+	tmp := t.TempDir()
+	st := store.NewJSONFallbackStore(filepath.Join(tmp, "workspaces.json"))
+	srv := NewServer(ServerConfig{
+		BaseDir: filepath.Join("..", "..", ".."),
+	}, st, supabase.NewClient("", "", ""))
+	svc := notifier.NewService()
+	svc.TelegramAPIBase = tgSrv.URL
+	srv.SetNotifier(svc)
+	h := srv.Handler()
+
+	// 1. Create workspace and add a worker
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/workspaces", strings.NewReader(`{"company_name":"Shakti Forgings","company_subtext":"Faridabad"}`)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("create workspace failed: %d %s", rec.Code, rec.Body.String())
+	}
+	var created struct {
+		Workspace struct {
+			CompanyID string `json:"company_id"`
+		} `json:"workspace"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &created)
+	code := created.Workspace.CompanyID
+
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/workspaces/"+code+"/workers", strings.NewReader(`{"worker_id":"301","name":"Mahesh Sharma","daily_wage":750}`)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("add worker failed: %d %s", rec.Code, rec.Body.String())
+	}
+
+	// 2. Configure Telegram + Webhook + Browser push, and verify token is masked in API response
+	rulesBody, _ := json.Marshal(map[string]any{
+		"notifications": map[string]any{
+			"enabled":              true,
+			"notify_on_in":         true,
+			"notify_on_out":        true,
+			"sound_enabled":        true,
+			"voice_enabled":        true,
+			"browser_push_enabled": true,
+			"telegram_enabled":     true,
+			"telegram_bot_token":   "123456:TEST-SECRET-TOKEN",
+			"telegram_chat_id":     "987654",
+			"webhook_enabled":      true,
+			"webhook_url":          hookSrv.URL,
+		},
+	})
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPut, "/api/workspaces/"+code+"/rules", bytes.NewReader(rulesBody)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("update rules failed: %d %s", rec.Code, rec.Body.String())
+	}
+	if strings.Contains(rec.Body.String(), "TEST-SECRET-TOKEN") {
+		t.Fatalf("telegram bot token must be masked in API response, got: %s", rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), `"has_telegram_token":true`) {
+		t.Fatalf("expected has_telegram_token:true, got: %s", rec.Body.String())
+	}
+
+	// Verify saving unrelated rules with blank telegram_bot_token preserves the existing secret token
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPut, "/api/workspaces/"+code+"/rules", strings.NewReader(`{"notifications":{"telegram_bot_token":""}}`)))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"has_telegram_token":true`) {
+		t.Fatalf("expected existing telegram token to be preserved, got: %s", rec.Body.String())
+	}
+
+	// Verify public worker endpoint never exposes notification config/webhooks
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/worker/workspace/"+code, nil))
+	if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), hookSrv.URL) || strings.Contains(rec.Body.String(), "telegram") {
+		t.Fatalf("public worker workspace leaked notification settings: %s", rec.Body.String())
+	}
+
+	// 3. Register a Web Push subscription
+	uaPriv, _ := ecdh.P256().GenerateKey(rand.Reader)
+	authSec := make([]byte, 16)
+	_, _ = io.ReadFull(rand.Reader, authSec)
+	subPayload, _ := json.Marshal(map[string]any{
+		"endpoint": pushSrv.URL,
+		"keys": map[string]string{
+			"p256dh": base64.RawURLEncoding.EncodeToString(uaPriv.PublicKey().Bytes()),
+			"auth":   base64.RawURLEncoding.EncodeToString(authSec),
+		},
+	})
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/workspaces/"+code+"/push-subscriptions", bytes.NewReader(subPayload)))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"subscription_count":1`) {
+		t.Fatalf("save push subscription failed: %d %s", rec.Code, rec.Body.String())
+	}
+
+	// 4. Punch IN and Punch OUT -> verify owner receives alerts across all channels
+	for _, pt := range []string{"IN", "OUT"} {
+		form := url.Values{
+			"company_code": {code},
+			"worker_id":    {"301"},
+			"punch_type":   {pt},
+			"latitude":     {"28.5355"},
+			"longitude":    {"77.2732"},
+		}
+		req := httptest.NewRequest(http.MethodPost, "/api/worker/punch", strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		rec = httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"notification_sent":true`) {
+			t.Fatalf("punch %s failed: %d %s", pt, rec.Code, rec.Body.String())
+		}
+	}
+
+	mu.Lock()
+	gotPush := pushCount
+	gotTG := len(tgMessages)
+	gotHooks := len(webhookPayloads)
+	mu.Unlock()
+	if gotPush != 2 || gotTG != 2 || gotHooks != 2 {
+		t.Fatalf("expected 2 deliveries per channel, got push=%d tg=%d webhook=%d", gotPush, gotTG, gotHooks)
+	}
+
+	// 5. Disable notify_on_out -> next Punch OUT should NOT trigger notification
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPut, "/api/workspaces/"+code+"/rules", strings.NewReader(`{"notifications":{"notify_on_out":false}}`)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("disable notify_on_out failed: %d", rec.Code)
+	}
+	formOut := url.Values{
+		"company_code": {code},
+		"worker_id":    {"301"},
+		"punch_type":   {"OUT"},
+		"latitude":     {"28.5355"},
+		"longitude":    {"77.2732"},
+	}
+	reqOut := httptest.NewRequest(http.MethodPost, "/api/worker/punch", strings.NewReader(formOut.Encode()))
+	reqOut.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, reqOut)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"notification_sent":false`) {
+		t.Fatalf("expected notification_sent:false when notify_on_out=false, got: %d %s", rec.Code, rec.Body.String())
+	}
+
+	// 6. List notifications & test mark-read
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/workspaces/"+code+"/notifications", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("list notifications failed: %d %s", rec.Code, rec.Body.String())
+	}
+	var listResp struct {
+		Notifications []struct {
+			ID        string `json:"id"`
+			PunchType string `json:"punch_type"`
+			IsRead    bool   `json:"is_read"`
+		} `json:"notifications"`
+		UnreadCount    int    `json:"unread_count"`
+		VAPIDPublicKey string `json:"vapid_public_key"`
+		SubCount       int    `json:"push_subscription_count"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &listResp)
+	if len(listResp.Notifications) != 2 || listResp.UnreadCount != 2 || listResp.VAPIDPublicKey == "" || listResp.SubCount != 1 {
+		t.Fatalf("unexpected notification list response: %+v", listResp)
+	}
+
+	// Mark single notification read
+	readOne, _ := json.Marshal(map[string]any{"ids": []string{listResp.Notifications[0].ID}})
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/workspaces/"+code+"/notifications/read", bytes.NewReader(readOne)))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"unread_count":1`) {
+		t.Fatalf("mark one read failed: %d %s", rec.Code, rec.Body.String())
+	}
+
+	// Mark all read
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/workspaces/"+code+"/notifications/read", strings.NewReader(`{}`)))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"unread_count":0`) {
+		t.Fatalf("mark all read failed: %d %s", rec.Code, rec.Body.String())
+	}
+
+	// 7. Trigger test notification endpoint
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/workspaces/"+code+"/notifications/test", nil))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"web_push_sent":1`) || !strings.Contains(rec.Body.String(), `"telegram_sent":true`) {
+		t.Fatalf("test notification endpoint failed: %d %s", rec.Code, rec.Body.String())
+	}
+
+	// 8. Delete push subscription
+	delBody, _ := json.Marshal(map[string]string{"endpoint": pushSrv.URL})
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodDelete, "/api/workspaces/"+code+"/push-subscriptions", bytes.NewReader(delBody)))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"subscription_count":0`) {
+		t.Fatalf("delete push subscription failed: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestSignedInUserDoesNotSeeSampleData(t *testing.T) {
+	mockSB := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/auth/v1/user" {
+			auth := r.Header.Get("Authorization")
+			switch auth {
+			case "Bearer token-user-1":
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(`{"id":"11111111-1111-1111-1111-111111111111","email":"owner1@example.com"}`))
+				return
+			case "Bearer token-user-2":
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(`{"id":"22222222-2222-2222-2222-222222222222","email":"owner2@example.com"}`))
+				return
+			default:
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer mockSB.Close()
+
+	tmp := t.TempDir()
+	st := store.NewJSONFallbackStore(filepath.Join(tmp, "workspaces.json"))
+	srv := NewServer(ServerConfig{
+		BaseDir: filepath.Join("..", "..", ".."),
+	}, st, supabase.NewClient(mockSB.URL, "anon-key", ""))
+	h := srv.Handler()
+
+	// 1. Newly signed-in user sees 0 workspaces (APEX-882 is excluded)
+	req := httptest.NewRequest(http.MethodGet, "/api/workspaces", nil)
+	req.Header.Set("Authorization", "Bearer token-user-1")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 for signed-in list, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var listResp struct {
+		Workspaces []map[string]any `json:"workspaces"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &listResp); err != nil {
+		t.Fatal(err)
+	}
+	if len(listResp.Workspaces) != 0 {
+		t.Fatalf("expected 0 workspaces for brand-new signed-in user, got %+v", listResp.Workspaces)
+	}
+
+	// 2. Signed-in user cannot load sample workspace APEX-882 or calculate sample punches
+	req = httptest.NewRequest(http.MethodGet, "/api/workspaces/APEX-882", nil)
+	req.Header.Set("Authorization", "Bearer token-user-1")
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 accessing APEX-882 while signed in, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	calcReq := httptest.NewRequest(http.MethodPost, "/api/calculate-batch", strings.NewReader(`{"company_code":"APEX-882","year":2026,"month":10}`))
+	calcReq.Header.Set("Authorization", "Bearer token-user-1")
+	calcReq.Header.Set("Content-Type", "application/json")
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, calcReq)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 calculating APEX-882 while signed in, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// Empty company_code while signed in does not fall back to APEX-882
+	calcEmptyReq := httptest.NewRequest(http.MethodPost, "/api/calculate-batch", strings.NewReader(`{"year":2026,"month":10}`))
+	calcEmptyReq.Header.Set("Authorization", "Bearer token-user-1")
+	calcEmptyReq.Header.Set("Content-Type", "application/json")
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, calcEmptyReq)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 when company_code is empty while signed in, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// 3. Signed-in user creates their own workspace — no Worker One, no 500 deductions, no Ramesh fallback
+	createReq := httptest.NewRequest(http.MethodPost, "/api/workspaces", strings.NewReader(`{"company_name":"Shakti Metals","company_subtext":"Pune"}`))
+	createReq.Header.Set("Authorization", "Bearer token-user-1")
+	createReq.Header.Set("Content-Type", "application/json")
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, createReq)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("create workspace failed: %d %s", rec.Code, rec.Body.String())
+	}
+	var created struct {
+		Workspace struct {
+			CompanyID    string `json:"company_id"`
+			Workers      []any  `json:"workers"`
+			SalaryConfig struct {
+				BaseRate   float64 `json:"base_rate"`
+				Deductions float64 `json:"deductions"`
+			} `json:"salary_config"`
+			Rules struct {
+				MarkedHolidays []string `json:"marked_holidays"`
+			} `json:"rules"`
+		} `json:"workspace"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
+		t.Fatal(err)
+	}
+	if len(created.Workspace.Workers) != 0 {
+		t.Fatalf("expected 0 sample workers in newly created workspace, got %+v", created.Workspace.Workers)
+	}
+	if created.Workspace.SalaryConfig.Deductions != 0 || created.Workspace.SalaryConfig.BaseRate != 0 {
+		t.Fatalf("expected 0 default base_rate/deductions for new workspace, got %+v", created.Workspace.SalaryConfig)
+	}
+	if len(created.Workspace.Rules.MarkedHolidays) != 0 {
+		t.Fatalf("expected 0 sample marked holidays for new workspace, got %+v", created.Workspace.Rules.MarkedHolidays)
+	}
+
+	// Listing workspaces returns only the user's own workspace
+	req = httptest.NewRequest(http.MethodGet, "/api/workspaces", nil)
+	req.Header.Set("Authorization", "Bearer token-user-1")
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), created.Workspace.CompanyID) || strings.Contains(rec.Body.String(), "APEX-882") {
+		t.Fatalf("unexpected workspaces list for signed-in owner: %s", rec.Body.String())
+	}
+
+	// Calculating on empty workspace returns empty employees (no Ramesh Kumar fallback)
+	calcOwn := httptest.NewRequest(http.MethodPost, "/api/calculate-batch", strings.NewReader(`{"company_code":"`+created.Workspace.CompanyID+`","year":2026,"month":11}`))
+	calcOwn.Header.Set("Authorization", "Bearer token-user-1")
+	calcOwn.Header.Set("Content-Type", "application/json")
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, calcOwn)
+	if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "Ramesh Kumar") || !strings.Contains(rec.Body.String(), `"employees":[]`) {
+		t.Fatalf("expected empty employees for new workspace, got %d %s", rec.Code, rec.Body.String())
+	}
+
+	// PDF export on empty workspace returns 400 cleanly instead of empty PDF
+	pdfEmpty := httptest.NewRequest(http.MethodPost, "/api/generate-pdf", strings.NewReader(`{"company_code":"`+created.Workspace.CompanyID+`","year":2026,"month":11}`))
+	pdfEmpty.Header.Set("Authorization", "Bearer token-user-1")
+	pdfEmpty.Header.Set("Content-Type", "application/json")
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, pdfEmpty)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for PDF export with 0 attendance records, got %d", rec.Code)
+	}
+
+	// Second user still sees 0 workspaces (multi-tenant isolation)
+	req2 := httptest.NewRequest(http.MethodGet, "/api/workspaces", nil)
+	req2.Header.Set("Authorization", "Bearer token-user-2")
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req2)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"workspaces":[]`) {
+		t.Fatalf("expected empty workspaces for user 2, got %d %s", rec.Code, rec.Body.String())
+	}
+
+	// Anonymous guest mode (when AuthRequired=false) still sees APEX-882 demo and NOT private owner workspace
+	reqGuest := httptest.NewRequest(http.MethodGet, "/api/workspaces", nil)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, reqGuest)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "APEX-882") || strings.Contains(rec.Body.String(), created.Workspace.CompanyID) {
+		t.Fatalf("expected only APEX-882 in anonymous guest mode, got %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestDashboardHTMLHasNoHardcodedSampleMarkup(t *testing.T) {
+	st := store.NewJSONFallbackStore("")
+	srv := NewServer(ServerConfig{
+		BaseDir:    "",
+		EmbeddedFS: salarysystem.EmbeddedFS,
+	}, st, supabase.NewClient("", "", ""))
+	h := srv.Handler()
+
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/dashboard", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /dashboard failed: %d", rec.Code)
+	}
+	html := rec.Body.String()
+	// Split before <script> so static HTML markup itself is verified free of hardcoded sample data
+	markupOnly, _, found := strings.Cut(html, "<script>")
+	if !found {
+		t.Fatalf("expected <script> tag in dashboard.html")
+	}
+	for _, forbidden := range []string{
+		"Apex Precision Engineering Works Ltd.",
+		"Plot No. 42, Okhla",
+		"Ramesh Kumar",
+		"₹4,200.00",
+		"₹5,712.50",
+		"23:00",
+		"APEX-882",
+	} {
+		if strings.Contains(markupOnly, forbidden) {
+			t.Fatalf("dashboard static HTML markup still contains sample data %q", forbidden)
+		}
+	}
+	if !strings.Contains(markupOnly, `id="no-workspace-banner"`) {
+		t.Fatalf("expected onboarding banner in dashboard.html")
+	}
+}
+
+func TestWorkerCannotAccessOwnerConsoleOrPastAttendance(t *testing.T) {
+	mockSB := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/auth/v1/user" && r.Header.Get("Authorization") == "Bearer owner-token" {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"id":"11111111-1111-1111-1111-111111111111","email":"owner@example.com"}`))
+			return
+		}
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	defer mockSB.Close()
+
+	tmp := t.TempDir()
+	st := store.NewJSONFallbackStore(filepath.Join(tmp, "workspaces.json"))
+	srv := NewServer(ServerConfig{
+		BaseDir:    filepath.Join("..", "..", ".."),
+		EmbeddedFS: salarysystem.EmbeddedFS,
+	}, st, supabase.NewClient(mockSB.URL, "anon-key", ""))
+	h := srv.Handler()
+
+	// 1. Worker HTML (both disk and embedded) must NOT expose Owner console link or dashboard.html
+	for _, cfg := range []ServerConfig{
+		{BaseDir: filepath.Join("..", "..", "..")},
+		{BaseDir: "", EmbeddedFS: salarysystem.EmbeddedFS},
+	} {
+		wSrv := NewServer(cfg, store.NewJSONFallbackStore(""), supabase.NewClient("", "", ""))
+		rec := httptest.NewRecorder()
+		wSrv.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/worker", nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET /worker failed: %d", rec.Code)
+		}
+		body := rec.Body.String()
+		for _, forbidden := range []string{
+			"dashboard.html",
+			"link-owner-back",
+			"txt-owner-back",
+			"Owner console",
+			"मालिक डैशबोर्ड",
+		} {
+			if strings.Contains(body, forbidden) {
+				t.Fatalf("worker.html must not contain owner console access %q", forbidden)
+			}
+		}
+		if !strings.Contains(body, `id="txt-worker-privacy"`) {
+			t.Fatalf("worker.html missing past-attendance privacy notice")
+		}
+	}
+
+	// 2. Owner creates a company, adds a worker, and worker records a punch
+	createReq := httptest.NewRequest(http.MethodPost, "/api/workspaces", strings.NewReader(`{"company_name":"Kiran Steels","company_subtext":"Noida"}`))
+	createReq.Header.Set("Authorization", "Bearer owner-token")
+	createReq.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, createReq)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("create workspace failed: %d %s", rec.Code, rec.Body.String())
+	}
+	var created struct {
+		Workspace struct {
+			CompanyID string `json:"company_id"`
+		} `json:"workspace"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
+		t.Fatal(err)
+	}
+	code := created.Workspace.CompanyID
+
+	wReq := httptest.NewRequest(http.MethodPost, "/api/workspaces/"+code+"/workers", strings.NewReader(`{"worker_id":"501","name":"Anil Yadav","daily_wage":720}`))
+	wReq.Header.Set("Authorization", "Bearer owner-token")
+	wReq.Header.Set("Content-Type", "application/json")
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, wReq)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("add worker failed: %d %s", rec.Code, rec.Body.String())
+	}
+
+	form := url.Values{
+		"company_code": {code},
+		"worker_id":    {"501"},
+		"punch_type":   {"IN"},
+		"latitude":     {"28.5355"},
+		"longitude":    {"77.2732"},
+	}
+	punchReq := httptest.NewRequest(http.MethodPost, "/api/worker/punch", strings.NewReader(form.Encode()))
+	punchReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, punchReq)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("worker punch failed: %d %s", rec.Code, rec.Body.String())
+	}
+
+	// 3. Public worker workspace endpoint must never expose live_punches or past attendance
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/worker/workspace/"+code, nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /api/worker/workspace/%s failed: %d", code, rec.Code)
+	}
+	if strings.Contains(rec.Body.String(), "live_punches") || strings.Contains(rec.Body.String(), "recorded_at") {
+		t.Fatalf("worker workspace endpoint leaked past punches: %s", rec.Body.String())
+	}
+
+	// 4. Worker attendance/history/punches endpoints are explicitly forbidden
+	for _, path := range []string{
+		"/api/worker/attendance",
+		"/api/worker/attendance/" + code,
+		"/api/worker/history",
+		"/api/worker/history/501",
+		"/api/worker/punches",
+		"/api/worker/punches/" + code,
+	} {
+		rec = httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("expected 403 Forbidden on %s, got %d: %s", path, rec.Code, rec.Body.String())
+		}
+	}
+
+	// 5. Unauthenticated worker cannot query owner endpoints for past punches or sheets, while owner can
+	for _, tc := range []struct {
+		method string
+		path   string
+		body   string
+	}{
+		{http.MethodGet, "/api/workspaces/" + code, ""},
+		{http.MethodPost, "/api/calculate-batch", `{"company_code":"` + code + `","year":2026,"month":11}`},
+		{http.MethodPost, "/api/generate-pdf", `{"company_code":"` + code + `","year":2026,"month":11}`},
+	} {
+		anonReq := httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body))
+		if tc.body != "" {
+			anonReq.Header.Set("Content-Type", "application/json")
+		}
+		rec = httptest.NewRecorder()
+		h.ServeHTTP(rec, anonReq)
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("expected 401 for anonymous %s %s, got %d: %s", tc.method, tc.path, rec.Code, rec.Body.String())
+		}
+
+		ownReq := httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body))
+		ownReq.Header.Set("Authorization", "Bearer owner-token")
+		if tc.body != "" {
+			ownReq.Header.Set("Content-Type", "application/json")
+		}
+		rec = httptest.NewRecorder()
+		h.ServeHTTP(rec, ownReq)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected 200 for owner %s %s, got %d: %s", tc.method, tc.path, rec.Code, rec.Body.String())
 		}
 	}
 }

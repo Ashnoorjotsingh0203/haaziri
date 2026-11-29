@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log"
 	"math"
+	"mime"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -18,6 +20,7 @@ import (
 
 	"haaziri/salary_system/backend-go/internal/calculator"
 	"haaziri/salary_system/backend-go/internal/models"
+	"haaziri/salary_system/backend-go/internal/notifier"
 	"haaziri/salary_system/backend-go/internal/parser"
 	"haaziri/salary_system/backend-go/internal/pdfgen"
 	"haaziri/salary_system/backend-go/internal/qr"
@@ -35,10 +38,12 @@ type ServerConfig struct {
 
 // Server serves the Haaziri frontend and Go JSON/PDF APIs.
 type Server struct {
-	cfg      ServerConfig
-	mu       sync.RWMutex
-	store    store.Store
-	supabase *supabase.Client
+	cfg       ServerConfig
+	mu        sync.RWMutex
+	store     store.Store
+	supabase  *supabase.Client
+	notifier  *notifier.Service
+	vapidKeys *models.VAPIDKeys
 }
 
 // NewServer constructs an HTTP server handler wrapping Store and Supabase client.
@@ -47,7 +52,23 @@ func NewServer(cfg ServerConfig, st store.Store, sb *supabase.Client) *Server {
 		cfg:      cfg,
 		store:    st,
 		supabase: sb,
+		notifier: notifier.NewService(),
 	}
+}
+
+// SetNotifier overrides the notification delivery service (useful in tests).
+func (s *Server) SetNotifier(n *notifier.Service) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if n != nil {
+		s.notifier = n
+	}
+}
+
+func (s *Server) getNotifier() *notifier.Service {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.notifier
 }
 
 func (s *Server) getStore() store.Store {
@@ -60,6 +81,7 @@ func (s *Server) setStore(st store.Store, sb *supabase.Client) {
 	s.mu.Lock()
 	old := s.store
 	s.store = st
+	s.vapidKeys = nil
 	if sb != nil {
 		s.supabase = sb
 	}
@@ -97,6 +119,11 @@ func (s *Server) Handler() http.Handler {
 	// Static assets & vendor scripts (disk first, embedded FS fallback for Vercel)
 	mux.Handle("GET /vendor/", s.vendorHandler())
 	mux.HandleFunc("GET /assets/{filename}", s.handleAsset)
+	mux.HandleFunc("GET /favicon.ico", s.handleRootAsset("favicon.ico"))
+	mux.HandleFunc("GET /favicon.svg", s.handleRootAsset("favicon.svg"))
+	mux.HandleFunc("GET /apple-touch-icon.png", s.handleRootAsset("apple-touch-icon.png"))
+	mux.HandleFunc("GET /sw.js", s.handleServiceWorker)
+	mux.HandleFunc("GET /manifest.webmanifest", s.handleManifest)
 
 	// Auth APIs (Supabase Auth)
 	mux.HandleFunc("GET /api/auth/config", s.handleAuthConfig)
@@ -113,9 +140,22 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/workspaces/{code}/qr.svg", s.handleWorkspaceQR)
 	mux.HandleFunc("POST /api/upload-logo", s.handleUploadLogo)
 
+	// Owner Notification & Web Push APIs
+	mux.HandleFunc("GET /api/workspaces/{code}/notifications", s.handleListNotifications)
+	mux.HandleFunc("POST /api/workspaces/{code}/notifications/read", s.handleMarkNotificationsRead)
+	mux.HandleFunc("POST /api/workspaces/{code}/notifications/test", s.handleTestNotification)
+	mux.HandleFunc("POST /api/workspaces/{code}/push-subscriptions", s.handleSavePushSubscription)
+	mux.HandleFunc("DELETE /api/workspaces/{code}/push-subscriptions", s.handleDeletePushSubscription)
+
 	// Worker Punch & Attendance Batch APIs
 	mux.HandleFunc("GET /api/worker/workspace/{code}", s.handleGetWorkerWorkspace)
 	mux.HandleFunc("POST /api/worker/punch", s.handleWorkerPunch)
+	mux.HandleFunc("GET /api/worker/attendance", s.handleWorkerHistoryForbidden)
+	mux.HandleFunc("GET /api/worker/attendance/{rest...}", s.handleWorkerHistoryForbidden)
+	mux.HandleFunc("GET /api/worker/history", s.handleWorkerHistoryForbidden)
+	mux.HandleFunc("GET /api/worker/history/{rest...}", s.handleWorkerHistoryForbidden)
+	mux.HandleFunc("GET /api/worker/punches", s.handleWorkerHistoryForbidden)
+	mux.HandleFunc("GET /api/worker/punches/{rest...}", s.handleWorkerHistoryForbidden)
 	mux.HandleFunc("POST /api/parse-upload", s.handleParseUpload)
 	mux.HandleFunc("POST /api/calculate-batch", s.handleCalculateBatch)
 	mux.HandleFunc("POST /api/generate-pdf", s.handleGeneratePDF)
@@ -164,23 +204,48 @@ func (s *Server) vendorHandler() http.Handler {
 	return http.NotFoundHandler()
 }
 
-func (s *Server) serveHTML(w http.ResponseWriter, filename string) {
-	var data []byte
-	var err error
+func (s *Server) readStaticFile(filename string) ([]byte, error) {
 	if s.cfg.BaseDir != "" {
 		p := filepath.Join(s.cfg.BaseDir, "static", filename)
-		data, err = os.ReadFile(p)
-	} else {
-		err = os.ErrNotExist
+		if data, err := os.ReadFile(p); err == nil {
+			return data, nil
+		}
 	}
-	if err != nil && s.cfg.EmbeddedFS != nil {
-		data, err = fs.ReadFile(s.cfg.EmbeddedFS, "static/"+filename)
+	if s.cfg.EmbeddedFS != nil {
+		return fs.ReadFile(s.cfg.EmbeddedFS, "static/"+filename)
 	}
+	return nil, os.ErrNotExist
+}
+
+func (s *Server) serveHTML(w http.ResponseWriter, filename string) {
+	data, err := s.readStaticFile(filename)
 	if err != nil {
 		http.Error(w, filename+" not found", http.StatusNotFound)
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_, _ = w.Write(data)
+}
+
+func (s *Server) handleServiceWorker(w http.ResponseWriter, r *http.Request) {
+	data, err := s.readStaticFile("sw.js")
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
+	w.Header().Set("Service-Worker-Allowed", "/")
+	w.Header().Set("Cache-Control", "no-cache")
+	_, _ = w.Write(data)
+}
+
+func (s *Server) handleManifest(w http.ResponseWriter, r *http.Request) {
+	data, err := s.readStaticFile("manifest.webmanifest")
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "application/manifest+json; charset=utf-8")
 	_, _ = w.Write(data)
 }
 
@@ -205,32 +270,69 @@ func (s *Server) handleSetupPage(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte(setupHTML))
 }
 
-func (s *Server) handleAsset(w http.ResponseWriter, r *http.Request) {
-	name := filepath.Base(r.PathValue("filename"))
-	if name == "" || name == "." || name == ".." {
-		http.NotFound(w, r)
-		return
+func contentTypeForAsset(name string, data []byte) string {
+	switch strings.ToLower(filepath.Ext(name)) {
+	case ".svg":
+		return "image/svg+xml; charset=utf-8"
+	case ".ico":
+		return "image/x-icon"
+	case ".png":
+		return "image/png"
+	case ".jpg", ".jpeg":
+		return "image/jpeg"
+	case ".webp":
+		return "image/webp"
 	}
+	if ct := mime.TypeByExtension(filepath.Ext(name)); ct != "" {
+		return ct
+	}
+	if len(data) > 0 {
+		return http.DetectContentType(data)
+	}
+	return ""
+}
+
+func (s *Server) serveAssetFile(w http.ResponseWriter, r *http.Request, name string, allowSupabase bool) {
 	if s.cfg.BaseDir != "" {
 		localPath := filepath.Join(s.cfg.BaseDir, "assets", name)
 		if _, err := os.Stat(localPath); err == nil {
+			if ct := contentTypeForAsset(name, nil); ct != "" {
+				w.Header().Set("Content-Type", ct)
+			}
 			http.ServeFile(w, r, localPath)
 			return
 		}
 	}
 	if s.cfg.EmbeddedFS != nil {
 		if data, err := fs.ReadFile(s.cfg.EmbeddedFS, "assets/"+name); err == nil {
-			w.Header().Set("Content-Type", http.DetectContentType(data))
+			w.Header().Set("Content-Type", contentTypeForAsset(name, data))
 			_, _ = w.Write(data)
 			return
 		}
 	}
-	sb := s.getSupabase()
-	if sb != nil && sb.BaseURL != "" {
-		http.Redirect(w, r, sb.PublicLogoURL(name), http.StatusFound)
-		return
+	if allowSupabase {
+		sb := s.getSupabase()
+		if sb != nil && sb.BaseURL != "" {
+			http.Redirect(w, r, sb.PublicLogoURL(name), http.StatusFound)
+			return
+		}
 	}
 	http.NotFound(w, r)
+}
+
+func (s *Server) handleRootAsset(name string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		s.serveAssetFile(w, r, name, false)
+	}
+}
+
+func (s *Server) handleAsset(w http.ResponseWriter, r *http.Request) {
+	name := filepath.Base(r.PathValue("filename"))
+	if name == "" || name == "." || name == ".." {
+		http.NotFound(w, r)
+		return
+	}
+	s.serveAssetFile(w, r, name, true)
 }
 
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
@@ -383,6 +485,9 @@ func (s *Server) loadAuthorizedWorkspace(w http.ResponseWriter, r *http.Request,
 			writeJSON(w, http.StatusForbidden, map[string]any{"error": "You do not have access to this workspace."})
 			return nil, nil, false
 		}
+	} else if user != nil {
+		writeJSON(w, http.StatusForbidden, map[string]any{"error": "Sample workspace is not available for signed-in accounts. Please create or select your own company workspace."})
+		return nil, nil, false
 	}
 	return ws, user, true
 }
@@ -490,7 +595,7 @@ func (s *Server) handleCreateWorkspace(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"workspace": ws})
+	writeJSON(w, http.StatusOK, map[string]any{"workspace": sanitizeWorkspace(ws)})
 }
 
 func (s *Server) handleGetWorkspace(w http.ResponseWriter, r *http.Request) {
@@ -499,7 +604,7 @@ func (s *Server) handleGetWorkspace(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"workspace": ws})
+	writeJSON(w, http.StatusOK, map[string]any{"workspace": sanitizeWorkspace(ws)})
 }
 
 func (s *Server) handleGetWorkerWorkspace(w http.ResponseWriter, r *http.Request) {
@@ -551,7 +656,7 @@ func (s *Server) handleUpdateRules(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"workspace": ws})
+	writeJSON(w, http.StatusOK, map[string]any{"workspace": sanitizeWorkspace(ws)})
 }
 
 func (s *Server) handleAddWorker(w http.ResponseWriter, r *http.Request) {
@@ -578,7 +683,7 @@ func (s *Server) handleAddWorker(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ws, _ := s.getStore().GetWorkspace(r.Context(), code)
-	writeJSON(w, http.StatusOK, map[string]any{"worker": worker, "workspace": ws})
+	writeJSON(w, http.StatusOK, map[string]any{"worker": worker, "workspace": sanitizeWorkspace(ws)})
 }
 
 func (s *Server) handleWorkspaceQR(w http.ResponseWriter, r *http.Request) {
@@ -642,10 +747,15 @@ func (s *Server) handleUploadLogo(w http.ResponseWriter, r *http.Request) {
 	if ext == "" {
 		ext = ".png"
 	}
-	code := sanitizeCompanyCode(r.FormValue("company_code"))
-	if code == "COMPANY" && r.FormValue("company_code") == "" {
-		code = "APEX-882"
+	rawCode := strings.TrimSpace(r.FormValue("company_code"))
+	if rawCode == "" {
+		if u, err := s.currentUser(r); (err == nil && u != nil) || s.cfg.AuthRequired {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "Company workspace code is required."})
+			return
+		}
+		rawCode = "APEX-882"
 	}
+	code := sanitizeCompanyCode(rawCode)
 	if _, _, ok := s.loadAuthorizedWorkspace(w, r, code); !ok {
 		return
 	}
@@ -694,6 +804,13 @@ func haversineMeters(lat1, lng1, lat2, lng2 float64) float64 {
 	a := math.Sin(dPhi/2)*math.Sin(dPhi/2) + math.Cos(phi1)*math.Cos(phi2)*math.Sin(dLam/2)*math.Sin(dLam/2)
 	c := 2 * math.Atan2(math.Sqrt(a), math.Sqrt(1-a))
 	return math.Round(rEarth*c*10) / 10
+}
+
+func (s *Server) handleWorkerHistoryForbidden(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusForbidden, map[string]any{
+		"error":   "FORBIDDEN",
+		"message": "Workers cannot view past attendance. Only the owner can view attendance records.",
+	})
 }
 
 func (s *Server) handleWorkerPunch(w http.ResponseWriter, r *http.Request) {
@@ -786,17 +903,310 @@ func (s *Server) handleWorkerPunch(w http.ResponseWriter, r *http.Request) {
 		actionEn = "Punch out"
 	}
 
+	notifSent := s.notifyOwnerOnPunch(r.Context(), ws, rec)
+
 	writeJSON(w, http.StatusOK, map[string]any{
-		"success":         true,
-		"record":          rec,
-		"worker_id":       workerID,
-		"worker_name_hi":  rec.WorkerHindi,
-		"worker_name_en":  rec.WorkerName,
-		"punch_type":      punchType,
-		"time":            timeStr,
-		"distance_meters": distMeters,
-		"speech_hi":       fmt.Sprintf("नमस्ते %s जी! आपकी %s दर्ज हो गई है। समय: %s।", rec.WorkerHindi, actionHi, timeStr),
-		"speech_en":       fmt.Sprintf("%s, %s recorded at %s.", rec.WorkerName, actionEn, timeStr),
+		"success":           true,
+		"record":            rec,
+		"worker_id":         workerID,
+		"worker_name_hi":    rec.WorkerHindi,
+		"worker_name_en":    rec.WorkerName,
+		"punch_type":        punchType,
+		"time":              timeStr,
+		"distance_meters":   distMeters,
+		"notification_sent": notifSent,
+		"speech_hi":         fmt.Sprintf("नमस्ते %s जी! आपकी %s दर्ज हो गई है। समय: %s।", rec.WorkerHindi, actionHi, timeStr),
+		"speech_en":         fmt.Sprintf("%s, %s recorded at %s.", rec.WorkerName, actionEn, timeStr),
+	})
+}
+
+// ----------------------------------------------------------------------
+// Owner Notifications & Web Push Handlers
+// ----------------------------------------------------------------------
+
+func maskToken(tok string) string {
+	t := strings.TrimSpace(tok)
+	if t == "" {
+		return ""
+	}
+	if len(t) <= 8 {
+		return "••••••••"
+	}
+	return t[:4] + "••••" + t[len(t)-4:]
+}
+
+func sanitizeWorkspace(ws *models.Workspace) *models.Workspace {
+	if ws == nil {
+		return nil
+	}
+	cp := *ws
+	if tok := strings.TrimSpace(cp.Notifications.TelegramBotToken); tok != "" {
+		cp.Notifications.HasTelegramToken = true
+		cp.Notifications.TelegramTokenMask = maskToken(tok)
+		cp.Notifications.TelegramBotToken = ""
+	}
+	return &cp
+}
+
+func (s *Server) getVAPIDKeys(ctx context.Context) (models.VAPIDKeys, error) {
+	pub := strings.TrimSpace(os.Getenv("VAPID_PUBLIC_KEY"))
+	priv := strings.TrimSpace(os.Getenv("VAPID_PRIVATE_KEY"))
+	subj := strings.TrimSpace(os.Getenv("VAPID_SUBJECT"))
+	if subj == "" {
+		subj = "mailto:alerts@haaziri.app"
+	}
+	if pub != "" && priv != "" {
+		return models.VAPIDKeys{
+			PublicKey:  pub,
+			PrivateKey: priv,
+			Subject:    subj,
+		}, nil
+	}
+
+	s.mu.RLock()
+	cached := s.vapidKeys
+	s.mu.RUnlock()
+	if cached != nil && cached.PublicKey != "" && cached.PrivateKey != "" {
+		return *cached, nil
+	}
+
+	keys, err := s.getStore().GetOrCreateVAPIDKeys(ctx, notifier.GenerateVAPIDKeys)
+	if err != nil {
+		return models.VAPIDKeys{}, err
+	}
+	s.mu.Lock()
+	s.vapidKeys = &keys
+	s.mu.Unlock()
+	return keys, nil
+}
+
+func (s *Server) notifyOwnerOnPunch(ctx context.Context, ws *models.Workspace, rec *models.LivePunch) bool {
+	if ws == nil || rec == nil || !ws.Notifications.Enabled {
+		return false
+	}
+	if rec.PunchType == "IN" && !ws.Notifications.NotifyOnIn {
+		return false
+	}
+	if rec.PunchType == "OUT" && !ws.Notifications.NotifyOnOut {
+		return false
+	}
+
+	actionLabel := "Punch In"
+	if rec.PunchType == "OUT" {
+		actionLabel = "Punch Out"
+	}
+	n := models.OwnerNotification{
+		CompanyID:      ws.CompanyID,
+		PunchID:        rec.ID,
+		WorkerID:       rec.WorkerID,
+		WorkerName:     rec.WorkerName,
+		WorkerHindi:    rec.WorkerHindi,
+		PunchType:      rec.PunchType,
+		DateStr:        rec.DateStr,
+		TimeStr:        rec.TimeStr,
+		DistanceMeters: rec.DistanceMeters,
+		Title:          fmt.Sprintf("%s — %s", actionLabel, rec.WorkerName),
+		Message:        fmt.Sprintf("%s (ID %s) punched %s at %s IST • %s (%dm from gate)", rec.WorkerName, rec.WorkerID, rec.PunchType, rec.TimeStr, ws.CompanyName, int(math.Round(rec.DistanceMeters))),
+	}
+
+	saved, err := s.getStore().CreateNotification(ctx, n)
+	if err != nil {
+		log.Printf("notification save error (%s): %v", ws.CompanyID, err)
+		return false
+	}
+
+	var keys models.VAPIDKeys
+	if ws.Notifications.BrowserPushEnabled {
+		if k, err := s.getVAPIDKeys(ctx); err == nil {
+			keys = k
+		} else {
+			log.Printf("vapid key load error: %v", err)
+		}
+	}
+
+	rep := s.getNotifier().DispatchAll(ctx, s.getStore(), ws, *saved, keys)
+	for _, e := range rep.Errors {
+		log.Printf("notification dispatch warning (%s): %s", ws.CompanyID, e)
+	}
+	return true
+}
+
+func (s *Server) handleListNotifications(w http.ResponseWriter, r *http.Request) {
+	code := r.PathValue("code")
+	ws, _, ok := s.loadAuthorizedWorkspace(w, r, code)
+	if !ok {
+		return
+	}
+	limit := 30
+	if raw := strings.TrimSpace(r.URL.Query().Get("limit")); raw != "" {
+		if parsed, err := strconv.Atoi(raw); err == nil && parsed > 0 && parsed <= 100 {
+			limit = parsed
+		}
+	}
+
+	st := s.getStore()
+	items, unread, err := st.ListNotifications(r.Context(), ws.CompanyID, limit)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+		return
+	}
+	subs, _ := st.ListPushSubscriptions(r.Context(), ws.CompanyID)
+	vapidPub := ""
+	if keys, err := s.getVAPIDKeys(r.Context()); err == nil {
+		vapidPub = keys.PublicKey
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"notifications":           items,
+		"unread_count":            unread,
+		"vapid_public_key":        vapidPub,
+		"push_subscription_count": len(subs),
+	})
+}
+
+func (s *Server) handleMarkNotificationsRead(w http.ResponseWriter, r *http.Request) {
+	code := r.PathValue("code")
+	ws, _, ok := s.loadAuthorizedWorkspace(w, r, code)
+	if !ok {
+		return
+	}
+	var body struct {
+		IDs []string `json:"ids"`
+	}
+	if r.Body != nil {
+		_ = json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body)
+	}
+	unread, err := s.getStore().MarkNotificationsRead(r.Context(), ws.CompanyID, body.IDs)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"success":      true,
+		"unread_count": unread,
+	})
+}
+
+func (s *Server) handleSavePushSubscription(w http.ResponseWriter, r *http.Request) {
+	code := r.PathValue("code")
+	ws, _, ok := s.loadAuthorizedWorkspace(w, r, code)
+	if !ok {
+		return
+	}
+	var body struct {
+		Endpoint  string `json:"endpoint"`
+		P256DH    string `json:"p256dh"`
+		Auth      string `json:"auth"`
+		UserAgent string `json:"user_agent"`
+		Keys      struct {
+			P256DH string `json:"p256dh"`
+			Auth   string `json:"auth"`
+		} `json:"keys"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "Invalid JSON payload."})
+		return
+	}
+	p256dh := strings.TrimSpace(body.Keys.P256DH)
+	if p256dh == "" {
+		p256dh = strings.TrimSpace(body.P256DH)
+	}
+	auth := strings.TrimSpace(body.Keys.Auth)
+	if auth == "" {
+		auth = strings.TrimSpace(body.Auth)
+	}
+	endpoint := strings.TrimSpace(body.Endpoint)
+	if endpoint == "" || (!strings.HasPrefix(endpoint, "https://") && !strings.HasPrefix(endpoint, "http://")) || p256dh == "" || auth == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "Valid push subscription endpoint and keys are required."})
+		return
+	}
+	ua := strings.TrimSpace(body.UserAgent)
+	if ua == "" {
+		ua = r.UserAgent()
+	}
+
+	st := s.getStore()
+	if err := st.UpsertPushSubscription(r.Context(), models.PushSubscription{
+		CompanyID: ws.CompanyID,
+		Endpoint:  endpoint,
+		P256DH:    p256dh,
+		Auth:      auth,
+		UserAgent: ua,
+	}); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+		return
+	}
+	subs, _ := st.ListPushSubscriptions(r.Context(), ws.CompanyID)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"success":            true,
+		"subscription_count": len(subs),
+	})
+}
+
+func (s *Server) handleDeletePushSubscription(w http.ResponseWriter, r *http.Request) {
+	code := r.PathValue("code")
+	ws, _, ok := s.loadAuthorizedWorkspace(w, r, code)
+	if !ok {
+		return
+	}
+	endpoint := strings.TrimSpace(r.URL.Query().Get("endpoint"))
+	if endpoint == "" && r.Body != nil {
+		var body struct {
+			Endpoint string `json:"endpoint"`
+		}
+		_ = json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body)
+		endpoint = strings.TrimSpace(body.Endpoint)
+	}
+	if endpoint == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "Endpoint is required."})
+		return
+	}
+	st := s.getStore()
+	if err := st.DeletePushSubscription(r.Context(), ws.CompanyID, endpoint); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+		return
+	}
+	subs, _ := st.ListPushSubscriptions(r.Context(), ws.CompanyID)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"success":            true,
+		"subscription_count": len(subs),
+	})
+}
+
+func (s *Server) handleTestNotification(w http.ResponseWriter, r *http.Request) {
+	code := r.PathValue("code")
+	ws, _, ok := s.loadAuthorizedWorkspace(w, r, code)
+	if !ok {
+		return
+	}
+	now := istNow()
+	n := models.OwnerNotification{
+		CompanyID:      ws.CompanyID,
+		WorkerID:       "TEST",
+		WorkerName:     "Test Alert",
+		WorkerHindi:    "परीक्षण सूचना",
+		PunchType:      "TEST",
+		DateStr:        now.Format("2006-01-02"),
+		TimeStr:        now.Format("15:04"),
+		DistanceMeters: 0,
+		Title:          fmt.Sprintf("Test Punch Alert — %s", ws.CompanyName),
+		Message:        fmt.Sprintf("Owner notifications are active for %s (tested at %s IST).", ws.CompanyName, now.Format("15:04")),
+	}
+	st := s.getStore()
+	saved, err := st.CreateNotification(r.Context(), n)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+		return
+	}
+	var keys models.VAPIDKeys
+	if ws.Notifications.BrowserPushEnabled {
+		keys, _ = s.getVAPIDKeys(r.Context())
+	}
+	rep := s.getNotifier().DispatchAll(r.Context(), st, ws, *saved, keys)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"success":      true,
+		"notification": saved,
+		"delivery":     rep,
 	})
 }
 
@@ -805,6 +1215,9 @@ func (s *Server) handleWorkerPunch(w http.ResponseWriter, r *http.Request) {
 // ----------------------------------------------------------------------
 
 func (s *Server) handleParseUpload(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.requireOwnerIfEnabled(w, r); !ok {
+		return
+	}
 	if err := r.ParseMultipartForm(16 << 20); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "Invalid upload request"})
 		return
@@ -895,6 +1308,10 @@ func demoPunchesForMonth(year, month int) []calculator.EmployeePunchGroup {
 func (s *Server) prepareCalculation(w http.ResponseWriter, r *http.Request, payload calcPayload) (*models.Workspace, models.CompanyRules, []models.MonthlyAttendanceSheet, []models.SalaryResult, string, bool) {
 	code := strings.ToUpper(strings.TrimSpace(payload.CompanyCode))
 	if code == "" {
+		if u, err := s.currentUser(r); (err == nil && u != nil) || s.cfg.AuthRequired {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "Company workspace code is required."})
+			return nil, models.CompanyRules{}, nil, nil, "", false
+		}
 		code = "APEX-882"
 	}
 	st := s.getStore()
@@ -906,11 +1323,11 @@ func (s *Server) prepareCalculation(w http.ResponseWriter, r *http.Request, payl
 
 	year := payload.Year
 	if year <= 0 {
-		year = 2026
+		year = istNow().Year()
 	}
 	month := payload.Month
 	if month < 1 || month > 12 {
-		month = 10
+		month = int(istNow().Month())
 	}
 
 	rules := models.CompanyRules{
@@ -949,7 +1366,7 @@ func (s *Server) prepareCalculation(w http.ResponseWriter, r *http.Request, payl
 
 	calc := calculator.New(rules)
 	var groups []calculator.EmployeePunchGroup
-	source := "demo"
+	source := "empty"
 
 	rawText := strings.TrimSpace(payload.RawPunchText)
 	if rawText != "" {
@@ -970,10 +1387,10 @@ func (s *Server) prepareCalculation(w http.ResponseWriter, r *http.Request, payl
 			source = "live_supabase_punches"
 		}
 		if len(groups) == 0 {
-			if ws.CompanyID == "APEX-882" || len(ws.Workers) == 0 {
+			if ws.CompanyID == "APEX-882" && ws.OwnerID == "" {
 				groups = demoPunchesForMonth(year, month)
 				source = "demo"
-			} else {
+			} else if len(ws.Workers) > 0 {
 				for _, wk := range ws.Workers {
 					groups = append(groups, calculator.EmployeePunchGroup{EmployeeName: wk.Name})
 				}
@@ -987,9 +1404,9 @@ func (s *Server) prepareCalculation(w http.ResponseWriter, r *http.Request, payl
 	for _, g := range groups {
 		sheet := calc.ProcessMonth(g.EmployeeName, year, month, g.Punches)
 		empSal := salCfg
-		if !hasOverride && empSal.WageType == "daily" {
+		if empSal.WageType == "daily" && (!hasOverride || payload.SalaryConfig == nil || payload.SalaryConfig.BaseRate <= 0) {
 			for _, wk := range ws.Workers {
-				if strings.EqualFold(wk.Name, g.EmployeeName) {
+				if strings.EqualFold(wk.Name, g.EmployeeName) && wk.DailyWage > 0 {
 					empSal.BaseRate = wk.DailyWage
 					break
 				}
@@ -1039,27 +1456,24 @@ func (s *Server) handleCalculateBatch(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) resolveLogoBytes(ctx context.Context, ws *models.Workspace) ([]byte, string) {
-	if ws.LogoFilename != "" && s.cfg.BaseDir != "" {
-		localCandidate := filepath.Join(s.cfg.BaseDir, "assets", filepath.Base(ws.LogoFilename))
-		if data, err := os.ReadFile(localCandidate); err == nil {
-			return data, filepath.Ext(localCandidate)
+	if ws.LogoFilename != "" {
+		base := filepath.Base(ws.LogoFilename)
+		if s.cfg.BaseDir != "" {
+			localCandidate := filepath.Join(s.cfg.BaseDir, "assets", base)
+			if data, err := os.ReadFile(localCandidate); err == nil {
+				return data, filepath.Ext(localCandidate)
+			}
+		}
+		if s.cfg.EmbeddedFS != nil {
+			if data, err := fs.ReadFile(s.cfg.EmbeddedFS, "assets/"+base); err == nil {
+				return data, filepath.Ext(base)
+			}
 		}
 	}
 	sb := s.getSupabase()
 	if sb != nil && ws.LogoURL != "" && strings.HasPrefix(ws.LogoURL, "http") {
 		if data, err := sb.DownloadBytes(ctx, ws.LogoURL); err == nil {
 			return data, filepath.Ext(ws.LogoFilename)
-		}
-	}
-	if s.cfg.BaseDir != "" {
-		defaultLogo := filepath.Join(s.cfg.BaseDir, "assets", "company_logo.png")
-		if data, err := os.ReadFile(defaultLogo); err == nil {
-			return data, ".png"
-		}
-	}
-	if s.cfg.EmbeddedFS != nil {
-		if data, err := fs.ReadFile(s.cfg.EmbeddedFS, "assets/company_logo.png"); err == nil {
-			return data, ".png"
 		}
 	}
 	return nil, ""
@@ -1089,6 +1503,10 @@ func (s *Server) handleGeneratePDF(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if len(sheets) == 0 {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "No attendance records or workers found for this period."})
+		return
+	}
 
 	logoBytes, logoExt := s.resolveLogoBytes(r.Context(), ws)
 	pdfBytes, err := pdfgen.GenerateAttendancePDF(pdfgen.PDFInput{
@@ -1107,11 +1525,11 @@ func (s *Server) handleGeneratePDF(w http.ResponseWriter, r *http.Request) {
 
 	year := payload.Year
 	if year <= 0 {
-		year = 2026
+		year = istNow().Year()
 	}
 	month := payload.Month
-	if month <= 0 {
-		month = 10
+	if month < 1 || month > 12 {
+		month = int(istNow().Month())
 	}
 	safeName := strings.ReplaceAll(strings.ReplaceAll(ws.CompanyName, " ", "_"), ".", "")
 	if len(safeName) > 25 {

@@ -18,6 +18,59 @@ type GeoFenceConfig struct {
 	RadiusMeters int     `json:"radius_meters"`
 }
 
+// NotificationConfig stores per-company owner punch alert preferences and free delivery channels.
+type NotificationConfig struct {
+	Enabled            bool   `json:"enabled"`
+	NotifyOnIn         bool   `json:"notify_on_in"`
+	NotifyOnOut        bool   `json:"notify_on_out"`
+	SoundEnabled       bool   `json:"sound_enabled"`
+	VoiceEnabled       bool   `json:"voice_enabled"`
+	BrowserPushEnabled bool   `json:"browser_push_enabled"`
+	TelegramEnabled    bool   `json:"telegram_enabled"`
+	TelegramBotToken   string `json:"telegram_bot_token,omitempty"`
+	TelegramChatID     string `json:"telegram_chat_id,omitempty"`
+	HasTelegramToken   bool   `json:"has_telegram_token,omitempty"`
+	TelegramTokenMask  string `json:"telegram_token_mask,omitempty"`
+	WebhookEnabled     bool   `json:"webhook_enabled"`
+	WebhookURL         string `json:"webhook_url,omitempty"`
+}
+
+// OwnerNotification represents an inbox notification generated when a worker punches in or out.
+type OwnerNotification struct {
+	ID             string  `json:"id"`
+	CompanyID      string  `json:"company_id"`
+	PunchID        string  `json:"punch_id,omitempty"`
+	WorkerID       string  `json:"worker_id"`
+	WorkerName     string  `json:"worker_name"`
+	WorkerHindi    string  `json:"worker_hindi"`
+	PunchType      string  `json:"punch_type"` // "IN", "OUT", or "TEST"
+	DateStr        string  `json:"date_str"`
+	TimeStr        string  `json:"time_str"`
+	DistanceMeters float64 `json:"distance_meters"`
+	Title          string  `json:"title"`
+	Message        string  `json:"message"`
+	IsRead         bool    `json:"is_read"`
+	CreatedAt      string  `json:"created_at"`
+}
+
+// PushSubscription represents a browser Web Push subscription tied to a company workspace.
+type PushSubscription struct {
+	ID        string `json:"id,omitempty"`
+	CompanyID string `json:"company_id"`
+	Endpoint  string `json:"endpoint"`
+	P256DH    string `json:"p256dh"`
+	Auth      string `json:"auth"`
+	UserAgent string `json:"user_agent,omitempty"`
+	CreatedAt string `json:"created_at,omitempty"`
+}
+
+// VAPIDKeys holds the ECDSA P-256 keypair used to authenticate Web Push notifications.
+type VAPIDKeys struct {
+	PublicKey  string `json:"public_key"`
+	PrivateKey string `json:"private_key"`
+	Subject    string `json:"subject"`
+}
+
 // WorkerProfile represents an employee enrolled in a company workspace.
 type WorkerProfile struct {
 	WorkerID  string  `json:"worker_id"`
@@ -68,19 +121,21 @@ type LivePunch struct {
 
 // Workspace represents an isolated multi-tenant company workspace.
 type Workspace struct {
-	CompanyID      string            `json:"company_id"`
-	OwnerID        string            `json:"owner_id,omitempty"`
-	OwnerEmail     string            `json:"owner_email,omitempty"`
-	CompanyName    string            `json:"company_name"`
-	CompanySubtext string            `json:"company_subtext"`
-	LogoFilename   string            `json:"logo_filename,omitempty"`
-	LogoURL        string            `json:"logo_url,omitempty"`
-	Shifts         []ShiftDefinition `json:"shifts"`
-	Rules          RulesConfig       `json:"rules"`
-	SalaryConfig   SalaryConfig      `json:"salary_config"`
-	Geofence       GeoFenceConfig    `json:"geofence"`
-	Workers        []WorkerProfile   `json:"workers"`
-	LivePunches    []LivePunch       `json:"live_punches"`
+	CompanyID               string             `json:"company_id"`
+	OwnerID                 string             `json:"owner_id,omitempty"`
+	OwnerEmail              string             `json:"owner_email,omitempty"`
+	CompanyName             string             `json:"company_name"`
+	CompanySubtext          string             `json:"company_subtext"`
+	LogoFilename            string             `json:"logo_filename,omitempty"`
+	LogoURL                 string             `json:"logo_url,omitempty"`
+	Shifts                  []ShiftDefinition  `json:"shifts"`
+	Rules                   RulesConfig        `json:"rules"`
+	SalaryConfig            SalaryConfig       `json:"salary_config"`
+	Geofence                GeoFenceConfig     `json:"geofence"`
+	Notifications           NotificationConfig `json:"notifications"`
+	Workers                 []WorkerProfile    `json:"workers"`
+	LivePunches             []LivePunch        `json:"live_punches"`
+	UnreadNotificationCount int                `json:"unread_notification_count"`
 }
 
 // WorkspaceSummary is returned in the workspace dropdown list.
@@ -201,6 +256,20 @@ func DefaultGeoFence() GeoFenceConfig {
 		Latitude:     28.5355,
 		Longitude:    77.2732,
 		RadiusMeters: 150,
+	}
+}
+
+// DefaultNotificationConfig returns the default owner notification settings for a workspace.
+func DefaultNotificationConfig() NotificationConfig {
+	return NotificationConfig{
+		Enabled:            true,
+		NotifyOnIn:         true,
+		NotifyOnOut:        true,
+		SoundEnabled:       true,
+		VoiceEnabled:       false,
+		BrowserPushEnabled: true,
+		TelegramEnabled:    false,
+		WebhookEnabled:     false,
 	}
 }
 
