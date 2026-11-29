@@ -8,7 +8,7 @@ import (
 
 	"github.com/go-pdf/fpdf"
 
-	"haaziri/internal/models"
+	"haaziri/salary_system/backend-go/internal/models"
 )
 
 // PDFInput packages all parameters required to render a multi-employee A4 PDF.

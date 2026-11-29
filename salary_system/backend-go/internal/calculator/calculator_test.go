@@ -3,7 +3,7 @@ package calculator
 import (
 	"testing"
 
-	"haaziri/internal/models"
+	"haaziri/salary_system/backend-go/internal/models"
 )
 
 func TestPhase1CoreRules(t *testing.T) {

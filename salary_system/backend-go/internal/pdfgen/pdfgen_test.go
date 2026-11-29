@@ -4,8 +4,8 @@ import (
 	"bytes"
 	"testing"
 
-	"haaziri/internal/calculator"
-	"haaziri/internal/models"
+	"haaziri/salary_system/backend-go/internal/calculator"
+	"haaziri/salary_system/backend-go/internal/models"
 )
 
 func TestGenerateAttendancePDF(t *testing.T) {

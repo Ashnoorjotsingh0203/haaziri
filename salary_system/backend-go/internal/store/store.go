@@ -19,8 +19,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"haaziri/internal/calculator"
-	"haaziri/internal/models"
+	"haaziri/salary_system/backend-go/internal/calculator"
+	"haaziri/salary_system/backend-go/internal/models"
 )
 
 // ErrNotFound is returned when a workspace or entity does not exist.
@@ -179,8 +179,14 @@ func NewPostgresStore(ctx context.Context, databaseURL string) (*PostgresStore, 
 	}
 	// Simple protocol avoids prepared-statement conflicts with Supabase Transaction Pooler (port 6543).
 	cfg.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeSimpleProtocol
-	cfg.MaxConns = 10
-	cfg.MinConns = 1
+	if os.Getenv("VERCEL") != "" {
+		cfg.MaxConns = 3
+		cfg.MinConns = 0
+		cfg.MaxConnIdleTime = 30 * time.Second
+	} else {
+		cfg.MaxConns = 10
+		cfg.MinConns = 1
+	}
 	cfg.MaxConnLifetime = 30 * time.Minute
 
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
@@ -213,6 +219,10 @@ func (s *PostgresStore) Close() {
 
 // EnsureSchema idempotently creates tables, indexes, RLS, and seeds APEX-882 if empty.
 func (s *PostgresStore) EnsureSchema(ctx context.Context) error {
+	var existing *string
+	if err := s.pool.QueryRow(ctx, `SELECT to_regclass('public.workspaces')::text`).Scan(&existing); err == nil && existing != nil {
+		return nil
+	}
 	ddl := `
 	CREATE TABLE IF NOT EXISTS public.workspaces (
 		company_id TEXT PRIMARY KEY,
@@ -749,11 +759,13 @@ func (s *JSONFallbackStore) loadOrSeed() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if raw, err := os.ReadFile(s.filePath); err == nil {
-		var root jsonRoot
-		if json.Unmarshal(raw, &root) == nil && len(root.Workspaces) > 0 {
-			s.data = root
-			return
+	if s.filePath != "" {
+		if raw, err := os.ReadFile(s.filePath); err == nil {
+			var root jsonRoot
+			if json.Unmarshal(raw, &root) == nil && len(root.Workspaces) > 0 {
+				s.data = root
+				return
+			}
 		}
 	}
 

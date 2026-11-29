@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"math"
 	"net/http"
 	"os"
@@ -15,13 +16,13 @@ import (
 	"sync"
 	"time"
 
-	"haaziri/internal/calculator"
-	"haaziri/internal/models"
-	"haaziri/internal/parser"
-	"haaziri/internal/pdfgen"
-	"haaziri/internal/qr"
-	"haaziri/internal/store"
-	"haaziri/internal/supabase"
+	"haaziri/salary_system/backend-go/internal/calculator"
+	"haaziri/salary_system/backend-go/internal/models"
+	"haaziri/salary_system/backend-go/internal/parser"
+	"haaziri/salary_system/backend-go/internal/pdfgen"
+	"haaziri/salary_system/backend-go/internal/qr"
+	"haaziri/salary_system/backend-go/internal/store"
+	"haaziri/salary_system/backend-go/internal/supabase"
 )
 
 // ServerConfig configures paths, auth enforcement, and Supabase integration.
@@ -29,6 +30,7 @@ type ServerConfig struct {
 	BaseDir      string // Root of salary_system/ (contains static/, assets/, output/)
 	EnvFilePath  string // Path to backend-go/.env
 	AuthRequired bool
+	EmbeddedFS   fs.FS
 }
 
 // Server serves the Haaziri frontend and Go JSON/PDF APIs.
@@ -92,8 +94,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/setup/status", s.handleSetupStatus)
 	mux.HandleFunc("POST /api/setup/connect", s.handleSetupConnect)
 
-	// Static assets & vendor scripts
-	mux.Handle("GET /vendor/", http.StripPrefix("/vendor/", http.FileServer(http.Dir(filepath.Join(s.cfg.BaseDir, "static", "vendor")))))
+	// Static assets & vendor scripts (disk first, embedded FS fallback for Vercel)
+	mux.Handle("GET /vendor/", s.vendorHandler())
 	mux.HandleFunc("GET /assets/{filename}", s.handleAsset)
 
 	// Auth APIs (Supabase Auth)
@@ -140,9 +142,40 @@ func writeJSON(w http.ResponseWriter, status int, payload any) {
 	_ = json.NewEncoder(w).Encode(payload)
 }
 
+func istNow() time.Time {
+	if loc, err := time.LoadLocation("Asia/Kolkata"); err == nil {
+		return time.Now().In(loc)
+	}
+	return time.Now().In(time.FixedZone("IST", 5*3600+30*60))
+}
+
+func (s *Server) vendorHandler() http.Handler {
+	if s.cfg.BaseDir != "" {
+		dir := filepath.Join(s.cfg.BaseDir, "static", "vendor")
+		if info, err := os.Stat(dir); err == nil && info.IsDir() {
+			return http.StripPrefix("/vendor/", http.FileServer(http.Dir(dir)))
+		}
+	}
+	if s.cfg.EmbeddedFS != nil {
+		if sub, err := fs.Sub(s.cfg.EmbeddedFS, "static/vendor"); err == nil {
+			return http.StripPrefix("/vendor/", http.FileServer(http.FS(sub)))
+		}
+	}
+	return http.NotFoundHandler()
+}
+
 func (s *Server) serveHTML(w http.ResponseWriter, filename string) {
-	p := filepath.Join(s.cfg.BaseDir, "static", filename)
-	data, err := os.ReadFile(p)
+	var data []byte
+	var err error
+	if s.cfg.BaseDir != "" {
+		p := filepath.Join(s.cfg.BaseDir, "static", filename)
+		data, err = os.ReadFile(p)
+	} else {
+		err = os.ErrNotExist
+	}
+	if err != nil && s.cfg.EmbeddedFS != nil {
+		data, err = fs.ReadFile(s.cfg.EmbeddedFS, "static/"+filename)
+	}
 	if err != nil {
 		http.Error(w, filename+" not found", http.StatusNotFound)
 		return
@@ -178,10 +211,19 @@ func (s *Server) handleAsset(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	localPath := filepath.Join(s.cfg.BaseDir, "assets", name)
-	if _, err := os.Stat(localPath); err == nil {
-		http.ServeFile(w, r, localPath)
-		return
+	if s.cfg.BaseDir != "" {
+		localPath := filepath.Join(s.cfg.BaseDir, "assets", name)
+		if _, err := os.Stat(localPath); err == nil {
+			http.ServeFile(w, r, localPath)
+			return
+		}
+	}
+	if s.cfg.EmbeddedFS != nil {
+		if data, err := fs.ReadFile(s.cfg.EmbeddedFS, "assets/"+name); err == nil {
+			w.Header().Set("Content-Type", http.DetectContentType(data))
+			_, _ = w.Write(data)
+			return
+		}
 	}
 	sb := s.getSupabase()
 	if sb != nil && sb.BaseURL != "" {
@@ -727,7 +769,7 @@ func (s *Server) handleWorkerPunch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	now := time.Now()
+	now := istNow()
 	dateStr := now.Format("2006-01-02")
 	timeStr := now.Format("15:04")
 
@@ -997,7 +1039,7 @@ func (s *Server) handleCalculateBatch(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) resolveLogoBytes(ctx context.Context, ws *models.Workspace) ([]byte, string) {
-	if ws.LogoFilename != "" {
+	if ws.LogoFilename != "" && s.cfg.BaseDir != "" {
 		localCandidate := filepath.Join(s.cfg.BaseDir, "assets", filepath.Base(ws.LogoFilename))
 		if data, err := os.ReadFile(localCandidate); err == nil {
 			return data, filepath.Ext(localCandidate)
@@ -1009,9 +1051,16 @@ func (s *Server) resolveLogoBytes(ctx context.Context, ws *models.Workspace) ([]
 			return data, filepath.Ext(ws.LogoFilename)
 		}
 	}
-	defaultLogo := filepath.Join(s.cfg.BaseDir, "assets", "company_logo.png")
-	if data, err := os.ReadFile(defaultLogo); err == nil {
-		return data, ".png"
+	if s.cfg.BaseDir != "" {
+		defaultLogo := filepath.Join(s.cfg.BaseDir, "assets", "company_logo.png")
+		if data, err := os.ReadFile(defaultLogo); err == nil {
+			return data, ".png"
+		}
+	}
+	if s.cfg.EmbeddedFS != nil {
+		if data, err := fs.ReadFile(s.cfg.EmbeddedFS, "assets/company_logo.png"); err == nil {
+			return data, ".png"
+		}
 	}
 	return nil, ""
 }

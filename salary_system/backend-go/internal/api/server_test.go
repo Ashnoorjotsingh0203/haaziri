@@ -10,8 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"haaziri/internal/store"
-	"haaziri/internal/supabase"
+	salarysystem "haaziri/salary_system"
+	"haaziri/salary_system/backend-go/internal/store"
+	"haaziri/salary_system/backend-go/internal/supabase"
 )
 
 func newTestHandler(t *testing.T) http.Handler {
@@ -149,5 +150,22 @@ func TestAuthRequiredBlocksAnonymousDashboard(t *testing.T) {
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/worker/workspace/APEX-882", nil))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected public worker workspace 200, got %d", rec.Code)
+	}
+}
+
+func TestEmbeddedFSModeForVercel(t *testing.T) {
+	st := store.NewJSONFallbackStore("")
+	srv := NewServer(ServerConfig{
+		BaseDir:    "",
+		EmbeddedFS: salarysystem.EmbeddedFS,
+	}, st, supabase.NewClient("", "", ""))
+	h := srv.Handler()
+
+	for _, path := range []string{"/", "/dashboard", "/worker", "/vendor/lucide.min.js", "/assets/company_logo.png"} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		if rec.Code != http.StatusOK || rec.Body.Len() == 0 {
+			t.Fatalf("embedded GET %s failed: status=%d len=%d", path, rec.Code, rec.Body.Len())
+		}
 	}
 }

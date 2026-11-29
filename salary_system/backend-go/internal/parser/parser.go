@@ -11,7 +11,7 @@ import (
 
 	"github.com/ledongthuc/pdf"
 
-	"haaziri/internal/models"
+	"haaziri/salary_system/backend-go/internal/models"
 )
 
 // EmployeeGroup represents one employee's parsed attendance entries from a log file.

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"haaziri/internal/models"
+	"haaziri/salary_system/backend-go/internal/models"
 )
 
 // ClockTime represents a parsed time-of-day in minutes from midnight.
