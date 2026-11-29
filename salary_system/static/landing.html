@@ -1,0 +1,1166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Haaziri — Attendance Sheets & Payroll Engine</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="vendor/lucide.min.js"></script>
+  <style>
+    :root {
+      --canvas: #F7F8FA;
+      --surface: #FFFFFF;
+      --recessed: #EEF1F6;
+      --border: #D8DEE8;
+      --border-strong: #B8C2D1;
+      --ink: #111827;
+      --ink-muted: #4B5563;
+      --ink-subtle: #6B7280;
+      --navy: #1F3A5F;
+      --navy-hover: #162B47;
+      --emerald: #15803D;
+      --emerald-bg: #ECFDF5;
+      --crimson: #DC2626;
+      --sunday-bg: #FADBD8;
+      --holiday-bg: #D6EAF8;
+      --missing-bg: #FFF2CC;
+      --total-bg: #E8E8E8;
+      --font-display: 'Bricolage Grotesque', 'Noto Sans Devanagari', sans-serif;
+      --font-sans: 'IBM Plex Sans', 'Noto Sans Devanagari', sans-serif;
+      --font-mono: 'IBM Plex Mono', monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      background-color: var(--canvas);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Typography */
+    h1, h2, h3, .font-display {
+      font-family: var(--font-display);
+      letter-spacing: -0.02em;
+      margin: 0;
+      color: var(--ink);
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 500;
+      padding: 10px 18px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background-color 140ms ease, border-color 140ms ease, transform 80ms ease;
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+
+    .btn-primary {
+      background-color: var(--navy);
+      color: #FFFFFF;
+    }
+    .btn-primary:hover { background-color: var(--navy-hover); }
+
+    .btn-secondary {
+      background-color: var(--surface);
+      color: var(--ink);
+      border-color: var(--border-strong);
+    }
+    .btn-secondary:hover { background-color: var(--recessed); }
+
+    .btn-ghost {
+      background-color: transparent;
+      color: var(--ink-muted);
+      padding: 8px 12px;
+    }
+    .btn-ghost:hover { color: var(--ink); background-color: var(--recessed); }
+
+    /* Header */
+    .site-header {
+      background-color: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+    }
+
+    .header-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 64px;
+      gap: 16px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--ink);
+    }
+
+    .brand-name {
+      font-family: var(--font-display);
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .nav-links a {
+      text-decoration: none;
+      color: var(--ink-muted);
+      font-size: 14px;
+      font-weight: 500;
+    }
+    .nav-links a:hover { color: var(--ink); }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .lang-toggle {
+      display: inline-flex;
+      padding: 3px;
+      background-color: var(--recessed);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+
+    .lang-toggle button {
+      border: none;
+      background: transparent;
+      color: var(--ink-muted);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 5px 11px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .lang-toggle button.active {
+      background-color: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 1px 2px rgba(17, 24, 39, 0.08);
+    }
+
+    /* Hero */
+    .hero {
+      padding: 56px 0 64px;
+      border-bottom: 1px solid var(--border);
+      background-color: var(--surface);
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 40px;
+      align-items: center;
+    }
+
+    @media (min-width: 960px) {
+      .hero-grid {
+        grid-template-columns: 5fr 7fr;
+        gap: 48px;
+      }
+    }
+
+    .hero-title {
+      font-size: clamp(32px, 4.2vw, 46px);
+      line-height: 1.12;
+      font-weight: 700;
+      max-width: 16ch;
+    }
+
+    .hero-copy {
+      margin: 18px 0 28px;
+      font-size: 16px;
+      line-height: 1.6;
+      color: var(--ink-muted);
+      max-width: 48ch;
+    }
+
+    .hero-cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    /* Interactive Ledger Specimen */
+    .ledger-specimen {
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      background-color: var(--surface);
+      overflow: hidden;
+      box-shadow: 0 12px 32px -12px rgba(31, 58, 95, 0.14);
+    }
+
+    .specimen-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 12px 16px;
+      background-color: var(--recessed);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .specimen-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .scenario-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .scenario-tab {
+      border: 1px solid var(--border-strong);
+      background-color: var(--surface);
+      color: var(--ink-muted);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .scenario-tab.active {
+      background-color: var(--navy);
+      border-color: var(--navy);
+      color: #FFFFFF;
+    }
+
+    .specimen-controls {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      background-color: #FAFBFD;
+    }
+
+    @media (max-width: 600px) {
+      .specimen-controls { grid-template-columns: 1fr; }
+    }
+
+    .field-group label {
+      display: block;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink-muted);
+      margin-bottom: 4px;
+    }
+
+    .field-group input, .field-group select {
+      width: 100%;
+      padding: 7px 10px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--ink);
+      background-color: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 5px;
+    }
+
+    .specimen-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    .specimen-table th {
+      background-color: var(--navy);
+      color: #FFFFFF;
+      font-weight: 600;
+      text-align: left;
+      padding: 9px 12px;
+      font-size: 12px;
+    }
+
+    .specimen-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      color: var(--ink);
+    }
+
+    .specimen-note {
+      padding: 12px 16px;
+      font-size: 13px;
+      color: var(--ink-muted);
+      background-color: #FAFBFD;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    /* Sections */
+    .section {
+      padding: 64px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .section-header {
+      max-width: 58ch;
+      margin-bottom: 36px;
+    }
+
+    .section-title {
+      font-size: clamp(24px, 3vw, 32px);
+      line-height: 1.2;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .section-lead {
+      font-size: 15px;
+      color: var(--ink-muted);
+      margin: 0;
+    }
+
+    /* 3-Step Sequence Grid */
+    .steps-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background-color: var(--surface);
+      overflow: hidden;
+    }
+
+    @media (min-width: 768px) {
+      .steps-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    .step-cell {
+      padding: 28px 24px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    @media (min-width: 768px) {
+      .step-cell {
+        border-bottom: none;
+        border-right: 1px solid var(--border);
+      }
+      .step-cell:last-child { border-right: none; }
+    }
+    .step-cell:last-child { border-bottom: none; }
+
+    .step-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background-color: var(--navy);
+      color: #FFFFFF;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 14px;
+    }
+
+    .step-cell h3 {
+      font-size: 18px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .step-cell p {
+      margin: 0;
+      font-size: 14px;
+      color: var(--ink-muted);
+    }
+
+    /* Dual Workspace Split */
+    .split-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 24px;
+    }
+
+    @media (min-width: 820px) {
+      .split-grid { grid-template-columns: 1fr 1fr; }
+    }
+
+    .role-panel {
+      background-color: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .role-panel.tinted {
+      background-color: var(--recessed);
+    }
+
+    .role-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .role-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 6px;
+      background-color: var(--surface);
+      border: 1px solid var(--border-strong);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--navy);
+      flex-shrink: 0;
+    }
+
+    .role-list {
+      list-style: none;
+      padding: 0;
+      margin: 16px 0 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .role-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 14px;
+      color: var(--ink-muted);
+    }
+
+    .role-list li i {
+      color: var(--navy);
+      margin-top: 2px;
+      flex-shrink: 0;
+    }
+
+    /* Rule & Color Spec Table */
+    .spec-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 24px;
+    }
+
+    @media (min-width: 820px) {
+      .spec-grid { grid-template-columns: 7fr 5fr; }
+    }
+
+    .spec-box {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .spec-box-head {
+      padding: 14px 18px;
+      background-color: var(--recessed);
+      border-bottom: 1px solid var(--border);
+      font-weight: 600;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .swatch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 11px 16px;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+    .swatch-row:last-child { border-bottom: none; }
+
+    .swatch-chip {
+      display: inline-block;
+      width: 18px;
+      height: 18px;
+      border-radius: 3px;
+      border: 1px solid rgba(17, 24, 39, 0.18);
+      vertical-align: middle;
+      margin-right: 10px;
+    }
+
+    /* Footer */
+    .site-footer {
+      padding: 36px 0;
+      background-color: var(--surface);
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      font-size: 13px;
+      color: var(--ink-muted);
+    }
+
+    .footer-links {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .footer-links a {
+      color: var(--ink-muted);
+      text-decoration: none;
+    }
+    .footer-links a:hover { color: var(--ink); }
+
+    @media (max-width: 760px) {
+      .nav-links { display: none; }
+      .header-actions .btn-ghost { display: none; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .btn { transition: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- HEADER -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="landing.html" class="brand">
+        <svg width="30" height="30" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="28" height="28" rx="6" fill="#1F3A5F"/>
+          <path d="M9 9V23M23 9V23M9 16H23" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="square"/>
+          <circle cx="23" cy="9" r="2.2" fill="#D97706"/>
+        </svg>
+        <span class="brand-name" id="txt-brand-name">Haaziri</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#workflow" id="nav-workflow">How it works</a>
+        <a href="#workspaces" id="nav-workspaces">Workspaces</a>
+        <a href="#rules" id="nav-rules">Shift and OT rules</a>
+      </nav>
+
+      <div class="header-actions">
+        <div class="lang-toggle" role="group" aria-label="Language">
+          <button id="btn-lang-en" class="active" onclick="setLang('en')">English</button>
+          <button id="btn-lang-hi" onclick="setLang('hi')">हिंदी</button>
+        </div>
+        <a href="worker.html" class="btn btn-ghost" id="nav-worker-btn">
+          <i data-lucide="smartphone" width="16" height="16"></i>
+          <span id="txt-nav-worker">Worker screen</span>
+        </a>
+        <a href="dashboard.html" class="btn btn-primary" id="nav-dash-btn">
+          <span id="txt-nav-dash">Open workspace</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- HERO -->
+  <main>
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <h1 class="hero-title" id="hero-title">Turn raw punch logs into exact A4 salary sheets.</h1>
+          <p class="hero-copy" id="hero-copy">
+            Upload a biometric PDF or paste entry and exit times. Haaziri assigns shifts, deducts food breaks, adjusts late arrivals, and prepares print-ready monthly sheets for every worker.
+          </p>
+          <div class="hero-cta-row">
+            <a href="dashboard.html" class="btn btn-primary">
+              <i data-lucide="file-spreadsheet" width="16" height="16"></i>
+              <span id="btn-hero-open">Open payroll workspace</span>
+            </a>
+            <a href="worker.html" class="btn btn-secondary">
+              <i data-lucide="qr-code" width="16" height="16"></i>
+              <span id="btn-hero-worker">Try worker punch screen</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Interactive Live Timecard Calculator Specimen -->
+        <div class="ledger-specimen" aria-label="Interactive attendance calculation preview">
+          <div class="specimen-toolbar">
+            <div class="specimen-title">
+              <i data-lucide="calculator" width="16" height="16"></i>
+              <span id="spec-title">Live rule calculator</span>
+            </div>
+            <div class="scenario-tabs">
+              <button class="scenario-tab active" data-preset="late" onclick="applyPreset('late', this)" id="tab-late">Late entry (15m)</button>
+              <button class="scenario-tab" data-preset="short" onclick="applyPreset('short', this)" id="tab-short">Short shift</button>
+              <button class="scenario-tab" data-preset="sunday" onclick="applyPreset('sunday', this)" id="tab-sunday">Sunday duty</button>
+            </div>
+          </div>
+
+          <div class="specimen-controls">
+            <div class="field-group">
+              <label for="sim-entry" id="lbl-sim-entry">Entry time</label>
+              <input type="time" id="sim-entry" value="08:45" onchange="recalcHero()">
+            </div>
+            <div class="field-group">
+              <label for="sim-exit" id="lbl-sim-exit">Exit time</label>
+              <input type="time" id="sim-exit" value="17:45" onchange="recalcHero()">
+            </div>
+            <div class="field-group">
+              <label for="sim-day" id="lbl-sim-day">Day type</label>
+              <select id="sim-day" onchange="recalcHero()">
+                <option value="regular" id="opt-reg">Regular workday</option>
+                <option value="sunday" id="opt-sun">Sunday</option>
+                <option value="holiday" id="opt-hol">Marked holiday</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="overflow-x: auto;">
+            <table class="specimen-table">
+              <thead>
+                <tr>
+                  <th id="th-spec-date">Date</th>
+                  <th id="th-spec-in">Entry</th>
+                  <th id="th-spec-out">Exit</th>
+                  <th id="th-spec-shift">Shift (assumed)</th>
+                  <th style="text-align: right;" id="th-spec-ot">OT (h:mm)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr id="specimen-row">
+                  <td class="mono" id="td-date">06-10-2026</td>
+                  <td class="mono" id="td-in">08:45</td>
+                  <td class="mono" id="td-out">17:45</td>
+                  <td class="mono" id="td-shift">8:30a-5p</td>
+                  <td class="mono" style="text-align: right; font-weight: 600;" id="td-ot">0:30</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="specimen-note">
+            <i data-lucide="info" width="16" height="16" style="flex-shrink:0; margin-top:2px; color:#1F3A5F;"></i>
+            <span id="specimen-explanation">Entered 15 minutes late (beyond 10-minute grace buffer). Expected shift end pushed to 17:15; exiting at 17:45 yields 0:30 overtime after the 30-minute break.</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- HOW IT WORKS (Genuine 3-step sequence) -->
+    <section class="section" id="workflow">
+      <div class="container">
+        <div class="section-header">
+          <h2 class="section-title" id="wf-title">How monthly payroll runs</h2>
+          <p class="section-lead" id="wf-lead">From raw gate logs or phone check-ins to printed A4 registers in three steps.</p>
+        </div>
+
+        <div class="steps-grid">
+          <div class="step-cell">
+            <div class="step-num">1</div>
+            <h3 id="s1-title">Upload logs or collect punches</h3>
+            <p id="s1-copy">Drop in a monthly biometric PDF, paste plain text lines, or let workers punch in directly on their own phones.</p>
+          </div>
+          <div class="step-cell">
+            <div class="step-num">2</div>
+            <h3 id="s2-title">Apply your factory rules</h3>
+            <p id="s2-copy">Haaziri matches the nearest shift, deducts your meal break, applies grace buffers, and separates regular days from Sundays and holidays.</p>
+          </div>
+          <div class="step-cell">
+            <div class="step-num">3</div>
+            <h3 id="s3-title">Export A4 attendance sheets</h3>
+            <p id="s3-copy">Generate one color-coded A4 portrait page per employee complete with total overtime hours, legend, and net payable salary.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- OWNER VS WORKER WORKSPACES -->
+    <section class="section" id="workspaces">
+      <div class="container">
+        <div class="section-header">
+          <h2 class="section-title" id="ws-title">Private workspaces for every business</h2>
+          <p class="section-lead" id="ws-lead">Each company operates inside its own isolated workspace code, like a classroom. No owner can see another business's staff, shift policies, or pay.</p>
+        </div>
+
+        <div class="split-grid">
+          <!-- Owner Panel -->
+          <div class="role-panel">
+            <div>
+              <div class="role-head">
+                <div class="role-icon">
+                  <i data-lucide="building-2" width="20" height="20"></i>
+                </div>
+                <div>
+                  <h3 id="own-title">Owner payroll console</h3>
+                </div>
+              </div>
+              <p style="font-size: 14px; color: var(--ink-muted); margin: 0;" id="own-desc">
+                Configure shifts, overtime formulas, holidays, and company branding without writing formulas in spreadsheets.
+              </p>
+              <ul class="role-list">
+                <li>
+                  <i data-lucide="sliders-horizontal" width="16" height="16"></i>
+                  <span id="own-l1">Add or edit custom shifts, meal breaks, and grace buffer minutes.</span>
+                </li>
+                <li>
+                  <i data-lucide="file-up" width="16" height="16"></i>
+                  <span id="own-l2">Parse multi-employee PDF exports or copy-pasted text automatically.</span>
+                </li>
+                <li>
+                  <i data-lucide="printer" width="16" height="16"></i>
+                  <span id="own-l3">Download A4 portrait PDFs stamped with your company name and logo.</span>
+                </li>
+              </ul>
+            </div>
+            <div>
+              <a href="dashboard.html" class="btn btn-primary" id="own-btn">Open payroll workspace</a>
+            </div>
+          </div>
+
+          <!-- Worker Panel -->
+          <div class="role-panel tinted" id="worker-portal">
+            <div>
+              <div class="role-head">
+                <div class="role-icon">
+                  <i data-lucide="map-pin-check" width="20" height="20"></i>
+                </div>
+                <div>
+                  <h3 id="wrk-title">Worker gate punch screen</h3>
+                </div>
+              </div>
+              <p style="font-size: 14px; color: var(--ink-muted); margin: 0;" id="wrk-desc">
+                Built for shop-floor phones in bright daylight, with Hindi labels, large touch targets, and spoken confirmation.
+              </p>
+              <ul class="role-list">
+                <li>
+                  <i data-lucide="qr-code" width="16" height="16"></i>
+                  <span id="wrk-l1">Workers scan your gate QR signboard or enter the company code to join.</span>
+                </li>
+                <li>
+                  <i data-lucide="radar" width="16" height="16"></i>
+                  <span id="wrk-l2">GPS boundary check ensures punches only record within your factory radius.</span>
+                </li>
+                <li>
+                  <i data-lucide="volume-2" width="16" height="16"></i>
+                  <span id="wrk-l3">Speaks attendance confirmation aloud in Hindi so anyone can verify a punch.</span>
+                </li>
+              </ul>
+            </div>
+            <div>
+              <a href="worker.html" class="btn btn-secondary" id="wrk-btn">Open worker punch screen</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DEFAULT SHIFT & COLOR KEY REFERENCE -->
+    <section class="section" id="rules">
+      <div class="container">
+        <div class="section-header">
+          <h2 class="section-title" id="rule-title">Built-in factory shift and A4 color rules</h2>
+          <p class="section-lead" id="rule-lead">Starts pre-configured with six standard day and night shifts, adjustable anytime inside your company settings.</p>
+        </div>
+
+        <div class="spec-grid">
+          <div class="spec-box">
+            <div class="spec-box-head">
+              <i data-lucide="clock" width="16" height="16"></i>
+              <span id="box-shifts-title">Default shift schedule (30-min food break deducted)</span>
+            </div>
+            <table class="specimen-table">
+              <thead>
+                <tr>
+                  <th id="th-def-shift">Shift code</th>
+                  <th id="th-def-window">Window</th>
+                  <th id="th-def-clock">Clock hrs</th>
+                  <th id="th-def-net">Net worked</th>
+                </tr>
+              </thead>
+              <tbody class="mono">
+                <tr><td>6a-2p</td><td>06:00 - 14:00</td><td>8:00</td><td>7:30</td></tr>
+                <tr><td>8:30a-5p</td><td>08:30 - 17:00</td><td>8:30</td><td>8:00</td></tr>
+                <tr><td>9a-6p</td><td>09:00 - 18:00</td><td>9:00</td><td>8:30</td></tr>
+                <tr><td>7p-3:30a</td><td>19:00 - 03:30 (+1d)</td><td>8:30</td><td>8:00</td></tr>
+                <tr><td>7:30p-4:30a</td><td>19:30 - 04:30 (+1d)</td><td>9:00</td><td>8:30</td></tr>
+                <tr><td>8p-5:30a</td><td>20:00 - 05:30 (+1d)</td><td>9:30</td><td>9:00</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="spec-box">
+            <div class="spec-box-head">
+              <i data-lucide="palette" width="16" height="16"></i>
+              <span id="box-colors-title">A4 sheet row color standard</span>
+            </div>
+            <div>
+              <div class="swatch-row">
+                <span><span class="swatch-chip" style="background-color:#1F3A5F;"></span><span id="sw-hdr">Table column header</span></span>
+                <span class="mono" style="color:var(--ink-subtle);">#1F3A5F</span>
+              </div>
+              <div class="swatch-row" style="background-color: #FADBD8;">
+                <span><span class="swatch-chip" style="background-color:#FADBD8;"></span><span id="sw-sun">Sunday (100% positive OT)</span></span>
+                <span class="mono">#FADBD8</span>
+              </div>
+              <div class="swatch-row" style="background-color: #D6EAF8;">
+                <span><span class="swatch-chip" style="background-color:#D6EAF8;"></span><span id="sw-hol">Marked holiday (100% OT)</span></span>
+                <span class="mono">#D6EAF8</span>
+              </div>
+              <div class="swatch-row" style="background-color: #FFF2CC;">
+                <span><span class="swatch-chip" style="background-color:#FFF2CC;"></span><span id="sw-miss">Missing entry or exit punch</span></span>
+                <span class="mono">#FFF2CC</span>
+              </div>
+              <div class="swatch-row" style="background-color: #E8E8E8;">
+                <span><span class="swatch-chip" style="background-color:#E8E8E8;"></span><span id="sw-tot">Monthly Total OT footer</span></span>
+                <span class="mono">#E8E8E8</span>
+              </div>
+              <div class="swatch-row">
+                <span><span class="mono" style="color:#DC2626; font-weight:700; margin-right:8px;">-1:30</span><span id="sw-neg">Incomplete shift (&lt;8:00 net)</span></span>
+                <span class="mono" style="color:#DC2626;">#DC2626</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div style="display:flex; align-items:center; gap:10px;">
+        <strong style="color:var(--ink); font-family:var(--font-display);" id="ft-brand">Haaziri</strong>
+        <span id="ft-desc">Attendance register and payroll calculation platform.</span>
+      </div>
+      <div class="footer-links">
+        <a href="dashboard.html" id="ft-dash">Payroll workspace</a>
+        <a href="worker.html" id="ft-wrk">Worker punch screen</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    lucide.createIcons();
+
+    let lang = 'en';
+
+    const SHIFTS = [
+      { name: "6a-2p", start: 360, clock: 480 },
+      { name: "8:30a-5p", start: 510, clock: 510 },
+      { name: "9a-6p", start: 540, clock: 540 },
+      { name: "7p-3:30a", start: 1140, clock: 510 },
+      { name: "7:30p-4:30a", start: 1170, clock: 540 },
+      { name: "8p-5:30a", start: 1200, clock: 570 }
+    ];
+
+    function applyPreset(key, btnEl) {
+      document.querySelectorAll('.scenario-tab').forEach(b => b.classList.remove('active'));
+      if (btnEl) btnEl.classList.add('active');
+
+      if (key === 'late') {
+        document.getElementById('sim-entry').value = '08:45';
+        document.getElementById('sim-exit').value = '17:45';
+        document.getElementById('sim-day').value = 'regular';
+        document.getElementById('td-date').textContent = '06-10-2026';
+      } else if (key === 'short') {
+        document.getElementById('sim-entry').value = '08:30';
+        document.getElementById('sim-exit').value = '14:00';
+        document.getElementById('sim-day').value = 'regular';
+        document.getElementById('td-date').textContent = '05-10-2026';
+      } else if (key === 'sunday') {
+        document.getElementById('sim-entry').value = '09:00';
+        document.getElementById('sim-exit').value = '15:30';
+        document.getElementById('sim-day').value = 'sunday';
+        document.getElementById('td-date').textContent = '04-10-2026 (Sun) - Sunday';
+      }
+      recalcHero();
+    }
+
+    function recalcHero() {
+      const entryStr = document.getElementById('sim-entry').value;
+      const exitStr = document.getElementById('sim-exit').value;
+      const dayType = document.getElementById('sim-day').value;
+      if (!entryStr || !exitStr) return;
+
+      const [eh, em] = entryStr.split(':').map(Number);
+      const [xh, xm] = exitStr.split(':').map(Number);
+      const entryM = eh * 60 + em;
+      let exitM = xh * 60 + xm;
+      const nextDay = exitM < entryM;
+      if (nextDay) exitM += 1440;
+
+      let best = SHIFTS[0];
+      let minDiff = 9999;
+      SHIFTS.forEach(s => {
+        const d = Math.min(Math.abs(entryM - s.start), 1440 - Math.abs(entryM - s.start));
+        if (d < minDiff) { minDiff = d; best = s; }
+      });
+
+      const grace = 10;
+      const lateM = Math.max(0, entryM - best.start);
+      const withinGrace = lateM > 0 && lateM <= grace;
+      const evalEntry = withinGrace ? best.start : entryM;
+      const clockM = exitM - evalEntry;
+      const breakM = clockM <= 30 ? 0 : 30;
+      const netM = clockM - breakM;
+
+      let otM = 0;
+      let msgEn = '';
+      let msgHi = '';
+
+      if (dayType === 'sunday' || dayType === 'holiday') {
+        otM = netM;
+        document.getElementById('td-date').textContent = dayType === 'sunday' ? '04-10-2026 (Sun) - Sunday' : '02-10-2026 (Fri) - Marked';
+        msgEn = dayType === 'sunday'
+          ? 'Sunday duty: 100% of worked time minus the 30-minute break counts as positive overtime.'
+          : 'Marked holiday duty: 100% of worked time minus the 30-minute break counts as positive overtime.';
+        msgHi = dayType === 'sunday'
+          ? 'रविवार ड्यूटी: 30 मिनट भोजन अवकाश घटाकर पूरा कार्य समय ओवरटाइम गिना गया।'
+          : 'चिह्नित अवकाश: 30 मिनट भोजन अवकाश घटाकर पूरा समय सकारात्मक ओवरटाइम गिना गया।';
+      } else {
+        document.getElementById('td-date').textContent = '06-10-2026';
+        if (netM < 480) {
+          otM = netM - 480;
+          msgEn = `Worked ${Math.floor(netM/60)}h ${netM%60}m net (under 8:00 regular requirement). Shortfall recorded as negative OT.`;
+          msgHi = `कुल कार्य ${Math.floor(netM/60)} घंटे ${netM%60} मिनट (8:00 से कम)। शेष घंटे नकारात्मक ओटी में दर्ज।`;
+        } else {
+          const effStart = lateM > grace ? entryM : best.start;
+          const worked = Math.max(0, exitM - effStart);
+          otM = Math.max(0, worked - best.clock);
+          if (withinGrace) {
+            msgEn = `Arrived ${lateM}m after shift start, within the 10-minute grace buffer. Shift end stays unchanged.`;
+            msgHi = `10 मिनट की छूट सीमा के अंदर आगमन (${lateM} मि देरी)। प्रस्थान समय में कोई बदलाव नहीं।`;
+          } else if (lateM > grace) {
+            msgEn = `Entered ${lateM}m late (beyond 10m grace buffer). Expected shift end pushed later by ${lateM}m before counting OT.`;
+            msgHi = `${lateM} मिनट देरी से आगमन (छूट सीमा से अधिक)। ओटी गिनने से पहले प्रस्थान समय उतना ही आगे बढ़ाया गया।`;
+          } else {
+            msgEn = 'On-time or early arrival. Overtime calculated past scheduled shift end after 30-minute food break.';
+            msgHi = 'समय पर या पहले आगमन। 30 मिनट भोजन अवकाश के बाद तय शिफ्ट समाप्ति से आगे का समय ओटी माना गया।';
+          }
+        }
+      }
+
+      const row = document.getElementById('specimen-row');
+      row.style.backgroundColor = dayType === 'sunday' ? '#FADBD8' : (dayType === 'holiday' ? '#D6EAF8' : '#FFFFFF');
+
+      document.getElementById('td-in').textContent = entryStr;
+      document.getElementById('td-out').textContent = exitStr + (nextDay ? ' (next day)' : '');
+      document.getElementById('td-shift').textContent = best.name;
+
+      const neg = otM < 0;
+      const absM = Math.abs(otM);
+      const formatted = `${neg ? '-' : ''}${Math.floor(absM / 60)}:${String(absM % 60).padStart(2, '0')}`;
+      const otCell = document.getElementById('td-ot');
+      otCell.textContent = formatted;
+      otCell.style.color = neg ? '#DC2626' : '#111827';
+
+      document.getElementById('specimen-explanation').textContent = lang === 'hi' ? msgHi : msgEn;
+    }
+
+    const COPY = {
+      en: {
+        'txt-brand-name': 'Haaziri',
+        'nav-workflow': 'How it works',
+        'nav-workspaces': 'Workspaces',
+        'nav-rules': 'Shift and OT rules',
+        'txt-nav-worker': 'Worker screen',
+        'txt-nav-dash': 'Open workspace',
+        'hero-title': 'Turn raw punch logs into exact A4 salary sheets.',
+        'hero-copy': 'Upload a biometric PDF or paste entry and exit times. Haaziri assigns shifts, deducts food breaks, adjusts late arrivals, and prepares print-ready monthly sheets for every worker.',
+        'btn-hero-open': 'Open payroll workspace',
+        'btn-hero-worker': 'Try worker punch screen',
+        'spec-title': 'Live rule calculator',
+        'tab-late': 'Late entry (15m)',
+        'tab-short': 'Short shift',
+        'tab-sunday': 'Sunday duty',
+        'lbl-sim-entry': 'Entry time',
+        'lbl-sim-exit': 'Exit time',
+        'lbl-sim-day': 'Day type',
+        'opt-reg': 'Regular workday',
+        'opt-sun': 'Sunday',
+        'opt-hol': 'Marked holiday',
+        'th-spec-date': 'Date',
+        'th-spec-in': 'Entry',
+        'th-spec-out': 'Exit',
+        'th-spec-shift': 'Shift (assumed)',
+        'th-spec-ot': 'OT (h:mm)',
+        'wf-title': 'How monthly payroll runs',
+        'wf-lead': 'From raw gate logs or phone check-ins to printed A4 registers in three steps.',
+        's1-title': 'Upload logs or collect punches',
+        's1-copy': 'Drop in a monthly biometric PDF, paste plain text lines, or let workers punch in directly on their own phones.',
+        's2-title': 'Apply your factory rules',
+        's2-copy': 'Haaziri matches the nearest shift, deducts your meal break, applies grace buffers, and separates regular days from Sundays and holidays.',
+        's3-title': 'Export A4 attendance sheets',
+        's3-copy': 'Generate one color-coded A4 portrait page per employee complete with total overtime hours, legend, and net payable salary.',
+        'ws-title': 'Private workspaces for every business',
+        'ws-lead': "Each company operates inside its own isolated workspace code, like a classroom. No owner can see another business's staff, shift policies, or pay.",
+        'own-title': 'Owner payroll console',
+        'own-desc': 'Configure shifts, overtime formulas, holidays, and company branding without writing formulas in spreadsheets.',
+        'own-l1': 'Add or edit custom shifts, meal breaks, and grace buffer minutes.',
+        'own-l2': 'Parse multi-employee PDF exports or copy-pasted text automatically.',
+        'own-l3': 'Download A4 portrait PDFs stamped with your company name and logo.',
+        'own-btn': 'Open payroll workspace',
+        'wrk-title': 'Worker gate punch screen',
+        'wrk-desc': 'Built for shop-floor phones in bright daylight, with Hindi labels, large touch targets, and spoken confirmation.',
+        'wrk-l1': 'Workers scan your gate QR signboard or enter the company code to join.',
+        'wrk-l2': 'GPS boundary check ensures punches only record within your factory radius.',
+        'wrk-l3': 'Speaks attendance confirmation aloud in Hindi so anyone can verify a punch.',
+        'wrk-btn': 'Open worker punch screen',
+        'rule-title': 'Built-in factory shift and A4 color rules',
+        'rule-lead': 'Starts pre-configured with six standard day and night shifts, adjustable anytime inside your company settings.',
+        'box-shifts-title': 'Default shift schedule (30-min food break deducted)',
+        'th-def-shift': 'Shift code',
+        'th-def-window': 'Window',
+        'th-def-clock': 'Clock hrs',
+        'th-def-net': 'Net worked',
+        'box-colors-title': 'A4 sheet row color standard',
+        'sw-hdr': 'Table column header',
+        'sw-sun': 'Sunday (100% positive OT)',
+        'sw-hol': 'Marked holiday (100% OT)',
+        'sw-miss': 'Missing entry or exit punch',
+        'sw-tot': 'Monthly Total OT footer',
+        'sw-neg': 'Incomplete shift (<8:00 net)',
+        'ft-brand': 'Haaziri',
+        'ft-desc': 'Attendance register and payroll calculation platform.',
+        'ft-dash': 'Payroll workspace',
+        'ft-wrk': 'Worker punch screen'
+      },
+      hi: {
+        'txt-brand-name': 'हाज़िरी',
+        'nav-workflow': 'प्रक्रिया',
+        'nav-workspaces': 'कंपनी वर्कस्पेस',
+        'nav-rules': 'शिफ्ट और ओटी नियम',
+        'txt-nav-worker': 'कर्मचारी स्क्रीन',
+        'txt-nav-dash': 'कार्यस्थल खोलें',
+        'hero-title': 'कच्ची हाज़िरी से सटीक वेतन और A4 शीट तैयार करें।',
+        'hero-copy': 'बायोमेट्रिक पीडीएफ अपलोड करें या आने-जाने का समय पेस्ट करें। हाज़िरी अपने आप शिफ्ट चुनती है, भोजन अवकाश घटाती है, और हर कर्मचारी की प्रिंट करने योग्य A4 शीट बनाती है।',
+        'btn-hero-open': 'पेरोल कार्यस्थल खोलें',
+        'btn-hero-worker': 'कर्मचारी पंच स्क्रीन देखें',
+        'spec-title': 'लाइव नियम कैलकुलेटर',
+        'tab-late': 'देरी से आगमन (15 मि)',
+        'tab-short': 'अधूरी शिफ्ट',
+        'tab-sunday': 'रविवार ड्यूटी',
+        'lbl-sim-entry': 'आगमन समय',
+        'lbl-sim-exit': 'प्रस्थान समय',
+        'lbl-sim-day': 'दिन का प्रकार',
+        'opt-reg': 'सामान्य कार्यदिवस',
+        'opt-sun': 'रविवार',
+        'opt-hol': 'चिह्नित अवकाश',
+        'th-spec-date': 'दिनांक',
+        'th-spec-in': 'आगमन',
+        'th-spec-out': 'प्रस्थान',
+        'th-spec-shift': 'अनुमानित शिफ्ट',
+        'th-spec-ot': 'ओटी (घं:मि)',
+        'wf-title': 'मासिक वेतन गणना कैसे काम करती है',
+        'wf-lead': 'गेट के पंच लॉग या मोबाइल हाज़िरी से प्रिंट के लिए तैयार A4 रजिस्टर तक तीन आसान चरण।',
+        's1-title': 'लॉग अपलोड करें या पंच दर्ज करें',
+        's1-copy': 'मासिक पीडीएफ डालें, टेक्स्ट पेस्ट करें, या कर्मचारियों को उनके फोन से सीधे हाज़िरी लगाने दें।',
+        's2-title': 'कंपनी के नियम लागू करें',
+        's2-copy': 'यह सिस्टम नजदीकी शिफ्ट पहचानता है, भोजन अवकाश घटाता है, छूट समय गिनता है और रविवार को अलग करता है।',
+        's3-title': 'A4 हाज़िरी शीट डाउनलोड करें',
+        's3-copy': 'हर कर्मचारी के लिए रंग-कोडित A4 पेज, कुल ओवरटाइम घंटे और शुद्ध देय वेतन के साथ पीडीएफ बनाएं।',
+        'ws-title': 'हर कंपनी के लिए अलग सुरक्षित कार्यस्थल',
+        'ws-lead': 'गूगल क्लासरूम की तरह हर कंपनी का अपना अलग कोड होता है। कोई भी मालिक दूसरे की कंपनी का रिकॉर्ड या वेतन नहीं देख सकता।',
+        'own-title': 'मालिक पेरोल डैशबोर्ड',
+        'own-desc': 'बिना किसी कठिन सूत्र के अपनी शिफ्ट, ओवरटाइम नियम, अवकाश और कंपनी का नाम व लोगो सेट करें।',
+        'own-l1': 'अपनी शिफ्ट का समय, भोजन अवकाश और छूट समय खुद जोड़ें या बदलें।',
+        'own-l2': 'कई कर्मचारियों वाले पीडीएफ या टेक्स्ट लॉग को एक साथ पढ़कर गणना करें।',
+        'own-l3': 'अपनी कंपनी के नाम और लोगो के साथ प्रिंट-तैयार A4 पीडीएफ डाउनलोड करें।',
+        'own-btn': 'पेरोल कार्यस्थल खोलें',
+        'wrk-title': 'कर्मचारी गेट पंच स्क्रीन',
+        'wrk-desc': 'तेज धूप में मोबाइल पर आसानी से पढ़ने के लिए बनाया गया, बड़े बटन और हिंदी आवाज़ के साथ।',
+        'wrk-l1': 'कर्मचारी गेट पर लगे क्यूआर कोड को स्कैन करके या कोड डालकर जुड़ते हैं।',
+        'wrk-l2': 'जीपीएस जांच सुनिश्चित करती है कि हाज़िरी केवल कारखाने के भीतर से ही लगे।',
+        'wrk-l3': 'हाज़िरी लगने के बाद हिंदी में बोलकर पुष्टि सुनाता है ताकि कोई भ्रम न रहे।',
+        'wrk-btn': 'कर्मचारी पंच स्क्रीन खोलें',
+        'rule-title': 'मानक फैक्ट्री शिफ्ट और A4 रंग नियम',
+        'rule-lead': '6 मानक दिन और रात की शिफ्ट के साथ तैयार आता है, जिसे कंपनी सेटिंग में कभी भी बदला जा सकता है।',
+        'box-shifts-title': 'डिफ़ॉल्ट शिफ्ट तालिका (30 मिनट भोजन अवकाश घटाकर)',
+        'th-def-shift': 'शिफ्ट कोड',
+        'th-def-window': 'समय सीमा',
+        'th-def-clock': 'कुल घंटे',
+        'th-def-net': 'शुद्ध कार्य',
+        'box-colors-title': 'A4 शीट पंक्ति रंग मानक',
+        'sw-hdr': 'तालिका शीर्षक पट्टी',
+        'sw-sun': 'रविवार (100% सकारात्मक ओटी)',
+        'sw-hol': 'चिह्नित अवकाश (100% ओटी)',
+        'sw-miss': 'अधूरा आगमन या प्रस्थान पंच',
+        'sw-tot': 'मासिक कुल ओटी पंक्ति',
+        'sw-neg': 'अधूरी शिफ्ट (8:00 शुद्ध घंटे से कम)',
+        'ft-brand': 'हाज़िरी',
+        'ft-desc': 'उपस्थिति रजिस्टर और वेतन गणना प्रणाली।',
+        'ft-dash': 'पेरोल कार्यस्थल',
+        'ft-wrk': 'कर्मचारी पंच स्क्रीन'
+      }
+    };
+
+    function setLang(nextLang) {
+      lang = nextLang;
+      document.documentElement.lang = nextLang;
+      document.getElementById('btn-lang-en').classList.toggle('active', nextLang === 'en');
+      document.getElementById('btn-lang-hi').classList.toggle('active', nextLang === 'hi');
+
+      const map = COPY[nextLang];
+      Object.keys(map).forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = map[id];
+      });
+      recalcHero();
+    }
+
+    recalcHero();
+  </script>
+</body>
+</html>

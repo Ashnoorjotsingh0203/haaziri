@@ -1,0 +1,14 @@
+# Secrets & local environment files (NEVER upload to GitHub)
+.env
+.env.*
+!.env.example
+
+# Generated local outputs & runtime caches
+salary_system/output/
+salary_system/attendance_sheet_*.pdf
+**/__pycache__/
+*.pyc
+*.exe
+*.bin
+.DS_Store
+Thumbs.db

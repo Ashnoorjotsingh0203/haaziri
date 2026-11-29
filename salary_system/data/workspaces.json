@@ -1,0 +1,124 @@
+{
+  "workspaces": {
+    "APEX-882": {
+      "company_id": "APEX-882",
+      "company_name": "Apex Precision Engineering Works Ltd.",
+      "company_subtext": "Plot No. 42, Okhla Industrial Area Phase-III, New Delhi - 110020",
+      "logo_filename": "company_logo.png",
+      "shifts": [
+        {
+          "name": "6a-2p",
+          "start_time": "06:00",
+          "end_time": "14:00",
+          "clock_hours": 8.0,
+          "net_hours": 7.5,
+          "is_overnight": false
+        },
+        {
+          "name": "8:30a-5p",
+          "start_time": "08:30",
+          "end_time": "17:00",
+          "clock_hours": 8.5,
+          "net_hours": 8.0,
+          "is_overnight": false
+        },
+        {
+          "name": "9a-6p",
+          "start_time": "09:00",
+          "end_time": "18:00",
+          "clock_hours": 9.0,
+          "net_hours": 8.5,
+          "is_overnight": false
+        },
+        {
+          "name": "7p-3:30a",
+          "start_time": "19:00",
+          "end_time": "03:30",
+          "clock_hours": 8.5,
+          "net_hours": 8.0,
+          "is_overnight": true
+        },
+        {
+          "name": "7:30p-4:30a",
+          "start_time": "19:30",
+          "end_time": "04:30",
+          "clock_hours": 9.0,
+          "net_hours": 8.5,
+          "is_overnight": true
+        },
+        {
+          "name": "8p-5:30a",
+          "start_time": "20:00",
+          "end_time": "05:30",
+          "clock_hours": 9.5,
+          "net_hours": 9.0,
+          "is_overnight": true
+        }
+      ],
+      "rules": {
+        "food_break_minutes": 30,
+        "grace_period_minutes": 10,
+        "standard_net_hours": 8.0,
+        "negative_ot_enabled": true,
+        "late_entry_shifts_end": true,
+        "early_entry_counts_ot": false,
+        "sunday_is_full_ot": true,
+        "marked_holidays": [
+          "2026-10-02",
+          "2026-10-20"
+        ],
+        "double_shift_merge_threshold_mins": 30
+      },
+      "salary_config": {
+        "wage_type": "daily",
+        "base_rate": 700.0,
+        "standard_monthly_days": 26,
+        "standard_hours_per_day": 8.0,
+        "ot_multiplier": 1.0,
+        "deductions": 500.0
+      },
+      "geofence": {
+        "enabled": true,
+        "latitude": 28.5355,
+        "longitude": 77.2732,
+        "radius_meters": 150
+      },
+      "workers": [
+        {
+          "worker_id": "101",
+          "name": "Ramesh Kumar",
+          "hindi_name": "रमेश कुमार",
+          "role": "Lathe Operator",
+          "daily_wage": 700.0
+        },
+        {
+          "worker_id": "102",
+          "name": "Suresh Verma",
+          "hindi_name": "सुरेश वर्मा",
+          "role": "Press Technician",
+          "daily_wage": 750.0
+        },
+        {
+          "worker_id": "103",
+          "name": "Anita Devi",
+          "hindi_name": "अनीता देवी",
+          "role": "Quality Inspector",
+          "daily_wage": 680.0
+        }
+      ],
+      "live_punches": [
+        {
+          "id": "P-1795935956768",
+          "date_str": "2026-11-29",
+          "worker_id": "102",
+          "worker_name": "Suresh Verma",
+          "worker_hindi": "सुरेश वर्मा",
+          "punch_type": "IN",
+          "time_str": "12:35",
+          "distance_meters": 0.0,
+          "recorded_at": "2026-11-29T12:35:56"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,1096 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>हाज़िरी — कर्मचारी पंच स्क्रीन</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="vendor/lucide.min.js"></script>
+  <style>
+    :root {
+      --backdrop: #E9EEF4;
+      --surface: #FFFFFF;
+      --subtle: #F6F8FB;
+      --navy-deep: #102238;
+      --navy: #162C46;
+      --amber: #D97706;
+      --amber-soft: #FEF3C7;
+      --border: #D4DCE6;
+      --border-strong: #B4C0D0;
+      --ink: #0F172A;
+      --ink-muted: #475569;
+      --green: #15803D;
+      --green-hover: #166534;
+      --red: #B91C1C;
+      --red-hover: #991B1B;
+      --font-display: 'Bricolage Grotesque', 'Noto Sans Devanagari', sans-serif;
+      --font-sans: 'IBM Plex Sans', 'Noto Sans Devanagari', sans-serif;
+      --font-mono: 'IBM Plex Mono', monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    .hidden { display: none !important; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font-sans);
+      color: var(--ink);
+      background-color: var(--backdrop);
+      background-image: radial-gradient(#CBD5E1 1px, transparent 1px);
+      background-size: 20px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 14px;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .terminal-shell {
+      width: 100%;
+      max-width: 920px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 22px 48px -18px rgba(16, 34, 56, 0.22);
+      display: grid;
+      grid-template-columns: 1fr;
+    }
+
+    @media (min-width: 820px) {
+      .terminal-shell {
+        grid-template-columns: 340px 1fr;
+      }
+    }
+
+    /* LEFT: TIMECLOCK & LOCATION PANEL */
+    .clock-column {
+      background: var(--navy-deep);
+      color: #F8FAFC;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .top-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .workspace-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 8px;
+      padding: 5px 8px 5px 10px;
+    }
+
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #22C55E;
+      box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.25);
+      flex-shrink: 0;
+    }
+
+    .code-btn {
+      border: none;
+      background: rgba(255, 255, 255, 0.14);
+      color: #FFFFFF;
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    .code-btn:hover { background: rgba(255, 255, 255, 0.24); }
+
+    .lang-pill {
+      display: inline-flex;
+      background: rgba(255, 255, 255, 0.1);
+      padding: 3px;
+      border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .lang-pill button {
+      border: none;
+      background: transparent;
+      color: rgba(255, 255, 255, 0.8);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    .lang-pill button.active {
+      background: #FFFFFF;
+      color: var(--navy-deep);
+      font-weight: 600;
+    }
+
+    .clock-face {
+      padding: 14px 0 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .clock-digits {
+      font-family: var(--font-mono);
+      font-size: clamp(34px, 4.4vw, 44px);
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1.05;
+      color: #FFFFFF;
+    }
+
+    .clock-date {
+      font-size: 13px;
+      color: #CBD5E1;
+      margin-top: 5px;
+    }
+
+    .company-title {
+      font-family: var(--font-display);
+      font-size: 15px;
+      font-weight: 600;
+      color: #FBBF24;
+      margin-top: 8px;
+      line-height: 1.3;
+    }
+
+    .geo-panel {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .geo-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12.5px;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    .status-ok { background: #DCFCE7; color: #166534; }
+    .status-bad { background: #FEE2E2; color: #991B1B; }
+
+    .geo-links {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: #94A3B8;
+    }
+
+    .geo-links button {
+      background: none;
+      border: none;
+      padding: 0;
+      color: #E2E8F0;
+      text-decoration: underline;
+      cursor: pointer;
+      font-family: var(--font-sans);
+      font-size: 11.5px;
+    }
+
+    .last-punch-strip {
+      background: rgba(21, 128, 61, 0.22);
+      border: 1px solid rgba(74, 222, 128, 0.35);
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 12px;
+      color: #DCFCE7;
+    }
+
+    .left-footer {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .btn-ghost-dark {
+      flex: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 10px;
+      border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.06);
+      color: #F8FAFC;
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 500;
+      text-decoration: none;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-ghost-dark:hover { background: rgba(255, 255, 255, 0.13); }
+
+    /* RIGHT: WORKER SELECTION, PIN & PUNCH KEYS */
+    .action-column {
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+      background: var(--surface);
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .section-label {
+      font-family: var(--font-display);
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .worker-tools {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .voice-lookup-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: var(--subtle);
+      color: var(--navy);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .voice-lookup-btn.listening {
+      background: #FEF2F2;
+      border-color: var(--red);
+      color: var(--red);
+    }
+
+    .search-box {
+      position: relative;
+      margin-bottom: 10px;
+    }
+    .search-box input {
+      width: 100%;
+      padding: 8px 12px 8px 34px;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      color: var(--ink);
+      background: var(--subtle);
+    }
+    .search-box input:focus {
+      outline: none;
+      border-color: var(--navy);
+      background: #FFFFFF;
+    }
+    .search-box i, .search-box svg {
+      position: absolute;
+      left: 11px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--ink-muted);
+      pointer-events: none;
+    }
+
+    .worker-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      max-height: 235px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    @media (min-width: 820px) {
+      .worker-grid {
+        grid-template-columns: repeat(auto-fill, minmax(152px, 1fr));
+      }
+    }
+
+    .worker-card {
+      position: relative;
+      min-height: 60px;
+      padding: 10px 11px;
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      background: var(--surface);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-align: left;
+      box-shadow: inset 0 0 0 1px transparent;
+      transition: border-color 120ms ease, background-color 120ms ease, box-shadow 120ms ease;
+    }
+    .worker-card:hover {
+      background: var(--subtle);
+    }
+    .worker-card.selected {
+      border-color: var(--navy);
+      box-shadow: inset 0 0 0 1.5px var(--navy);
+      background: #EFF5FC;
+    }
+
+    .avatar-circle {
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      color: var(--navy);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+    .worker-card.selected .avatar-circle {
+      background: var(--navy);
+      border-color: var(--navy);
+      color: #FFFFFF;
+    }
+
+    .pin-strip {
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .pin-strip label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .pin-strip input {
+      width: 150px;
+      padding: 8px 12px;
+      font-family: var(--font-mono);
+      font-size: 20px;
+      letter-spacing: 0.32em;
+      text-align: center;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      background: #FFFFFF;
+      color: var(--ink);
+    }
+    .pin-strip input:focus {
+      outline: 2px solid var(--navy);
+      border-color: var(--navy);
+    }
+
+    /* Side-by-side Tactile Action Pads */
+    .punch-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .punch-btn {
+      width: 100%;
+      border: none;
+      border-radius: 12px;
+      padding: 15px 14px;
+      color: #FFFFFF;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+      font-family: var(--font-sans);
+      text-align: left;
+      box-shadow: 0 6px 14px -6px rgba(15, 23, 42, 0.35);
+      transition: transform 90ms ease, background-color 140ms ease;
+    }
+    .punch-btn:active { transform: translateY(1px) scale(0.99); }
+
+    .punch-in { background: var(--green); }
+    .punch-in:hover { background: var(--green-hover); }
+
+    .punch-out { background: var(--red); }
+    .punch-out:hover { background: var(--red-hover); }
+
+    .punch-icon-well {
+      width: 42px;
+      height: 42px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.18);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .punch-main-label {
+      font-family: var(--font-display);
+      font-size: 17px;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .punch-sub-label {
+      font-size: 11.5px;
+      opacity: 0.92;
+      margin-top: 2px;
+      line-height: 1.25;
+    }
+
+    @media (max-width: 819px) {
+      body {
+        padding: 0;
+        background-image: none;
+        background-color: var(--surface);
+        align-items: flex-start;
+      }
+      .terminal-shell {
+        border: none;
+        border-radius: 0;
+        box-shadow: none;
+        min-height: 100vh;
+      }
+      .clock-column {
+        padding: 12px 14px;
+        gap: 8px;
+      }
+      .clock-face {
+        padding: 8px 0;
+        margin-top: 8px !important;
+      }
+      .geo-panel {
+        margin-top: 8px !important;
+        padding: 8px 10px;
+      }
+      .action-column {
+        padding: 12px 14px 16px;
+        gap: 10px;
+      }
+      .punch-grid {
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .punch-btn {
+        padding: 12px 10px;
+        gap: 8px;
+      }
+      .punch-icon-well {
+        width: 34px;
+        height: 34px;
+      }
+      .punch-main-label { font-size: 14.5px; }
+      .punch-sub-label { font-size: 10.5px; }
+      .pin-strip input { width: 100%; }
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.58);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 60;
+    }
+    .modal-box {
+      background: #FFFFFF;
+      border-radius: 12px;
+      border: 1px solid var(--border-strong);
+      padding: 22px;
+      max-width: 380px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.3);
+    }
+    .modal-box input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      font-family: var(--font-mono);
+      font-size: 15px;
+      text-transform: uppercase;
+      margin: 12px 0 16px;
+    }
+    .modal-box input:focus {
+      outline: 2px solid var(--navy);
+      border-color: var(--navy);
+    }
+  </style>
+</head>
+<body>
+
+  <div class="terminal-shell">
+    <!-- LEFT COLUMN: CLOCK, WORKSPACE & GPS -->
+    <aside class="clock-column">
+      <div>
+        <div class="top-meta-row">
+          <div class="workspace-chip">
+            <span class="live-dot"></span>
+            <span class="mono" style="font-size:13px; font-weight:600;" id="hdr-code">APEX-882</span>
+            <button type="button" class="code-btn" onclick="openCodeModal()" id="btn-change-code">बदलें</button>
+          </div>
+
+          <div class="lang-pill" role="group" aria-label="Language">
+            <button type="button" id="btn-lang-hi" class="active" onclick="setLang('hi')">हिंदी</button>
+            <button type="button" id="btn-lang-en" onclick="setLang('en')">English</button>
+          </div>
+        </div>
+
+        <div class="clock-face" style="margin-top:14px;">
+          <div class="clock-digits" id="live-clock">08:30:00</div>
+          <div class="clock-date" id="live-date">रविवार, 29 नवम्बर 2026</div>
+          <div class="company-title" id="comp-title-display">Apex Precision Engineering Works Ltd.</div>
+        </div>
+
+        <div class="geo-panel" style="margin-top:14px;">
+          <div class="geo-row">
+            <span style="display:inline-flex; align-items:center; gap:6px; font-weight:600;">
+              <i data-lucide="map-pin" width="14" height="14"></i>
+              <span id="lbl-geo-check">स्थान सत्यापन</span>
+            </span>
+            <span class="status-badge status-ok" id="geo-badge">
+              <span id="geo-badge-txt">सीमा के अंदर (18 मी)</span>
+            </span>
+          </div>
+          <div class="geo-links">
+            <span id="lbl-geo-radius">सीमा: 150 मीटर</span>
+            <div style="display:flex; gap:10px;">
+              <button type="button" onclick="useRealGps()" id="btn-real-gps">असली जीपीएस</button>
+              <button type="button" onclick="toggleSimMode()" id="btn-sim-gps">टेस्ट मोड</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="last-punch-strip hidden" id="last-punch-strip" style="margin-top:12px;"></div>
+      </div>
+
+      <div class="left-footer">
+        <button type="button" class="btn-ghost-dark" onclick="speakGuide()">
+          <i data-lucide="volume-2" width="15" height="15"></i>
+          <span id="txt-listen-guide">आवाज़ में सुनें</span>
+        </button>
+        <a href="dashboard.html" class="btn-ghost-dark" id="link-owner-back">
+          <i data-lucide="layout-dashboard" width="15" height="15"></i>
+          <span id="txt-owner-back">मालिक डैशबोर्ड</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- RIGHT COLUMN: WORKER PICKER, PIN & PUNCH BUTTONS -->
+    <main class="action-column">
+      <div>
+        <div class="section-head">
+          <span class="section-label" id="lbl-select-worker">अपना नाम चुनें</span>
+          <div class="worker-tools">
+            <button type="button" class="voice-lookup-btn" id="btn-voice-search" onclick="startVoiceLookup()">
+              <i data-lucide="mic" width="14" height="14"></i>
+              <span id="txt-voice-search">बोलकर खोजें</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="search-box" id="worker-search-wrap">
+          <i data-lucide="search" width="14" height="14"></i>
+          <input type="text" id="worker-search-input" oninput="renderWorkers()" placeholder="नाम या आईडी से खोजें...">
+        </div>
+
+        <div class="worker-grid" id="worker-grid"></div>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <!-- Worker PIN Strip (visible only when selected worker has a PIN) -->
+        <div class="pin-strip hidden" id="pin-box">
+          <div>
+            <label for="worker-pin-input" id="lbl-worker-pin">अपना 4-अंकीय पिन दर्ज करें</label>
+            <div style="font-size:11.5px; color:var(--ink-muted);" id="lbl-worker-pin-sub">पंच लगाने से पहले पिन आवश्यक है</div>
+          </div>
+          <input type="password" id="worker-pin-input" maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="••••">
+        </div>
+
+        <!-- Side-by-side Punch In & Punch Out -->
+        <div class="punch-grid">
+          <button type="button" class="punch-btn punch-in" onclick="submitPunch('IN')">
+            <div class="punch-icon-well">
+              <i data-lucide="log-in" width="22" height="22"></i>
+            </div>
+            <div>
+              <div class="punch-main-label" id="btn-in-main">हाज़िरी लगाएं</div>
+              <div class="punch-sub-label" id="btn-in-sub">आगमन समय दर्ज करें</div>
+            </div>
+          </button>
+
+          <button type="button" class="punch-btn punch-out" onclick="submitPunch('OUT')">
+            <div class="punch-icon-well">
+              <i data-lucide="log-out" width="22" height="22"></i>
+            </div>
+            <div>
+              <div class="punch-main-label" id="btn-out-main">छुट्टी दर्ज करें</div>
+              <div class="punch-sub-label" id="btn-out-sub">प्रस्थान समय दर्ज करें</div>
+            </div>
+          </button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- FEEDBACK MODAL -->
+  <div class="modal-backdrop hidden" id="result-modal">
+    <div class="modal-box">
+      <div id="modal-icon-wrap" style="width:54px; height:54px; border-radius:50%; margin:0 auto 12px; display:flex; align-items:center; justify-content:center;"></div>
+      <h2 style="font-size:20px; margin:0 0 8px; font-family:var(--font-display);" id="modal-title"></h2>
+      <p style="font-size:14px; color:var(--ink-muted); margin:0 0 14px;" id="modal-msg"></p>
+      <div class="mono" style="font-size:12px; padding:8px; background:var(--subtle); border-radius:6px; margin-bottom:16px;" id="modal-geo"></div>
+      <button type="button" onclick="closeResultModal()" style="width:100%; padding:10px; border:none; border-radius:8px; background:var(--navy); color:#FFF; font-size:14px; font-weight:600; cursor:pointer;" id="btn-modal-close">
+        ठीक है
+      </button>
+    </div>
+  </div>
+
+  <!-- STYLED WORKSPACE CODE MODAL (replaces browser prompt) -->
+  <div class="modal-backdrop hidden" id="code-modal">
+    <div class="modal-box" style="text-align:left;">
+      <h3 style="margin:0 0 6px; font-family:var(--font-display); font-size:18px;" id="m-code-title">कंपनी कोड बदलें</h3>
+      <p style="margin:0; font-size:13px; color:var(--ink-muted);" id="m-code-desc">अपने कारखाने का कार्यस्थल कोड दर्ज करें (जैसे APEX-882)।</p>
+      <input type="text" id="input-company-code" placeholder="APEX-882">
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button type="button" onclick="closeCodeModal()" style="padding:9px 14px; border:1px solid var(--border-strong); background:#fff; border-radius:7px; cursor:pointer; font-weight:500;" id="m-code-cancel">रद्द करें</button>
+        <button type="button" onclick="applyCodeModal()" style="padding:9px 16px; border:none; background:var(--navy); color:#fff; border-radius:7px; cursor:pointer; font-weight:600;" id="m-code-apply">जोड़ें</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    lucide.createIcons();
+
+    const params = new URLSearchParams(window.location.search);
+    let companyCode = (params.get('code') || 'APEX-882').toUpperCase();
+    let lang = 'hi';
+    let workspace = null;
+    let workers = [
+      { worker_id: '101', name: 'Ramesh Kumar', hindi_name: 'रमेश कुमार', has_pin: false },
+      { worker_id: '102', name: 'Suresh Verma', hindi_name: 'सुरेश वर्मा', has_pin: false }
+    ];
+    let selectedWorkerId = '101';
+    let factoryCoords = { lat: 28.5355, lng: 77.2732, radius: 150, enabled: true };
+    let simInside = true;
+    let liveCoords = null;
+
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('live-clock').textContent = now.toLocaleTimeString('en-US', { hour12: false });
+      document.getElementById('live-date').textContent = now.toLocaleDateString(
+        lang === 'hi' ? 'hi-IN' : 'en-US',
+        { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }
+      );
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    async function loadWorkspaceData() {
+      document.getElementById('hdr-code').textContent = companyCode;
+      try {
+        const res = await fetch(`/api/worker/workspace/${companyCode}`);
+        if (res.ok) {
+          const data = await res.json();
+          workspace = data.workspace;
+          document.getElementById('comp-title-display').textContent = workspace.company_name;
+          workers = workspace.workers || workers;
+          if (workers.length && !workers.find(w => w.worker_id === selectedWorkerId)) {
+            selectedWorkerId = workers[0].worker_id;
+          }
+          const g = workspace.geofence || {};
+          factoryCoords = {
+            lat: Number(g.latitude || 28.5355),
+            lng: Number(g.longitude || 77.2732),
+            radius: Number(g.radius_meters || 150),
+            enabled: Boolean(g.enabled ?? true)
+          };
+          updateGeoUI();
+          renderWorkers();
+          updatePinUI();
+        }
+      } catch (e) {
+        renderWorkers();
+        updatePinUI();
+      }
+    }
+
+    function updatePinUI() {
+      const w = workers.find(x => x.worker_id === selectedWorkerId);
+      const box = document.getElementById('pin-box');
+      const inp = document.getElementById('worker-pin-input');
+      if (w && w.has_pin) {
+        box.classList.remove('hidden');
+      } else {
+        box.classList.add('hidden');
+        if (inp) inp.value = '';
+      }
+    }
+
+    function renderWorkers() {
+      const grid = document.getElementById('worker-grid');
+      const q = (document.getElementById('worker-search-input')?.value || '').trim().toLowerCase();
+      grid.innerHTML = '';
+
+      const filtered = workers.filter(w =>
+        !q ||
+        w.name.toLowerCase().includes(q) ||
+        (w.hindi_name && w.hindi_name.toLowerCase().includes(q)) ||
+        String(w.worker_id).toLowerCase().includes(q)
+      );
+
+      const searchWrap = document.getElementById('worker-search-wrap');
+      if (searchWrap) {
+        searchWrap.classList.toggle('hidden', workers.length <= 4 && !q);
+      }
+
+      filtered.forEach(w => {
+        const initials = (w.name || 'W').split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase();
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'worker-card' + (w.worker_id === selectedWorkerId ? ' selected' : '');
+        card.onclick = () => selectWorker(w.worker_id);
+
+        const av = document.createElement('div');
+        av.className = 'avatar-circle';
+        av.textContent = initials;
+
+        const info = document.createElement('div');
+        info.style.minWidth = '0';
+
+        const nm = document.createElement('div');
+        nm.style.cssText = 'font-weight:600; font-size:13.5px; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;';
+        nm.textContent = lang === 'hi' ? (w.hindi_name || w.name) : w.name;
+
+        const meta = document.createElement('div');
+        meta.className = 'mono';
+        meta.style.cssText = 'font-size:11px; color:var(--ink-muted);';
+        meta.textContent = `ID: ${w.worker_id}${w.has_pin ? ' • PIN' : ''}`;
+
+        info.appendChild(nm);
+        info.appendChild(meta);
+        card.appendChild(av);
+        card.appendChild(info);
+        grid.appendChild(card);
+      });
+    }
+
+    function selectWorker(id) {
+      selectedWorkerId = id;
+      const inp = document.getElementById('worker-pin-input');
+      if (inp) inp.value = '';
+      renderWorkers();
+      updatePinUI();
+      const w = workers.find(x => x.worker_id === id);
+      if (w) {
+        const nm = lang === 'hi' ? (w.hindi_name || w.name) : w.name;
+        const pinHint = w.has_pin
+          ? (lang === 'hi' ? ' कृपया अपना पिन डालें।' : ' Please enter your PIN.')
+          : '';
+        speak((lang === 'hi' ? `${nm} चुना गया।` : `${nm} selected.`) + pinHint);
+      }
+    }
+
+    function openCodeModal() {
+      document.getElementById('input-company-code').value = companyCode;
+      document.getElementById('code-modal').classList.remove('hidden');
+      document.getElementById('input-company-code').focus();
+    }
+    function closeCodeModal() {
+      document.getElementById('code-modal').classList.add('hidden');
+    }
+    function applyCodeModal() {
+      const next = document.getElementById('input-company-code').value.trim().toUpperCase();
+      if (next) {
+        companyCode = next;
+        loadWorkspaceData();
+      }
+      closeCodeModal();
+    }
+
+    function toggleSimMode() {
+      liveCoords = null;
+      simInside = !simInside;
+      updateGeoUI();
+    }
+
+    function useRealGps() {
+      if (!navigator.geolocation) return;
+      navigator.geolocation.getCurrentPosition(pos => {
+        liveCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        updateGeoUI();
+      });
+    }
+
+    function haversine(lat1, lon1, lat2, lon2) {
+      const R = 6371e3;
+      const p1 = lat1 * Math.PI / 180, p2 = lat2 * Math.PI / 180;
+      const dp = (lat2 - lat1) * Math.PI / 180, dl = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+      return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+    }
+
+    function updateGeoUI() {
+      document.getElementById('lbl-geo-radius').textContent = lang === 'hi'
+        ? `सीमा: ${factoryCoords.radius} मीटर`
+        : `Radius limit: ${factoryCoords.radius}m`;
+
+      let inside = simInside;
+      let dist = simInside ? 18 : 340;
+      if (liveCoords) {
+        dist = haversine(factoryCoords.lat, factoryCoords.lng, liveCoords.lat, liveCoords.lng);
+        inside = !factoryCoords.enabled || dist <= factoryCoords.radius;
+      }
+
+      const badge = document.getElementById('geo-badge');
+      const txt = document.getElementById('geo-badge-txt');
+      badge.className = 'status-badge ' + (inside ? 'status-ok' : 'status-bad');
+      txt.textContent = inside
+        ? (lang === 'hi' ? `सीमा के अंदर (${dist} मी)` : `Inside gate (${dist}m)`)
+        : (lang === 'hi' ? `सीमा से बाहर (${dist} मी)` : `Outside (${dist}m)`);
+    }
+
+    async function submitPunch(punchType) {
+      const selectedW = workers.find(x => x.worker_id === selectedWorkerId);
+      const pinInp = document.getElementById('worker-pin-input');
+      const pinVal = pinInp ? pinInp.value.trim() : '';
+      if (selectedW && selectedW.has_pin && !pinVal) {
+        const msg = lang === 'hi' ? 'कृपया पहले अपना पिन दर्ज करें।' : 'Please enter your PIN first.';
+        speak(msg);
+        if (pinInp) pinInp.focus();
+        showResultModal(false, lang === 'hi' ? 'पिन आवश्यक है' : 'PIN required', msg, lang === 'hi' ? 'पिन खाली है' : 'PIN is empty');
+        return;
+      }
+
+      const lat = liveCoords ? liveCoords.lat : (simInside ? factoryCoords.lat : factoryCoords.lat + 0.004);
+      const lng = liveCoords ? liveCoords.lng : (simInside ? factoryCoords.lng : factoryCoords.lng + 0.004);
+
+      const fd = new FormData();
+      fd.append('company_code', companyCode);
+      fd.append('worker_id', selectedWorkerId);
+      fd.append('punch_type', punchType);
+      fd.append('latitude', String(lat));
+      fd.append('longitude', String(lng));
+      if (pinVal) fd.append('pin', pinVal);
+
+      try {
+        const res = await fetch('/api/worker/punch', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          if (pinInp) pinInp.value = '';
+          const strip = document.getElementById('last-punch-strip');
+          strip.classList.remove('hidden');
+          strip.textContent = lang === 'hi'
+            ? `✓ ${data.worker_name_hi} • ${punchType === 'IN' ? 'आगमन' : 'प्रस्थान'} (${data.time})`
+            : `✓ ${data.worker_name_en} • ${punchType} recorded (${data.time})`;
+
+          speak(lang === 'hi' ? data.speech_hi : data.speech_en);
+          showResultModal(
+            true,
+            lang === 'hi'
+              ? (punchType === 'IN' ? 'हाज़िरी दर्ज हो गई' : 'छुट्टी दर्ज हो गई')
+              : (punchType === 'IN' ? 'Punch in recorded' : 'Punch out recorded'),
+            lang === 'hi' ? data.speech_hi : data.speech_en,
+            lang === 'hi'
+              ? `समय: ${data.time} | दूरी: ${data.distance_meters} मीटर`
+              : `Time: ${data.time} | Distance: ${data.distance_meters}m`
+          );
+        } else {
+          speak(lang === 'hi' ? data.speech_hi : data.speech_en);
+          const geoMeta = data.error === 'INVALID_PIN'
+            ? (lang === 'hi' ? 'पिन सत्यापन विफल' : 'PIN verification failed')
+            : (lang === 'hi'
+              ? `दूरी: ${data.distance_meters} मी (सीमा: ${data.max_radius} मी)`
+              : `Distance: ${data.distance_meters}m (Limit: ${data.max_radius}m)`);
+          showResultModal(
+            false,
+            lang === 'hi' ? 'हाज़िरी अस्वीकृत' : 'Punch denied',
+            lang === 'hi' ? data.speech_hi : data.speech_en,
+            geoMeta
+          );
+        }
+      } catch (e) {
+        showResultModal(false, lang === 'hi' ? 'सर्वर से संपर्क नहीं' : 'Connection error', e.message, 'Offline');
+      }
+    }
+
+    function showResultModal(ok, title, msg, geo) {
+      const iconWrap = document.getElementById('modal-icon-wrap');
+      iconWrap.style.backgroundColor = ok ? '#DCFCE7' : '#FEE2E2';
+      iconWrap.style.color = ok ? '#15803D' : '#B91C1C';
+      iconWrap.innerHTML = ok
+        ? '<i data-lucide="check-circle-2" width="28" height="28"></i>'
+        : '<i data-lucide="alert-triangle" width="28" height="28"></i>';
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-msg').textContent = msg;
+      document.getElementById('modal-geo').textContent = geo;
+      document.getElementById('result-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeResultModal() {
+      document.getElementById('result-modal').classList.add('hidden');
+    }
+
+    function speak(text) {
+      if (!('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = lang === 'hi' ? 'hi-IN' : 'en-US';
+      u.rate = 0.95;
+      window.speechSynthesis.speak(u);
+    }
+
+    function speakGuide() {
+      speak(lang === 'hi'
+        ? 'अपना नाम चुनें। पिन होने पर पिन डालें। काम शुरू करने के लिए हरा बटन और छुट्टी के समय लाल बटन दबाएं।'
+        : 'Select your name, enter your PIN if required, then tap Punch In or Punch Out.');
+    }
+
+    function startVoiceLookup() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        speak(lang === 'hi' ? 'इस ब्राउज़र में माइक्रोफ़ोन खोज उपलब्ध नहीं है।' : 'Voice recognition is not supported in this browser.');
+        return;
+      }
+      const btn = document.getElementById('btn-voice-search');
+      const rec = new SR();
+      rec.lang = lang === 'hi' ? 'hi-IN' : 'en-US';
+      btn.classList.add('listening');
+      rec.onresult = (ev) => {
+        const spoken = ev.results[0][0].transcript.toLowerCase();
+        const match = workers.find(w =>
+          spoken.includes(w.worker_id) ||
+          spoken.includes(w.name.toLowerCase().split(' ')[0]) ||
+          (w.hindi_name && spoken.includes(w.hindi_name.split(' ')[0]))
+        );
+        if (match) {
+          selectWorker(match.worker_id);
+        } else {
+          speak(lang === 'hi' ? 'नाम नहीं मिला, कृपया सूची से चुनें।' : 'Worker not found, please tap your name.');
+        }
+      };
+      rec.onend = () => btn.classList.remove('listening');
+      rec.start();
+    }
+
+    const W_COPY = {
+      hi: {
+        'btn-change-code': 'बदलें',
+        'lbl-select-worker': 'अपना नाम चुनें',
+        'txt-voice-search': 'बोलकर खोजें',
+        'lbl-geo-check': 'स्थान सत्यापन',
+        'btn-real-gps': 'असली जीपीएस',
+        'btn-sim-gps': 'टेस्ट मोड',
+        'lbl-worker-pin': 'अपना 4-अंकीय पिन दर्ज करें',
+        'lbl-worker-pin-sub': 'पंच लगाने से पहले पिन आवश्यक है',
+        'btn-in-main': 'हाज़िरी लगाएं',
+        'btn-in-sub': 'आगमन समय दर्ज करें',
+        'btn-out-main': 'छुट्टी दर्ज करें',
+        'btn-out-sub': 'प्रस्थान समय दर्ज करें',
+        'txt-listen-guide': 'आवाज़ में सुनें',
+        'txt-owner-back': 'मालिक डैशबोर्ड',
+        'btn-modal-close': 'ठीक है',
+        'm-code-title': 'कंपनी कोड बदलें',
+        'm-code-desc': 'अपने कारखाने का कार्यस्थल कोड दर्ज करें (जैसे APEX-882)।',
+        'm-code-cancel': 'रद्द करें',
+        'm-code-apply': 'जोड़ें'
+      },
+      en: {
+        'btn-change-code': 'Change',
+        'lbl-select-worker': 'Select your name',
+        'txt-voice-search': 'Speak name',
+        'lbl-geo-check': 'Location check',
+        'btn-real-gps': 'Real GPS',
+        'btn-sim-gps': 'Test mode',
+        'lbl-worker-pin': 'Enter your 4-digit PIN',
+        'lbl-worker-pin-sub': 'Required before punching',
+        'btn-in-main': 'Punch in',
+        'btn-in-sub': 'Record shift arrival',
+        'btn-out-main': 'Punch out',
+        'btn-out-sub': 'Record departure time',
+        'txt-listen-guide': 'Voice guide',
+        'txt-owner-back': 'Owner console',
+        'btn-modal-close': 'Close',
+        'm-code-title': 'Switch company code',
+        'm-code-desc': 'Enter your factory workspace code (e.g. APEX-882).',
+        'm-code-cancel': 'Cancel',
+        'm-code-apply': 'Load'
+      }
+    };
+
+    function setLang(nextLang) {
+      lang = nextLang;
+      document.documentElement.lang = nextLang;
+      document.getElementById('btn-lang-hi').classList.toggle('active', nextLang === 'hi');
+      document.getElementById('btn-lang-en').classList.toggle('active', nextLang === 'en');
+      const map = W_COPY[nextLang];
+      Object.keys(map).forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = map[id];
+      });
+      const searchInp = document.getElementById('worker-search-input');
+      if (searchInp) {
+        searchInp.placeholder = nextLang === 'hi' ? 'नाम या आईडी से खोजें...' : 'Search name or ID...';
+      }
+      renderWorkers();
+      updateGeoUI();
+      updateClock();
+    }
+
+    loadWorkspaceData();
+  </script>
+</body>
+</html>

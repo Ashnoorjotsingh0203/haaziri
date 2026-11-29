@@ -1,0 +1,2457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Haaziri — Payroll & Attendance Workspace</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="vendor/lucide.min.js"></script>
+  <style>
+    :root {
+      --canvas: #F4F5F7;
+      --surface: #FFFFFF;
+      --recessed: #EEF1F6;
+      --border: #D4DCE6;
+      --border-strong: #B4C0D0;
+      --ink: #0F172A;
+      --ink-muted: #475569;
+      --ink-subtle: #64748B;
+      --navy: #162C46;
+      --navy-hover: #102238;
+      --amber: #D97706;
+      --emerald: #15803D;
+      --emerald-bg: #ECFDF5;
+      --crimson: #DC2626;
+      --sunday-bg: #FADBD8;
+      --holiday-bg: #D6EAF8;
+      --missing-bg: #FFF2CC;
+      --total-bg: #E8E8E8;
+      --font-display: 'Bricolage Grotesque', 'Noto Sans Devanagari', sans-serif;
+      --font-sans: 'IBM Plex Sans', 'Noto Sans Devanagari', sans-serif;
+      --font-mono: 'IBM Plex Mono', monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    .hidden { display: none !important; }
+
+    body {
+      margin: 0;
+      background-color: var(--canvas);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: var(--font-display);
+      letter-spacing: -0.02em;
+      margin: 0;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .container {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      height: 36px;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 0 13px;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background-color 140ms ease, border-color 140ms ease;
+    }
+    .btn:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+    .btn-primary { background-color: var(--navy); color: #FFFFFF; }
+    .btn-primary:hover { background-color: var(--navy-hover); }
+    .btn-secondary { background-color: var(--surface); color: var(--ink); border-color: var(--border-strong); }
+    .btn-secondary:hover { background-color: var(--recessed); }
+    .btn-sm { height: 31px; padding: 0 10px; font-size: 12px; }
+    .btn-danger-ghost { background: transparent; color: var(--crimson); padding: 0 10px; height: 31px; }
+    .btn-danger-ghost:hover { background: #FEF2F2; }
+
+    /* Top Header */
+    .topbar {
+      background-color: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: relative;
+      z-index: 40;
+    }
+    @media (min-width: 1120px) {
+      .topbar { position: sticky; top: 0; }
+    }
+
+    .topbar-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 60px;
+      padding: 10px 0;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      text-decoration: none;
+      color: var(--ink);
+    }
+    .brand-name {
+      font-family: var(--font-display);
+      font-size: 19px;
+      font-weight: 700;
+    }
+
+    .workspace-switcher {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding-left: 14px;
+      border-left: 1px solid var(--border);
+    }
+
+    .workspace-switcher select {
+      height: 36px;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink);
+      background-color: var(--recessed);
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      padding: 0 26px 0 10px;
+      max-width: 265px;
+      text-overflow: ellipsis;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .lang-toggle {
+      display: inline-flex;
+      align-items: center;
+      height: 36px;
+      padding: 3px;
+      background-color: var(--recessed);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+    }
+    .lang-toggle button {
+      border: none;
+      background: transparent;
+      color: var(--ink-muted);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .lang-toggle button.active {
+      background-color: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 1px 2px rgba(17, 24, 39, 0.08);
+    }
+
+    /* Subnav Tabs */
+    .subnav {
+      background-color: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .tab-row {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+    }
+
+    .tab-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 16px;
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--ink-muted);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tab-btn:hover { color: var(--ink); }
+    .tab-btn.active {
+      color: var(--navy);
+      border-bottom-color: var(--navy);
+      font-weight: 600;
+    }
+
+    /* Main Content */
+    .workspace-body {
+      padding: 24px 0 56px;
+    }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* Structural Panels */
+    .panel {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .panel-header {
+      padding: 14px 18px;
+      background-color: #FAFBFD;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .panel-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .panel-body {
+      padding: 18px;
+    }
+
+    /* Form Controls */
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 14px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink-muted);
+      margin-bottom: 5px;
+    }
+
+    .field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+    .field select,
+    .field textarea {
+      width: 100%;
+      padding: 8px 11px;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      color: var(--ink);
+      background-color: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      min-height: 36px;
+    }
+
+    .field input.mono, .field textarea.mono {
+      font-family: var(--font-mono);
+    }
+
+    .field input:focus, .field select:focus, .field textarea:focus {
+      outline: none;
+      border-color: var(--navy);
+      box-shadow: 0 0 0 2px rgba(22, 44, 70, 0.12);
+    }
+
+    .gate-split-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (min-width: 960px) {
+      .gate-split-grid {
+        grid-template-columns: 380px 1fr;
+      }
+    }
+
+    .table-scroll {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    /* Intake Grid */
+    .intake-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 18px;
+      margin-bottom: 20px;
+    }
+
+    @media (min-width: 900px) {
+      .intake-grid {
+        grid-template-columns: 7fr 5fr;
+      }
+    }
+
+    .upload-drop {
+      border: 1px dashed var(--border-strong);
+      border-radius: 6px;
+      padding: 12px 14px;
+      background-color: #FAFBFD;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    /* Summary Ledger Strip */
+    .summary-strip {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 20px;
+      overflow: hidden;
+    }
+
+    @media (min-width: 768px) {
+      .summary-strip { grid-template-columns: repeat(4, 1fr); }
+    }
+
+    .summary-cell {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+    }
+    .summary-cell:nth-child(even) { border-right: none; }
+    @media (min-width: 768px) {
+      .summary-cell { border-bottom: none; border-right: 1px solid var(--border) !important; }
+      .summary-cell:last-child { border-right: none !important; }
+    }
+
+    .summary-label {
+      font-size: 12px;
+      color: var(--ink-muted);
+      margin-bottom: 4px;
+    }
+
+    .summary-value {
+      font-family: var(--font-mono);
+      font-size: 22px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .summary-sub {
+      font-size: 12px;
+      color: var(--ink-subtle);
+      margin-top: 2px;
+    }
+
+    /* Employee Pill Switcher */
+    .emp-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .emp-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .emp-pill {
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background-color: var(--surface);
+      color: var(--ink-muted);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .emp-pill.active {
+      background-color: var(--navy);
+      border-color: var(--navy);
+      color: #FFFFFF;
+    }
+
+    /* A4 Attendance Sheet Presentation */
+    .a4-sheet {
+      background-color: #FFFFFF;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 8px 24px -10px rgba(31, 58, 95, 0.12);
+    }
+
+    .a4-header {
+      padding: 20px 24px 16px;
+      border-bottom: 1px solid var(--border);
+      background-color: #FFFFFF;
+    }
+
+    .company-brand-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding-bottom: 12px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .company-brand-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo-box {
+      width: 42px;
+      height: 42px;
+      border-radius: 6px;
+      background-color: var(--navy);
+      color: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 18px;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .logo-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #FFFFFF;
+    }
+
+    .sheet-title-block {
+      text-align: center;
+    }
+    .sheet-title-block h2 {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: #0F172A;
+    }
+    .sheet-meta-line {
+      font-size: 13px;
+      color: var(--ink-muted);
+      margin-top: 4px;
+    }
+
+    /* Official Sheet Table */
+    .sheet-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+
+    .sheet-table thead th {
+      background-color: #1F3A5F;
+      color: #FFFFFF;
+      font-weight: 600;
+      padding: 9px 12px;
+      text-align: left;
+      border-right: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .sheet-table thead th:last-child { border-right: none; }
+
+    .sheet-table tbody td {
+      padding: 7px 12px;
+      border-bottom: 1px solid #E2E8F0;
+      border-right: 1px solid #EDF2F7;
+      color: #1E293B;
+    }
+    .sheet-table tbody td:last-child { border-right: none; }
+
+    .row-sunday { background-color: #FADBD8 !important; color: #78281F !important; }
+    .row-holiday { background-color: #D6EAF8 !important; color: #1B4F72 !important; }
+    .row-missing { background-color: #FFF2CC !important; color: #7D6608 !important; }
+    .row-regular { background-color: #FFFFFF; }
+    .row-total { background-color: #E8E8E8 !important; color: #111827 !important; font-weight: 700; }
+    .neg-ot { color: #DC2626 !important; font-weight: 700 !important; }
+
+    .sheet-footer-legend {
+      padding: 14px 20px;
+      background-color: #F8FAFC;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    .legend-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 8px;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 13px;
+      height: 13px;
+      border-radius: 2px;
+      border: 1px solid rgba(0, 0, 0, 0.18);
+      display: inline-block;
+    }
+
+    .payroll-slip-bar {
+      padding: 12px 20px;
+      background-color: var(--emerald-bg);
+      border-top: 1px solid #A7F3D0;
+      font-size: 13px;
+      color: #065F46;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    /* Simple Table for Shifts / Workers */
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    .data-table th {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border-strong);
+      color: var(--ink-muted);
+      font-weight: 600;
+      font-size: 12px;
+    }
+    .data-table td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    /* Switch / Checkbox rows */
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 0;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .check-row input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--navy);
+    }
+
+    .tag-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      background-color: var(--holiday-bg);
+      color: #1B4F72;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+    .tag-chip button {
+      border: none;
+      background: transparent;
+      color: #1B4F72;
+      cursor: pointer;
+      padding: 0;
+      display: inline-flex;
+    }
+
+    /* QR Signboard */
+    .qr-signboard {
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 24px;
+      text-align: center;
+      background-color: #FFFFFF;
+    }
+    .qr-box {
+      display: inline-block;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background-color: #FFFFFF;
+      margin: 14px 0;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(17, 24, 39, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 60;
+    }
+    .modal-backdrop.hidden { display: none; }
+    .modal-card {
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      max-width: 440px;
+      width: 100%;
+      padding: 22px;
+      box-shadow: 0 20px 40px -12px rgba(17, 24, 39, 0.25);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background-color: var(--ink);
+      color: #FFFFFF;
+      padding: 10px 16px;
+      border-radius: 6px;
+      font-size: 13px;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      z-index: 70;
+    }
+    .toast.show { display: inline-flex; }
+
+    @media print {
+      .topbar, .subnav, .intake-grid, .summary-strip, .emp-bar, .no-print { display: none !important; }
+      body { background: #FFFFFF; }
+      .a4-sheet { border: none; box-shadow: none; }
+      @page { size: A4 portrait; margin: 6mm; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TOP WORKSPACE HEADER -->
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="topbar-left">
+        <a href="landing.html" class="brand">
+          <svg width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <rect x="2" y="2" width="28" height="28" rx="6" fill="#1F3A5F"/>
+            <path d="M9 9V23M23 9V23M9 16H23" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="square"/>
+            <circle cx="23" cy="9" r="2.2" fill="#D97706"/>
+          </svg>
+          <span class="brand-name" id="txt-brand-name">Haaziri</span>
+        </a>
+
+        <div class="workspace-switcher">
+          <select id="workspace-select" onchange="switchWorkspace(this.value)" aria-label="Company workspace">
+            <option value="APEX-882">Apex Precision Engineering Works Ltd. (APEX-882)</option>
+          </select>
+          <button class="btn btn-secondary btn-sm" onclick="openNewWorkspaceModal()" title="Create new company classroom">
+            <i data-lucide="plus" width="14" height="14"></i>
+            <span id="btn-new-company">New company</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="lang-toggle" role="group" aria-label="Language">
+          <button id="btn-lang-en" class="active" onclick="setLanguage('en')">English</button>
+          <button id="btn-lang-hi" onclick="setLanguage('hi')">हिंदी</button>
+        </div>
+
+        <button class="btn btn-secondary" id="btn-owner-auth" onclick="handleAuthButtonClick()">
+          <i data-lucide="user-check" width="15" height="15"></i>
+          <span id="txt-owner-auth">Owner sign in</span>
+        </button>
+
+        <button class="btn btn-secondary" onclick="speakSelectedSummary()">
+          <i data-lucide="volume-2" width="15" height="15"></i>
+          <span id="txt-voice-btn">Voice summary</span>
+        </button>
+
+        <!-- SINGLE PDF BUTTON -->
+        <button class="btn btn-primary" onclick="downloadOfficialPdf()" id="btn-download-pdf">
+          <i data-lucide="download" width="15" height="15"></i>
+          <span id="txt-download-pdf">Download PDF</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- WORKSPACE TABS -->
+  <nav class="subnav" aria-label="Workspace sections">
+    <div class="container tab-row">
+      <button class="tab-btn active" onclick="switchTab('payroll', this)">
+        <i data-lucide="file-spreadsheet" width="16" height="16"></i>
+        <span id="tab-lbl-payroll">Attendance and payroll</span>
+      </button>
+      <button class="tab-btn" onclick="switchTab('rules', this)">
+        <i data-lucide="sliders-horizontal" width="16" height="16"></i>
+        <span id="tab-lbl-rules">Shifts, rules and branding</span>
+      </button>
+      <button class="tab-btn" onclick="switchTab('gate', this)">
+        <i data-lucide="qr-code" width="16" height="16"></i>
+        <span id="tab-lbl-gate">Worker gate and GPS</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- MAIN WORKSPACE BODY -->
+  <main class="container workspace-body">
+
+    <!-- ========================================================= -->
+    <!-- TAB 1: ATTENDANCE AND PAYROLL                             -->
+    <!-- ========================================================= -->
+    <section id="panel-payroll" class="tab-panel active">
+
+      <!-- Input Logs & Quick Month Controls -->
+      <div class="intake-grid">
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">
+              <i data-lucide="file-up" width="16" height="16"></i>
+              <span id="lbl-intake-title">Attendance input (PDF or text)</span>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <button class="btn btn-secondary btn-sm" onclick="loadDemoText()" id="btn-load-demo">Load sample logs</button>
+              <button class="btn btn-primary btn-sm" onclick="runCalculation()" id="btn-calc-now">
+                <i data-lucide="play" width="13" height="13"></i>
+                <span id="txt-calc-now">Calculate</span>
+              </button>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="upload-drop">
+              <div style="font-size:13px; color:var(--ink-muted);" id="lbl-upload-hint">
+                Upload a biometric attendance PDF, CSV, or text file to extract worker punches automatically.
+              </div>
+              <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+                <i data-lucide="upload" width="14" height="14"></i>
+                <span id="txt-choose-file">Choose PDF / TXT</span>
+                <input type="file" id="attendance-file-input" accept=".pdf,.txt,.csv" style="display:none;" onchange="handleAttendanceFileUpload(event)">
+              </label>
+            </div>
+            <div class="field">
+              <label for="raw-punch-input" id="lbl-paste-logs">Or paste raw entry and exit logs (supports multiple employees)</label>
+              <textarea id="raw-punch-input" rows="5" class="mono" placeholder="Name: Ramesh Kumar&#10;01-10-2026 08:15 17:00&#10;02-10-2026 08:30 17:00"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">
+              <i data-lucide="calendar" width="16" height="16"></i>
+              <span id="lbl-period-title">Pay period and quick rates</span>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="form-grid">
+              <div class="field">
+                <label for="sel-month" id="lbl-month">Month</label>
+                <select id="sel-month" onchange="runCalculation()">
+                  <option value="1">January</option><option value="2">February</option><option value="3">March</option>
+                  <option value="4">April</option><option value="5">May</option><option value="6">June</option>
+                  <option value="7">July</option><option value="8">August</option><option value="9">September</option>
+                  <option value="10" selected>October</option><option value="11">November</option><option value="12">December</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="sel-year" id="lbl-year">Year</label>
+                <input type="number" id="sel-year" value="2026" class="mono" onchange="runCalculation()">
+              </div>
+              <div class="field">
+                <label for="quick-wage-type" id="lbl-wage-type">Pay basis</label>
+                <select id="quick-wage-type" onchange="runCalculation()">
+                  <option value="daily">Daily wage</option>
+                  <option value="monthly">Monthly fixed</option>
+                  <option value="hourly">Hourly wage</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="quick-base-rate" id="lbl-base-rate">Base rate (₹)</label>
+                <input type="number" id="quick-base-rate" value="700" class="mono" onchange="runCalculation()">
+              </div>
+              <div class="field">
+                <label for="quick-ot-mult" id="lbl-ot-mult">OT multiplier</label>
+                <select id="quick-ot-mult" onchange="runCalculation()">
+                  <option value="1.0">1.0x (Standard)</option>
+                  <option value="1.25">1.25x</option>
+                  <option value="1.5">1.5x</option>
+                  <option value="2.0">2.0x</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="quick-deductions" id="lbl-deductions">Advance / Deductions (₹)</label>
+                <input type="number" id="quick-deductions" value="500" class="mono" onchange="runCalculation()">
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Employee Selector & View Filter -->
+      <div class="emp-bar">
+        <div class="emp-tabs" id="employee-tabs"></div>
+        <label class="check-row" style="padding:0;">
+          <input type="checkbox" id="chk-full-month" checked onchange="renderActiveSheet()">
+          <span id="lbl-show-full-month">Show all 1-31 calendar days (A4 layout)</span>
+        </label>
+      </div>
+
+      <!-- Summary Metric Strip -->
+      <div class="summary-strip">
+        <div class="summary-cell">
+          <div class="summary-label" id="sum-lbl-present">Days present</div>
+          <div class="summary-value" id="sum-val-present">10</div>
+          <div class="summary-sub" id="sum-sub-regular">Regular working days: 6</div>
+        </div>
+        <div class="summary-cell">
+          <div class="summary-label" id="sum-lbl-ot">Total overtime</div>
+          <div class="summary-value" id="sum-val-ot">23:00</div>
+          <div class="summary-sub" id="sum-sub-ot-hrs">23.0 hrs</div>
+        </div>
+        <div class="summary-cell">
+          <div class="summary-label" id="sum-lbl-base">Base earned pay</div>
+          <div class="summary-value" id="sum-val-base">₹4,200.00</div>
+          <div class="summary-sub" id="sum-sub-rate">Rate: ₹700.00/day</div>
+        </div>
+        <div class="summary-cell">
+          <div class="summary-label" id="sum-lbl-net" style="color:var(--emerald); font-weight:600;">Net payable salary</div>
+          <div class="summary-value" id="sum-val-net" style="color:var(--emerald);">₹5,712.50</div>
+          <div class="summary-sub" id="sum-sub-ot-pay">OT +₹2,012.50 | Adv -₹500.00</div>
+        </div>
+      </div>
+
+      <!-- LIVE A4 ATTENDANCE SHEET -->
+      <div class="a4-sheet">
+        <div class="a4-header">
+          <div class="company-brand-row">
+            <div class="company-brand-left">
+              <div class="logo-box" id="sheet-logo-box">A</div>
+              <div>
+                <div style="font-family:var(--font-display); font-weight:700; font-size:15px; color:#1F3A5F;" id="sheet-comp-name">
+                  Apex Precision Engineering Works Ltd.
+                </div>
+                <div style="font-size:12px; color:var(--ink-muted);" id="sheet-comp-sub">
+                  Plot No. 42, Okhla Industrial Area Phase-III, New Delhi - 110020
+                </div>
+              </div>
+            </div>
+            <div class="mono" style="font-size:12px; color:var(--ink-subtle);" id="sheet-ws-badge">APEX-882</div>
+          </div>
+
+          <div class="sheet-title-block">
+            <h2 id="sheet-doc-title">ATTENDANCE SHEET</h2>
+            <div style="font-weight:600; font-size:15px; margin-top:4px;">
+              <span id="sheet-name-prefix">Name:</span> <span id="sheet-emp-name">Ramesh Kumar</span>
+            </div>
+            <div class="sheet-meta-line" id="sheet-meta-line">
+              Month: October 2026 | Days with a recorded entry/exit: 10 (Regular working days: 6) | Total OT: 23:00 hrs
+            </div>
+          </div>
+        </div>
+
+        <div style="overflow-x:auto;">
+          <table class="sheet-table">
+            <thead>
+              <tr>
+                <th style="width:58px; text-align:center;" id="th-sno">S.No</th>
+                <th id="th-date">Date</th>
+                <th style="text-align:center;" id="th-entry">Entry Time</th>
+                <th style="text-align:center;" id="th-exit">Exit Time</th>
+                <th style="text-align:center;" id="th-shift">Shift (assumed)</th>
+                <th style="text-align:right;" id="th-ot">OT (h:mm)</th>
+                <th class="no-print" style="width:68px; text-align:center;" id="th-edit">Fix</th>
+              </tr>
+            </thead>
+            <tbody id="sheet-tbody"></tbody>
+            <tfoot>
+              <tr class="row-total">
+                <td colspan="5" style="text-align:right; padding:10px 12px;" id="tf-total-ot">Total OT</td>
+                <td class="mono" style="text-align:right; padding:10px 12px; font-size:14px;" id="sheet-total-ot">23:00</td>
+                <td class="no-print"></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
+        <div class="payroll-slip-bar" id="sheet-payroll-bar">
+          <span id="slip-summary-text">Rate: ₹700.00/day | Payable days: 6 | Base: ₹4,200.00 | OT pay: +₹2,012.50 | Deductions: -₹500.00</span>
+          <strong class="mono" style="font-size:15px;" id="slip-net-text">Net Payable: ₹5,712.50</strong>
+        </div>
+
+        <div class="sheet-footer-legend">
+          <strong style="color:var(--ink);" id="lg-title">Color coding and rules:</strong>
+          <div class="legend-grid">
+            <span class="legend-item"><span class="swatch" style="background:#1F3A5F;"></span><span id="lg-hdr">Header (#1F3A5F)</span></span>
+            <span class="legend-item"><span class="swatch" style="background:#FADBD8;"></span><span id="lg-sun">Sunday: full OT</span></span>
+            <span class="legend-item"><span class="swatch" style="background:#D6EAF8;"></span><span id="lg-hol">Holiday: full OT</span></span>
+            <span class="legend-item"><span class="swatch" style="background:#FFF2CC;"></span><span id="lg-miss">Missing punch ("—")</span></span>
+            <span class="legend-item"><span class="mono" style="color:#DC2626; font-weight:700;">-h:mm</span><span id="lg-neg">Negative OT</span></span>
+            <span class="legend-item"><span class="mono" id="lg-rules-dyn">30m break | 10m grace buffer</span></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 2: SHIFTS, RULES AND BRANDING                         -->
+    <!-- ========================================================= -->
+    <section id="panel-rules" class="tab-panel">
+      <div style="display:grid; grid-template-columns: 1fr; gap:20px;">
+
+        <!-- Company Branding -->
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">
+              <i data-lucide="building-2" width="16" height="16"></i>
+              <span id="r-brand-title">Company identity and PDF header</span>
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="saveWorkspaceRules()" id="btn-save-rules-top">
+              <i data-lucide="save" width="14" height="14"></i>
+              <span id="txt-save-rules-1">Save changes</span>
+            </button>
+          </div>
+          <div class="panel-body">
+            <div class="form-grid">
+              <div class="field">
+                <label for="cfg-comp-name" id="r-lbl-cname">Company legal name</label>
+                <input type="text" id="cfg-comp-name" value="Apex Precision Engineering Works Ltd.">
+              </div>
+              <div class="field">
+                <label for="cfg-comp-sub" id="r-lbl-csub">Address or subtitle</label>
+                <input type="text" id="cfg-comp-sub" value="Plot No. 42, Okhla Industrial Area Phase-III, New Delhi - 110020">
+              </div>
+              <div class="field">
+                <label for="cfg-logo-upload" id="r-lbl-clogo">Company logo (PNG / JPG)</label>
+                <div style="display:flex; align-items:center; gap:10px;">
+                  <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+                    <i data-lucide="image" width="14" height="14"></i>
+                    <span id="txt-upload-logo">Upload logo</span>
+                    <input type="file" id="cfg-logo-upload" accept="image/*" style="display:none;" onchange="handleLogoUpload(event)">
+                  </label>
+                  <div class="logo-box" id="settings-logo-preview" style="width:36px; height:36px; font-size:15px;">A</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Custom Shifts Builder -->
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">
+              <i data-lucide="clock" width="16" height="16"></i>
+              <span id="r-shifts-title">Company shift timings</span>
+            </div>
+            <button class="btn btn-secondary btn-sm" onclick="resetDefaultShifts()" id="btn-reset-shifts">
+              <i data-lucide="rotate-ccw" width="13" height="13"></i>
+              <span id="txt-reset-shifts">Reset 6 standard shifts</span>
+            </button>
+          </div>
+          <div class="panel-body">
+            <div style="overflow-x:auto; margin-bottom:16px;">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th id="sh-th-name">Shift label</th>
+                    <th id="sh-th-start">Start time</th>
+                    <th id="sh-th-end">End time</th>
+                    <th id="sh-th-overnight">Overnight</th>
+                    <th style="width:70px;"></th>
+                  </tr>
+                </thead>
+                <tbody id="shifts-tbody"></tbody>
+              </table>
+            </div>
+
+            <div class="form-grid" style="align-items:end; padding-top:12px; border-top:1px solid var(--border);">
+              <div class="field">
+                <label for="new-shift-name" id="sh-lbl-new-name">New shift name</label>
+                <input type="text" id="new-shift-name" placeholder="e.g. 10a-7p" class="mono">
+              </div>
+              <div class="field">
+                <label for="new-shift-start" id="sh-lbl-new-start">Start time</label>
+                <input type="time" id="new-shift-start" value="10:00" class="mono">
+              </div>
+              <div class="field">
+                <label for="new-shift-end" id="sh-lbl-new-end">End time</label>
+                <input type="time" id="new-shift-end" value="19:00" class="mono">
+              </div>
+              <div>
+                <button class="btn btn-secondary" onclick="addShiftRow()" style="width:100%;">
+                  <i data-lucide="plus" width="14" height="14"></i>
+                  <span id="btn-add-shift">Add shift</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Overtime, Break, Grace & Holiday Rules -->
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">
+              <i data-lucide="calculator" width="16" height="16"></i>
+              <span id="r-ot-title">Break, grace buffer and overtime policies</span>
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="saveWorkspaceRules()">
+              <i data-lucide="save" width="14" height="14"></i>
+              <span id="txt-save-rules-2">Save rules</span>
+            </button>
+          </div>
+          <div class="panel-body">
+            <div class="form-grid" style="margin-bottom:18px;">
+              <div class="field">
+                <label for="cfg-break-mins" id="r-lbl-break">Food break deduction (minutes)</label>
+                <input type="number" id="cfg-break-mins" value="30" min="0" max="120" class="mono">
+              </div>
+              <div class="field">
+                <label for="cfg-grace-mins" id="r-lbl-grace">Late grace buffer (minutes)</label>
+                <input type="number" id="cfg-grace-mins" value="10" min="0" max="60" class="mono">
+              </div>
+              <div class="field">
+                <label for="cfg-std-net" id="r-lbl-std-net">Standard daily net hours</label>
+                <input type="number" id="cfg-std-net" value="8.0" step="0.5" min="4" max="14" class="mono">
+              </div>
+              <div class="field">
+                <label for="cfg-merge-gap" id="r-lbl-merge">Same-day re-entry merge gap (mins)</label>
+                <input type="number" id="cfg-merge-gap" value="30" min="0" max="120" class="mono">
+              </div>
+            </div>
+
+            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:8px; padding:12px 0; border-top:1px solid var(--border); border-bottom:1px solid var(--border);">
+              <label class="check-row">
+                <input type="checkbox" id="cfg-late-shifts-end" checked>
+                <span id="r-chk-late">Push shift end forward when late past grace buffer</span>
+              </label>
+              <label class="check-row">
+                <input type="checkbox" id="cfg-early-ot">
+                <span id="r-chk-early">Count early punch-in before shift start as OT</span>
+              </label>
+              <label class="check-row">
+                <input type="checkbox" id="cfg-neg-ot" checked>
+                <span id="r-chk-neg">Deduct incomplete regular shifts as negative OT</span>
+              </label>
+              <label class="check-row">
+                <input type="checkbox" id="cfg-sun-ot" checked>
+                <span id="r-chk-sun">Treat Sunday duty as 100% positive OT</span>
+              </label>
+            </div>
+
+            <div style="margin-top:16px;">
+              <label style="display:block; font-size:12px; font-weight:500; color:var(--ink-muted); margin-bottom:8px;" id="r-lbl-holidays">
+                Marked holidays (100% OT when worked)
+              </label>
+              <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px;" id="holidays-list"></div>
+              <div style="display:flex; gap:8px; max-width:340px;">
+                <input type="date" id="new-holiday-date" class="mono" style="flex:1; padding:7px 10px; border:1px solid var(--border-strong); border-radius:6px; font-size:13px;">
+                <button class="btn btn-secondary btn-sm" onclick="addHolidayDate()" id="btn-add-holiday">Add date</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 3: WORKER GATE, QR SIGNBOARD & GPS GEOFENCE           -->
+    <!-- ========================================================= -->
+    <section id="panel-gate" class="tab-panel">
+      <div class="gate-split-grid">
+
+        <!-- QR Code Signboard -->
+        <div class="panel">
+          <div class="panel-header" style="flex-wrap:nowrap;">
+            <div class="panel-title">
+              <i data-lucide="qr-code" width="16" height="16"></i>
+              <span id="g-qr-title">Gate QR</span>
+            </div>
+            <a href="worker.html?code=APEX-882" target="_blank" id="link-open-worker" class="btn btn-secondary btn-sm">
+              <i data-lucide="external-link" width="13" height="13"></i>
+              <span id="txt-open-worker">Open worker screen</span>
+            </a>
+          </div>
+          <div class="panel-body">
+            <div class="qr-signboard" id="qr-signboard-card">
+              <div style="font-family:var(--font-display); font-weight:700; font-size:17px; color:#162C46;" id="qr-comp-label">
+                Apex Precision Engineering Works Ltd.
+              </div>
+              <div style="font-size:13px; color:var(--ink-muted); margin-top:2px;" id="qr-sub-instruct">
+                Scan with a phone camera to open the attendance punch screen
+              </div>
+
+              <div class="qr-box" id="real-qr-container">
+                <img id="real-qr-img" src="/api/workspaces/APEX-882/qr.svg" alt="Company gate QR code" width="180" height="180" style="display:block;">
+              </div>
+
+              <div>
+                <div style="font-size:12px; color:var(--ink-muted);" id="qr-code-caption">Company classroom code</div>
+                <div class="mono" style="font-size:22px; font-weight:700; color:var(--ink); letter-spacing:0.06em;" id="qr-code-value">APEX-882</div>
+              </div>
+
+              <div style="margin-top:16px; display:flex; flex-wrap:wrap; justify-content:center; gap:8px;" class="no-print">
+                <button class="btn btn-primary" onclick="printQrSignboard()">
+                  <i data-lucide="printer" width="15" height="15"></i>
+                  <span id="txt-print-qr">Print gate signboard</span>
+                </button>
+                <button class="btn btn-secondary" onclick="copyWorkerLink()">
+                  <i data-lucide="copy" width="14" height="14"></i>
+                  <span id="txt-copy-qr">Copy link</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- GPS Geofence & Registered Workers -->
+        <div style="display:flex; flex-direction:column; gap:20px;">
+          <div class="panel">
+            <div class="panel-header">
+              <div class="panel-title">
+                <i data-lucide="map-pin" width="16" height="16"></i>
+                <span id="g-gps-title">Factory GPS geofence</span>
+              </div>
+              <button class="btn btn-primary btn-sm" onclick="saveWorkspaceRules()">
+                <i data-lucide="save" width="13" height="13"></i>
+                <span id="txt-save-gps">Save GPS</span>
+              </button>
+            </div>
+            <div class="panel-body">
+              <label class="check-row" style="padding-top:0;">
+                <input type="checkbox" id="cfg-geo-enabled" checked>
+                <span id="g-chk-geo">Require workers to be inside factory radius to punch</span>
+              </label>
+
+              <div class="form-grid" style="margin-top:10px;">
+                <div class="field">
+                  <label for="cfg-geo-lat" id="g-lbl-lat">Factory latitude</label>
+                  <input type="text" id="cfg-geo-lat" value="28.5355" class="mono">
+                </div>
+                <div class="field">
+                  <label for="cfg-geo-lng" id="g-lbl-lng">Factory longitude</label>
+                  <input type="text" id="cfg-geo-lng" value="77.2732" class="mono">
+                </div>
+                <div class="field">
+                  <label for="cfg-geo-radius" id="g-lbl-rad">Allowed radius (meters)</label>
+                  <input type="number" id="cfg-geo-radius" value="150" min="25" max="2000" step="25" class="mono">
+                </div>
+                <div style="display:flex; align-items:flex-end;">
+                  <button class="btn btn-secondary" onclick="detectFactoryGps()" style="width:100%;">
+                    <i data-lucide="crosshair" width="14" height="14"></i>
+                    <span id="btn-detect-gps">Use current location</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <div class="panel-title">
+                <i data-lucide="users" width="16" height="16"></i>
+                <span id="g-workers-title">Workers and live gate punches</span>
+              </div>
+              <button class="btn btn-secondary btn-sm" onclick="refreshWorkspaceState()">
+                <i data-lucide="refresh-cw" width="13" height="13"></i>
+                <span id="txt-refresh-punches">Refresh</span>
+              </button>
+            </div>
+            <div class="panel-body">
+              <div class="table-scroll" style="margin-bottom:14px;">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th id="w-th-id">ID</th>
+                      <th id="w-th-name">Name</th>
+                      <th id="w-th-hi">Hindi name</th>
+                      <th id="w-th-wage">Daily wage</th>
+                      <th id="w-th-pin">Gate PIN</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="workers-tbody"></tbody>
+                </table>
+              </div>
+
+              <div class="form-grid" style="align-items:end; padding-top:12px; border-top:1px solid var(--border); margin-bottom:16px;">
+                <div class="field">
+                  <label for="new-w-id" id="w-lbl-id">Worker ID</label>
+                  <input type="text" id="new-w-id" placeholder="104" class="mono">
+                </div>
+                <div class="field">
+                  <label for="new-w-name" id="w-lbl-name">English name</label>
+                  <input type="text" id="new-w-name" placeholder="Manoj Yadav">
+                </div>
+                <div class="field">
+                  <label for="new-w-hi" id="w-lbl-hi">Hindi name</label>
+                  <input type="text" id="new-w-hi" placeholder="मनोज यादव">
+                </div>
+                <div class="field">
+                  <label for="new-w-wage" id="w-lbl-wage">Daily wage (₹)</label>
+                  <input type="number" id="new-w-wage" value="700" class="mono">
+                </div>
+                <div class="field">
+                  <label for="new-w-pin" id="w-lbl-pin">4-digit PIN (optional)</label>
+                  <input type="password" id="new-w-pin" maxlength="6" inputmode="numeric" placeholder="e.g. 1234" class="mono">
+                </div>
+                <div>
+                  <button class="btn btn-secondary" onclick="addWorker()" style="width:100%;">
+                    <i data-lucide="user-plus" width="14" height="14"></i>
+                    <span id="btn-add-worker">Save worker</span>
+                  </button>
+                </div>
+              </div>
+
+              <div style="font-size:12px; font-weight:600; color:var(--ink-muted); margin-bottom:6px;" id="g-live-feed-lbl">
+                Recent gate punches from worker phones
+              </div>
+              <div id="live-punches-list" style="font-size:13px; color:var(--ink-muted);">
+                No mobile punches recorded yet today. Open the Worker screen to test a punch.
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL: CREATE NEW COMPANY CLASSROOM -->
+  <div class="modal-backdrop hidden" id="modal-new-company">
+    <div class="modal-card">
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px;">
+        <h3 style="font-size:17px; font-weight:700;" id="m-comp-title">Create company workspace</h3>
+        <button class="btn btn-danger-ghost" onclick="closeNewWorkspaceModal()" aria-label="Close">
+          <i data-lucide="x" width="16" height="16"></i>
+        </button>
+      </div>
+      <p style="font-size:13px; color:var(--ink-muted); margin:0 0 14px;" id="m-comp-desc">
+        Each company gets its own isolated workspace code, shift schedule, worker roster, and attendance history.
+      </p>
+      <div class="field" style="margin-bottom:12px;">
+        <label for="new-comp-name" id="m-lbl-cname">Company name</label>
+        <input type="text" id="new-comp-name" placeholder="e.g. Bharat Auto Parts Pvt. Ltd.">
+      </div>
+      <div class="field" style="margin-bottom:16px;">
+        <label for="new-comp-sub" id="m-lbl-csub">Factory address (optional)</label>
+        <input type="text" id="new-comp-sub" placeholder="e.g. Plot 18, Sector 58, Noida">
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button class="btn btn-secondary" onclick="closeNewWorkspaceModal()" id="m-btn-cancel">Cancel</button>
+        <button class="btn btn-primary" onclick="createNewWorkspace()" id="m-btn-create">Create workspace</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: INLINE FIX MISSING PUNCH -->
+  <div class="modal-backdrop hidden" id="modal-fix-punch">
+    <div class="modal-card">
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
+        <h3 style="font-size:16px; font-weight:700;" id="m-fix-title">Update punch time</h3>
+        <button class="btn btn-danger-ghost" onclick="closeFixModal()">
+          <i data-lucide="x" width="16" height="16"></i>
+        </button>
+      </div>
+      <div style="font-size:13px; color:var(--ink-muted); margin-bottom:12px;" id="m-fix-date-label">Date: 07-10-2026</div>
+      <div class="form-grid" style="margin-bottom:16px;">
+        <div class="field">
+          <label for="fix-entry" id="m-fix-lbl-in">Entry time</label>
+          <input type="time" id="fix-entry" class="mono">
+        </div>
+        <div class="field">
+          <label for="fix-exit" id="m-fix-lbl-out">Exit time</label>
+          <input type="time" id="fix-exit" class="mono">
+        </div>
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button class="btn btn-secondary" onclick="closeFixModal()" id="m-fix-cancel">Cancel</button>
+        <button class="btn btn-primary" onclick="applyPunchFix()" id="m-fix-save">Apply and recalculate</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: OWNER SIGN IN / REGISTER (SUPABASE AUTH) -->
+  <div class="modal-backdrop hidden" id="modal-owner-auth">
+    <div class="modal-card">
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
+        <h3 style="font-size:17px; font-weight:700;" id="m-auth-title">Owner account</h3>
+        <button class="btn btn-danger-ghost" onclick="closeAuthModal()" aria-label="Close" id="btn-auth-close">
+          <i data-lucide="x" width="16" height="16"></i>
+        </button>
+      </div>
+
+      <div id="auth-signed-in-view" class="hidden">
+        <div style="background:var(--emerald-bg); border:1px solid #A7F3D0; border-radius:8px; padding:14px; margin-bottom:16px;">
+          <div style="font-size:12px; color:#065F46; font-weight:600; margin-bottom:4px;" id="m-auth-active-lbl">Signed in as</div>
+          <div class="mono" style="font-size:14px; color:var(--ink); font-weight:600; word-break:break-all;" id="m-auth-active-email"></div>
+        </div>
+        <p style="font-size:13px; color:var(--ink-muted); margin:0 0 16px;" id="m-auth-signed-hint">
+          Your newly created companies and payroll edits are secured to this account.
+        </p>
+        <div style="display:flex; justify-content:flex-end; gap:8px;">
+          <button type="button" class="btn btn-secondary" onclick="closeAuthModal()" id="m-auth-done">Close</button>
+          <button type="button" class="btn btn-danger-ghost" style="border:1px solid #FECACA;" onclick="signOutOwner()" id="btn-auth-signout">Sign out</button>
+        </div>
+      </div>
+
+      <div id="auth-signed-out-view">
+        <p style="font-size:13px; color:var(--ink-muted); margin:0 0 14px;" id="m-auth-desc">
+          Sign in to keep your company payroll, worker wages, and rules private to your account.
+        </p>
+
+        <div style="display:flex; gap:6px; margin-bottom:14px;">
+          <button type="button" class="btn btn-primary btn-sm" id="tab-auth-login" onclick="switchAuthMode('login')" style="flex:1;">Sign in</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="tab-auth-signup" onclick="switchAuthMode('signup')" style="flex:1;">Create account</button>
+        </div>
+
+        <div class="field" style="margin-bottom:12px;">
+          <label for="auth-email" id="m-auth-lbl-email">Email address</label>
+          <input type="email" id="auth-email" placeholder="owner@company.com" autocomplete="email">
+        </div>
+        <div class="field" style="margin-bottom:12px;">
+          <label for="auth-password" id="m-auth-lbl-pass">Password (min 6 characters)</label>
+          <input type="password" id="auth-password" placeholder="••••••••" autocomplete="current-password">
+        </div>
+
+        <div id="auth-status-msg" style="display:none; font-size:12.5px; padding:9px 11px; border-radius:6px; margin-bottom:12px;"></div>
+
+        <div style="display:flex; justify-content:flex-end; gap:8px;">
+          <button type="button" class="btn btn-secondary" onclick="closeAuthModal()" id="m-auth-cancel">Cancel</button>
+          <button type="button" class="btn btn-primary" onclick="submitOwnerAuth()" id="m-auth-submit">Sign in</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">
+    <i data-lucide="check-circle-2" width="15" height="15"></i>
+    <span id="toast-msg">Saved</span>
+  </div>
+
+  <script>
+    lucide.createIcons();
+
+    let lang = 'en';
+    let currentCode = 'APEX-882';
+    let workspaceData = null;
+    let calcResult = null;
+    let activeEmpIdx = 0;
+    let fixTargetDate = null;
+    let authToken = localStorage.getItem('haaziri_token') || '';
+    let authUserEmail = localStorage.getItem('haaziri_email') || '';
+    let authRequired = false;
+    let authMode = 'login';
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2600);
+    }
+
+    async function apiFetch(url, options = {}) {
+      const headers = new Headers(options.headers || {});
+      if (authToken) {
+        headers.set('Authorization', 'Bearer ' + authToken);
+      }
+      const res = await fetch(url, { ...options, headers });
+      if (res.status === 401) {
+        openAuthModal(lang === 'hi'
+          ? 'आगे बढ़ने के लिए कृपया मालिक खाते से साइन इन करें।'
+          : 'Please sign in with your owner account to continue.');
+      }
+      return res;
+    }
+
+    function updateAuthUI() {
+      const lbl = document.getElementById('txt-owner-auth');
+      const signedInView = document.getElementById('auth-signed-in-view');
+      const signedOutView = document.getElementById('auth-signed-out-view');
+      const emailDisplay = document.getElementById('m-auth-active-email');
+      if (authToken && authUserEmail) {
+        const shortEmail = authUserEmail.length > 20 ? authUserEmail.slice(0, 18) + '…' : authUserEmail;
+        lbl.textContent = shortEmail;
+        if (emailDisplay) emailDisplay.textContent = authUserEmail;
+        if (signedInView) signedInView.classList.remove('hidden');
+        if (signedOutView) signedOutView.classList.add('hidden');
+      } else {
+        lbl.textContent = lang === 'hi' ? 'मालिक साइन इन' : 'Owner sign in';
+        if (signedInView) signedInView.classList.add('hidden');
+        if (signedOutView) signedOutView.classList.remove('hidden');
+      }
+    }
+
+    function handleAuthButtonClick() {
+      openAuthModal();
+    }
+
+    function openAuthModal(infoMsg = '') {
+      updateAuthUI();
+      const box = document.getElementById('auth-status-msg');
+      if (infoMsg) {
+        box.style.display = 'block';
+        box.style.background = '#FFF2CC';
+        box.style.color = '#92400E';
+        box.textContent = infoMsg;
+      } else {
+        box.style.display = 'none';
+      }
+      const closeBtn = document.getElementById('btn-auth-close');
+      const cancelBtn = document.getElementById('m-auth-cancel');
+      if (authRequired && !authToken) {
+        closeBtn.classList.add('hidden');
+        cancelBtn.classList.add('hidden');
+      } else {
+        closeBtn.classList.remove('hidden');
+        cancelBtn.classList.remove('hidden');
+      }
+      document.getElementById('modal-owner-auth').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeAuthModal() {
+      if (authRequired && !authToken) return;
+      document.getElementById('modal-owner-auth').classList.add('hidden');
+    }
+
+    function switchAuthMode(mode) {
+      authMode = mode;
+      const isLogin = mode === 'login';
+      document.getElementById('tab-auth-login').className = 'btn btn-sm ' + (isLogin ? 'btn-primary' : 'btn-secondary');
+      document.getElementById('tab-auth-signup').className = 'btn btn-sm ' + (!isLogin ? 'btn-primary' : 'btn-secondary');
+      document.getElementById('m-auth-submit').textContent = isLogin
+        ? (lang === 'hi' ? 'साइन इन करें' : 'Sign in')
+        : (lang === 'hi' ? 'खाता बनाएं' : 'Create account');
+    }
+
+    async function submitOwnerAuth() {
+      const email = document.getElementById('auth-email').value.trim();
+      const password = document.getElementById('auth-password').value;
+      const box = document.getElementById('auth-status-msg');
+      const btn = document.getElementById('m-auth-submit');
+      if (!email || password.length < 6) {
+        box.style.display = 'block';
+        box.style.background = '#FEE2E2';
+        box.style.color = '#991B1B';
+        box.textContent = lang === 'hi'
+          ? 'कृपया सही ईमेल और कम से कम 6 अक्षरों का पासवर्ड दर्ज करें।'
+          : 'Enter a valid email and a password of at least 6 characters.';
+        return;
+      }
+      btn.disabled = true;
+      box.style.display = 'none';
+      try {
+        const endpoint = authMode === 'signup' ? '/api/auth/signup' : '/api/auth/login';
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          box.style.display = 'block';
+          box.style.background = '#FEE2E2';
+          box.style.color = '#991B1B';
+          box.textContent = data.error || 'Authentication failed.';
+          return;
+        }
+        if (data.access_token) {
+          authToken = data.access_token;
+          authUserEmail = (data.user && data.user.email) || email;
+          localStorage.setItem('haaziri_token', authToken);
+          localStorage.setItem('haaziri_email', authUserEmail);
+          updateAuthUI();
+          document.getElementById('modal-owner-auth').classList.add('hidden');
+          await loadWorkspacesList();
+          await loadWorkspace(currentCode);
+          await runCalculation();
+          showToast(lang === 'hi' ? 'मालिक खाता साइन इन हो गया' : 'Signed in as ' + authUserEmail);
+        } else {
+          box.style.display = 'block';
+          box.style.background = '#ECFDF5';
+          box.style.color = '#065F46';
+          box.textContent = lang === 'hi'
+            ? 'खाता बन गया! कृपया अपने ईमेल पर आए लिंक की पुष्टि करें, फिर साइन इन करें।'
+            : 'Account created! Please confirm your email from your inbox, then sign in.';
+          switchAuthMode('login');
+        }
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function signOutOwner() {
+      authToken = '';
+      authUserEmail = '';
+      localStorage.removeItem('haaziri_token');
+      localStorage.removeItem('haaziri_email');
+      currentCode = 'APEX-882';
+      updateAuthUI();
+      document.getElementById('modal-owner-auth').classList.add('hidden');
+      await initApp();
+      showToast(lang === 'hi' ? 'साइन आउट हो गया' : 'Signed out');
+    }
+
+    function switchTab(tabKey, btn) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      document.getElementById('panel-' + tabKey).classList.add('active');
+      lucide.createIcons();
+    }
+
+    async function initApp() {
+      try {
+        const cfgRes = await fetch('/api/auth/config');
+        if (cfgRes.ok) {
+          const cfg = await cfgRes.json();
+          authRequired = Boolean(cfg.auth_required);
+        }
+      } catch (e) {}
+
+      if (authToken) {
+        try {
+          const meRes = await fetch('/api/auth/me', { headers: { 'Authorization': 'Bearer ' + authToken } });
+          if (meRes.ok) {
+            const me = await meRes.json();
+            if (me.user && me.user.email) {
+              authUserEmail = me.user.email;
+              localStorage.setItem('haaziri_email', authUserEmail);
+            }
+          } else {
+            authToken = '';
+            authUserEmail = '';
+            localStorage.removeItem('haaziri_token');
+            localStorage.removeItem('haaziri_email');
+          }
+        } catch (e) {}
+      }
+
+      updateAuthUI();
+      if (authRequired && !authToken) {
+        openAuthModal();
+        return;
+      }
+
+      await loadWorkspacesList();
+      await loadWorkspace(currentCode);
+      await runCalculation();
+    }
+
+    async function loadWorkspacesList() {
+      try {
+        const res = await apiFetch('/api/workspaces');
+        if (!res.ok) return;
+        const data = await res.json();
+        const sel = document.getElementById('workspace-select');
+        sel.innerHTML = '';
+        data.workspaces.forEach(w => {
+          const opt = document.createElement('option');
+          opt.value = w.company_id;
+          const shortComp = w.company_name.length > 20 ? w.company_name.slice(0, 18) + '…' : w.company_name;
+          opt.textContent = `${shortComp} (${w.company_id})`;
+          opt.title = `${w.company_name} (${w.company_id})`;
+          if (w.company_id === currentCode) opt.selected = true;
+          sel.appendChild(opt);
+        });
+        if (data.workspaces.length && !data.workspaces.some(w => w.company_id === currentCode)) {
+          currentCode = data.workspaces[0].company_id;
+          sel.value = currentCode;
+        }
+      } catch (e) {
+        console.log('Offline or API unavailable');
+      }
+    }
+
+    async function switchWorkspace(code) {
+      currentCode = code;
+      await loadWorkspace(code);
+      await runCalculation();
+    }
+
+    async function refreshWorkspaceState() {
+      await loadWorkspace(currentCode);
+      showToast(lang === 'hi' ? 'डेटा ताज़ा किया गया' : 'Workspace refreshed');
+    }
+
+    async function loadWorkspace(code) {
+      try {
+        const res = await apiFetch(`/api/workspaces/${code}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        workspaceData = data.workspace;
+        populateWorkspaceUI(workspaceData);
+      } catch (e) {
+        console.log('Could not load workspace from server');
+      }
+    }
+
+    function populateWorkspaceUI(ws) {
+      document.getElementById('cfg-comp-name').value = ws.company_name || '';
+      document.getElementById('cfg-comp-sub').value = ws.company_subtext || '';
+      document.getElementById('sheet-comp-name').textContent = ws.company_name || '';
+      document.getElementById('sheet-comp-sub').textContent = ws.company_subtext || '';
+      document.getElementById('sheet-ws-badge').textContent = ws.company_id;
+
+      // Logo
+      const initial = (ws.company_name || 'A').charAt(0).toUpperCase();
+      const logoBoxes = [document.getElementById('sheet-logo-box'), document.getElementById('settings-logo-preview')];
+      logoBoxes.forEach(box => {
+        if (ws.logo_url || ws.logo_filename) {
+          const logoSrc = ws.logo_url || `/assets/${ws.logo_filename}`;
+          box.innerHTML = `<img src="${logoSrc}" alt="Logo" onerror="this.parentElement.textContent='${initial}'">`;
+        } else {
+          box.textContent = initial;
+        }
+      });
+
+      // Rules
+      const r = ws.rules || {};
+      document.getElementById('cfg-break-mins').value = r.food_break_minutes ?? 30;
+      document.getElementById('cfg-grace-mins').value = r.grace_period_minutes ?? 10;
+      document.getElementById('cfg-std-net').value = r.standard_net_hours ?? 8.0;
+      document.getElementById('cfg-merge-gap').value = r.double_shift_merge_threshold_mins ?? 30;
+      document.getElementById('cfg-late-shifts-end').checked = r.late_entry_shifts_end ?? true;
+      document.getElementById('cfg-early-ot').checked = r.early_entry_counts_ot ?? false;
+      document.getElementById('cfg-neg-ot').checked = r.negative_ot_enabled ?? true;
+      document.getElementById('cfg-sun-ot').checked = r.sunday_is_full_ot ?? true;
+      document.getElementById('lg-rules-dyn').textContent = `${r.food_break_minutes ?? 30}m break | ${r.grace_period_minutes ?? 10}m grace buffer`;
+
+      // Salary quick controls
+      const sal = ws.salary_config || {};
+      document.getElementById('quick-wage-type').value = sal.wage_type || 'daily';
+      document.getElementById('quick-base-rate').value = sal.base_rate ?? 700;
+      const otSel = document.getElementById('quick-ot-mult');
+      const targetMult = Number(sal.ot_multiplier ?? 1.0);
+      const matchedOpt = Array.from(otSel.options).find(o => Math.abs(Number(o.value) - targetMult) < 0.001);
+      otSel.value = matchedOpt ? matchedOpt.value : '1.0';
+      document.getElementById('quick-deductions').value = sal.deductions ?? 500;
+
+      // Shifts
+      renderShiftsTable(ws.shifts || []);
+      renderHolidays(r.marked_holidays || []);
+
+      // Gate & GPS
+      const g = ws.geofence || {};
+      document.getElementById('cfg-geo-enabled').checked = g.enabled ?? true;
+      document.getElementById('cfg-geo-lat').value = g.latitude ?? 28.5355;
+      document.getElementById('cfg-geo-lng').value = g.longitude ?? 77.2732;
+      document.getElementById('cfg-geo-radius').value = g.radius_meters ?? 150;
+
+      document.getElementById('qr-comp-label').textContent = ws.company_name;
+      document.getElementById('qr-code-value').textContent = ws.company_id;
+      document.getElementById('real-qr-img').src = `/api/workspaces/${ws.company_id}/qr.svg?t=${Date.now()}`;
+      document.getElementById('link-open-worker').href = `worker.html?code=${ws.company_id}`;
+
+      renderWorkersAndPunches(ws.workers || [], ws.live_punches || []);
+    }
+
+    function renderShiftsTable(shifts) {
+      const tbody = document.getElementById('shifts-tbody');
+      tbody.innerHTML = '';
+      shifts.forEach((s, idx) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="mono" style="font-weight:600;">${s.name}</td>
+          <td class="mono">${s.start_time}</td>
+          <td class="mono">${s.end_time}</td>
+          <td>${s.is_overnight ? (lang === 'hi' ? 'हाँ (अगला दिन)' : 'Yes (next day)') : (lang === 'hi' ? 'नहीं' : 'No')}</td>
+          <td style="text-align:right;">
+            <button class="btn btn-danger-ghost" onclick="removeShift(${idx})" title="Remove shift">
+              <i data-lucide="trash-2" width="14" height="14"></i>
+            </button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+      lucide.createIcons();
+    }
+
+    function removeShift(idx) {
+      if (!workspaceData || workspaceData.shifts.length <= 1) return;
+      workspaceData.shifts.splice(idx, 1);
+      renderShiftsTable(workspaceData.shifts);
+    }
+
+    function addShiftRow() {
+      const name = document.getElementById('new-shift-name').value.trim();
+      const st = document.getElementById('new-shift-start').value;
+      const et = document.getElementById('new-shift-end').value;
+      if (!name || !st || !et) return;
+      workspaceData.shifts.push({
+        name,
+        start_time: st,
+        end_time: et,
+        is_overnight: et <= st
+      });
+      document.getElementById('new-shift-name').value = '';
+      renderShiftsTable(workspaceData.shifts);
+    }
+
+    function resetDefaultShifts() {
+      workspaceData.shifts = [
+        { name: "6a-2p", start_time: "06:00", end_time: "14:00", is_overnight: false },
+        { name: "8:30a-5p", start_time: "08:30", end_time: "17:00", is_overnight: false },
+        { name: "9a-6p", start_time: "09:00", end_time: "18:00", is_overnight: false },
+        { name: "7p-3:30a", start_time: "19:00", end_time: "03:30", is_overnight: true },
+        { name: "7:30p-4:30a", start_time: "19:30", end_time: "04:30", is_overnight: true },
+        { name: "8p-5:30a", start_time: "20:00", end_time: "05:30", is_overnight: true }
+      ];
+      renderShiftsTable(workspaceData.shifts);
+    }
+
+    function renderHolidays(holidays) {
+      const box = document.getElementById('holidays-list');
+      box.innerHTML = '';
+      holidays.forEach((d, idx) => {
+        const chip = document.createElement('span');
+        chip.className = 'tag-chip';
+        chip.innerHTML = `<span>${d}</span><button onclick="removeHoliday(${idx})" aria-label="Remove"><i data-lucide="x" width="12" height="12"></i></button>`;
+        box.appendChild(chip);
+      });
+      lucide.createIcons();
+    }
+
+    function addHolidayDate() {
+      const val = document.getElementById('new-holiday-date').value;
+      if (!val || !workspaceData) return;
+      const hols = workspaceData.rules.marked_holidays || [];
+      if (!hols.includes(val)) hols.push(val);
+      workspaceData.rules.marked_holidays = hols.sort();
+      renderHolidays(workspaceData.rules.marked_holidays);
+    }
+
+    function removeHoliday(idx) {
+      workspaceData.rules.marked_holidays.splice(idx, 1);
+      renderHolidays(workspaceData.rules.marked_holidays);
+    }
+
+    async function saveWorkspaceRules() {
+      if (!workspaceData) return;
+      const payload = {
+        company_name: document.getElementById('cfg-comp-name').value.trim(),
+        company_subtext: document.getElementById('cfg-comp-sub').value.trim(),
+        shifts: workspaceData.shifts,
+        rules: {
+          food_break_minutes: Number(document.getElementById('cfg-break-mins').value),
+          grace_period_minutes: Number(document.getElementById('cfg-grace-mins').value),
+          standard_net_hours: Number(document.getElementById('cfg-std-net').value),
+          double_shift_merge_threshold_mins: Number(document.getElementById('cfg-merge-gap').value),
+          late_entry_shifts_end: document.getElementById('cfg-late-shifts-end').checked,
+          early_entry_counts_ot: document.getElementById('cfg-early-ot').checked,
+          negative_ot_enabled: document.getElementById('cfg-neg-ot').checked,
+          sunday_is_full_ot: document.getElementById('cfg-sun-ot').checked,
+          marked_holidays: workspaceData.rules.marked_holidays || []
+        },
+        geofence: {
+          enabled: document.getElementById('cfg-geo-enabled').checked,
+          latitude: Number(document.getElementById('cfg-geo-lat').value),
+          longitude: Number(document.getElementById('cfg-geo-lng').value),
+          radius_meters: Number(document.getElementById('cfg-geo-radius').value)
+        },
+        salary_config: {
+          wage_type: document.getElementById('quick-wage-type').value,
+          base_rate: Number(document.getElementById('quick-base-rate').value),
+          ot_multiplier: Number(document.getElementById('quick-ot-mult').value),
+          deductions: Number(document.getElementById('quick-deductions').value)
+        }
+      };
+
+      const res = await apiFetch(`/api/workspaces/${currentCode}/rules`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) {
+        const data = await res.json();
+        workspaceData = data.workspace;
+        populateWorkspaceUI(workspaceData);
+        await loadWorkspacesList();
+        await runCalculation();
+        showToast(lang === 'hi' ? 'नियम सहेजे गए' : 'Rules and branding saved');
+      }
+    }
+
+    async function handleLogoUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('company_code', currentCode);
+      const res = await apiFetch('/api/upload-logo', { method: 'POST', body: fd });
+      if (res.ok) {
+        const data = await res.json();
+        workspaceData.logo_filename = data.filename;
+        workspaceData.logo_url = data.url;
+        document.getElementById('sheet-logo-box').innerHTML = `<img src="${data.url}" alt="Logo">`;
+        document.getElementById('settings-logo-preview').innerHTML = `<img src="${data.url}" alt="Logo">`;
+        showToast(lang === 'hi' ? 'लोगो अपडेट हुआ' : 'Company logo updated');
+      }
+    }
+
+    async function handleAttendanceFileUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await apiFetch('/api/parse-upload', { method: 'POST', body: fd });
+      if (res.ok) {
+        const data = await res.json();
+        document.getElementById('raw-punch-input').value = data.extracted_text;
+        await runCalculation();
+        showToast(lang === 'hi' ? `${file.name} पढ़ा गया` : `Parsed ${file.name} (${data.employee_count} employees)`);
+      } else {
+        showToast(lang === 'hi' ? 'फाइल पढ़ने में त्रुटि' : 'Failed to parse file');
+      }
+    }
+
+    function loadDemoText() {
+      const y = document.getElementById('sel-year').value;
+      const m = String(document.getElementById('sel-month').value).padStart(2, '0');
+      document.getElementById('raw-punch-input').value = `Name: Ramesh Kumar
+01-${m}-${y} 08:15 17:00
+02-${m}-${y} 08:30 17:00
+03-${m}-${y} 08:38 17:00
+04-${m}-${y} 09:00 15:30
+05-${m}-${y} 08:30 14:00
+06-${m}-${y} 08:45 17:45
+07-${m}-${y} 08:30 —
+08-${m}-${y} 08:30 13:00
+08-${m}-${y} 13:20 17:30
+09-${m}-${y} 08:30 17:00
+09-${m}-${y} 19:00 22:30
+20-${m}-${y} 08:30 17:30
+
+Name: Suresh Verma
+01-${m}-${y} 20:00 05:30 next day
+02-${m}-${y} 20:00 06:00 next day
+05-${m}-${y} 06:00 14:00
+11-${m}-${y} 08:30 17:00
+15-${m}-${y} 08:30 16:30
+20-${m}-${y} 09:00 18:00`;
+      runCalculation();
+    }
+
+    async function runCalculation() {
+      const payload = {
+        company_code: currentCode,
+        year: Number(document.getElementById('sel-year').value),
+        month: Number(document.getElementById('sel-month').value),
+        raw_punch_text: document.getElementById('raw-punch-input').value,
+        salary_config: {
+          wage_type: document.getElementById('quick-wage-type').value,
+          base_rate: Number(document.getElementById('quick-base-rate').value),
+          ot_multiplier: Number(document.getElementById('quick-ot-mult').value),
+          deductions: Number(document.getElementById('quick-deductions').value)
+        }
+      };
+
+      const res = await apiFetch('/api/calculate-batch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) return;
+      calcResult = await res.json();
+      if (activeEmpIdx >= calcResult.employees.length) activeEmpIdx = 0;
+      renderEmployeeTabs();
+      renderActiveSheet();
+    }
+
+    function renderEmployeeTabs() {
+      const bar = document.getElementById('employee-tabs');
+      bar.innerHTML = '';
+      if (!calcResult) return;
+      calcResult.employees.forEach((emp, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'emp-pill' + (idx === activeEmpIdx ? ' active' : '');
+        btn.textContent = `${emp.employee_name} (${emp.total_ot_display})`;
+        btn.onclick = () => {
+          activeEmpIdx = idx;
+          renderEmployeeTabs();
+          renderActiveSheet();
+        };
+        bar.appendChild(btn);
+      });
+    }
+
+    function formatMoney(currency, val) {
+      const n = Number(val || 0);
+      return `${currency}${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    }
+
+    function renderActiveSheet() {
+      if (!calcResult || !calcResult.employees.length) return;
+      const emp = calcResult.employees[activeEmpIdx];
+      const sal = emp.salary;
+
+      // Summary Strip
+      document.getElementById('sum-val-present').textContent = emp.total_present_days;
+      document.getElementById('sum-sub-regular').textContent = lang === 'hi'
+        ? `नियमित दिन: ${emp.regular_working_days}`
+        : `Regular working days: ${emp.regular_working_days}`;
+      document.getElementById('sum-val-ot').textContent = emp.total_ot_display;
+      document.getElementById('sum-sub-ot-hrs').textContent = lang === 'hi'
+        ? `${sal.total_ot_hours} घंटे`
+        : `${sal.total_ot_hours} hrs`;
+      document.getElementById('sum-val-base').textContent = formatMoney(sal.currency, sal.base_pay);
+      document.getElementById('sum-sub-rate').textContent = `${formatMoney(sal.currency, sal.base_rate)}/${sal.wage_type}`;
+      document.getElementById('sum-val-net').textContent = formatMoney(sal.currency, sal.net_payable);
+      document.getElementById('sum-sub-ot-pay').textContent = `OT ${sal.ot_pay >= 0 ? '+' : ''}${formatMoney(sal.currency, sal.ot_pay)} | Adv -${formatMoney(sal.currency, sal.deductions)}`;
+
+      // Sheet Header
+      document.getElementById('sheet-emp-name').textContent = emp.employee_name;
+      document.getElementById('sheet-meta-line').textContent = lang === 'hi'
+        ? `महीना: ${emp.month_year} | दर्ज उपस्थिति दिन: ${emp.total_present_days} (नियमित कार्यदिवस: ${emp.regular_working_days}) | कुल ओटी: ${emp.total_ot_display} घंटे`
+        : `Month: ${emp.month_year} | Days with a recorded entry/exit: ${emp.total_present_days} (Regular working days: ${emp.regular_working_days}) | Total OT: ${emp.total_ot_display} hrs`;
+      document.getElementById('sheet-total-ot').textContent = emp.total_ot_display;
+
+      // Slip Bar
+      document.getElementById('slip-summary-text').textContent = lang === 'hi'
+        ? `दर: ${formatMoney(sal.currency, sal.base_rate)} | देय दिन: ${sal.days_payable} | मूल वेतन: ${formatMoney(sal.currency, sal.base_pay)} | ओटी: ${formatMoney(sal.currency, sal.ot_pay)} | कटौती: -${formatMoney(sal.currency, sal.deductions)}`
+        : `Rate: ${formatMoney(sal.currency, sal.base_rate)}/${sal.wage_type} | Payable days: ${sal.days_payable} | Base: ${formatMoney(sal.currency, sal.base_pay)} | OT pay: ${sal.ot_pay >= 0 ? '+' : ''}${formatMoney(sal.currency, sal.ot_pay)} | Deductions: -${formatMoney(sal.currency, sal.deductions)}`;
+      document.getElementById('slip-net-text').textContent = (lang === 'hi' ? 'शुद्ध देय: ' : 'Net Payable: ') + formatMoney(sal.currency, sal.net_payable);
+
+      // Table Rows
+      const showAll = document.getElementById('chk-full-month').checked;
+      const tbody = document.getElementById('sheet-tbody');
+      tbody.innerHTML = '';
+
+      emp.rows.forEach(r => {
+        if (!showAll && !r.entry_time && r.row_type === 'absent') return;
+
+        const tr = document.createElement('tr');
+        if (r.row_type === 'sunday') tr.className = 'row-sunday';
+        else if (r.row_type === 'holiday') tr.className = 'row-holiday';
+        else if (r.row_type === 'missing') tr.className = 'row-missing';
+        else tr.className = 'row-regular';
+
+        const canEdit = Boolean(r.entry_time || r.exit_time || r.row_type === 'missing');
+        tr.innerHTML = `
+          <td class="mono" style="text-align:center;">${r.s_no !== null ? r.s_no : ''}</td>
+          <td style="font-weight:${(r.row_type === 'sunday' || r.row_type === 'holiday') ? '600' : '400'};">${r.date_label}</td>
+          <td class="mono" style="text-align:center;">${r.entry_time || ''}</td>
+          <td class="mono" style="text-align:center;">${r.exit_time || ''}</td>
+          <td class="mono" style="text-align:center;">${r.shift || ''}</td>
+          <td class="mono ${r.is_negative_ot ? 'neg-ot' : ''}" style="text-align:right; font-weight:600;">${r.ot || ''}</td>
+          <td class="no-print" style="text-align:center;">
+            ${canEdit ? `<button class="btn btn-secondary btn-sm" style="padding:3px 7px;" onclick="openFixModal('${r.date_iso}', '${r.entry_time}', '${r.exit_time}')" title="Edit punch"><i data-lucide="pencil" width="12" height="12"></i></button>` : ''}
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+      lucide.createIcons();
+    }
+
+    function openFixModal(dateIso, entryVal, exitVal) {
+      fixTargetDate = dateIso;
+      document.getElementById('m-fix-date-label').textContent = `Date: ${dateIso}`;
+      document.getElementById('fix-entry').value = /^\d{2}:\d{2}$/.test(entryVal) ? entryVal : '08:30';
+      document.getElementById('fix-exit').value = /^\d{2}:\d{2}$/.test(exitVal) ? exitVal : '17:00';
+      document.getElementById('modal-fix-punch').classList.remove('hidden');
+    }
+
+    function closeFixModal() {
+      document.getElementById('modal-fix-punch').classList.add('hidden');
+    }
+
+    function applyPunchFix() {
+      if (!fixTargetDate) return;
+      const eTime = document.getElementById('fix-entry').value || '08:30';
+      const xTime = document.getElementById('fix-exit').value || '17:00';
+      const box = document.getElementById('raw-punch-input');
+      if (!box.value.trim()) {
+        loadDemoText();
+      }
+      const [y, m, d] = fixTargetDate.split('-');
+      const ddmmyyyy = `${d}-${m}-${y}`;
+      const lines = box.value.splitlines ? box.value.splitlines() : box.value.split('\n');
+      let replaced = false;
+      const updated = lines.map(l => {
+        if ((l.includes(fixTargetDate) || l.includes(ddmmyyyy)) && !replaced) {
+          replaced = true;
+          return `${fixTargetDate} ${eTime} ${xTime}`;
+        }
+        return l;
+      });
+      if (!replaced) updated.push(`${fixTargetDate} ${eTime} ${xTime}`);
+      box.value = updated.join('\n');
+      closeFixModal();
+      runCalculation();
+      showToast(lang === 'hi' ? 'पंच अपडेट किया गया' : 'Punch updated');
+    }
+
+    async function downloadOfficialPdf() {
+      const btn = document.getElementById('btn-download-pdf');
+      btn.disabled = true;
+      try {
+        const payload = {
+          company_code: currentCode,
+          year: Number(document.getElementById('sel-year').value),
+          month: Number(document.getElementById('sel-month').value),
+          raw_punch_text: document.getElementById('raw-punch-input').value,
+          salary_config: {
+            wage_type: document.getElementById('quick-wage-type').value,
+            base_rate: Number(document.getElementById('quick-base-rate').value),
+            ot_multiplier: Number(document.getElementById('quick-ot-mult').value),
+            deductions: Number(document.getElementById('quick-deductions').value)
+          }
+        };
+        const res = await apiFetch('/api/generate-pdf', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+          const blob = await res.blob();
+          const url = window.URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `Attendance_${currentCode}_${payload.month}_${payload.year}.pdf`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          showToast(lang === 'hi' ? 'पीडीएफ डाउनलोड हो गई' : 'A4 PDF downloaded');
+        }
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function openNewWorkspaceModal() {
+      document.getElementById('modal-new-company').classList.remove('hidden');
+    }
+    function closeNewWorkspaceModal() {
+      document.getElementById('modal-new-company').classList.add('hidden');
+    }
+    async function createNewWorkspace() {
+      const name = document.getElementById('new-comp-name').value.trim();
+      const sub = document.getElementById('new-comp-sub').value.trim();
+      if (!name) return;
+      const res = await apiFetch('/api/workspaces', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ company_name: name, company_subtext: sub })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        closeNewWorkspaceModal();
+        currentCode = data.workspace.company_id;
+        await loadWorkspacesList();
+        await loadWorkspace(currentCode);
+        await runCalculation();
+        showToast(lang === 'hi' ? `नया कार्यस्थल बना: ${currentCode}` : `Created workspace ${currentCode}`);
+      }
+    }
+
+    function detectFactoryGps() {
+      if (!navigator.geolocation) return;
+      navigator.geolocation.getCurrentPosition(pos => {
+        document.getElementById('cfg-geo-lat').value = pos.coords.latitude.toFixed(4);
+        document.getElementById('cfg-geo-lng').value = pos.coords.longitude.toFixed(4);
+        showToast(lang === 'hi' ? 'जीपीएस स्थान प्राप्त हुआ' : 'Current GPS coordinates loaded');
+      });
+    }
+
+    function editWorkerRow(wid) {
+      if (!workspaceData || !workspaceData.workers) return;
+      const w = workspaceData.workers.find(x => x.worker_id === wid);
+      if (!w) return;
+      document.getElementById('new-w-id').value = w.worker_id;
+      document.getElementById('new-w-name').value = w.name;
+      document.getElementById('new-w-hi').value = w.hindi_name || w.name;
+      document.getElementById('new-w-wage').value = w.daily_wage;
+      document.getElementById('new-w-pin').value = '';
+      document.getElementById('new-w-pin').focus();
+    }
+
+    function renderWorkersAndPunches(workers, punches) {
+      const tbody = document.getElementById('workers-tbody');
+      tbody.innerHTML = '';
+      workers.forEach(w => {
+        const tr = document.createElement('tr');
+        const pinBadge = w.has_pin
+          ? `<span style="display:inline-block;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600;background:#ECFDF5;color:#15803D;white-space:nowrap;">${lang === 'hi' ? 'पिन सेट' : 'PIN set'}</span>`
+          : `<span style="font-size:11px;color:var(--ink-subtle);white-space:nowrap;">${lang === 'hi' ? 'कोई पिन नहीं' : 'No PIN'}</span>`;
+        tr.innerHTML = `
+          <td class="mono" style="white-space:nowrap;">${w.worker_id}</td>
+          <td style="font-weight:500;white-space:nowrap;">${w.name}</td>
+          <td style="white-space:nowrap;">${w.hindi_name || w.name}</td>
+          <td class="mono" style="white-space:nowrap;">₹${w.daily_wage}</td>
+          <td style="white-space:nowrap;">${pinBadge}</td>
+          <td style="text-align:right;white-space:nowrap;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="editWorkerRow('${String(w.worker_id).replace(/'/g, "\\'")}')">
+              ${lang === 'hi' ? 'पिन / संपादित' : 'Edit / PIN'}
+            </button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      const listEl = document.getElementById('live-punches-list');
+      if (!punches.length) {
+        listEl.textContent = lang === 'hi'
+          ? 'आज अभी तक फोन से कोई हाज़िरी दर्ज नहीं हुई है।'
+          : 'No mobile punches recorded yet today. Open the Worker screen to test a punch.';
+        return;
+      }
+      listEl.innerHTML = '';
+      punches.slice(0, 8).forEach(p => {
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--border);';
+        row.innerHTML = `<span><strong>${p.worker_name}</strong> (${p.worker_id}) — ${p.punch_type}</span><span class="mono">${p.date_str} ${p.time_str} (${p.distance_meters}m)</span>`;
+        listEl.appendChild(row);
+      });
+    }
+
+    async function addWorker() {
+      const wid = document.getElementById('new-w-id').value.trim();
+      const name = document.getElementById('new-w-name').value.trim();
+      const hi = document.getElementById('new-w-hi').value.trim();
+      const wage = Number(document.getElementById('new-w-wage').value || 700);
+      const pin = document.getElementById('new-w-pin').value.trim();
+      if (!wid || !name) return;
+      const res = await apiFetch(`/api/workspaces/${currentCode}/workers`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ worker_id: wid, name, hindi_name: hi || name, daily_wage: wage, pin })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        workspaceData = data.workspace;
+        renderWorkersAndPunches(workspaceData.workers, workspaceData.live_punches || []);
+        document.getElementById('new-w-id').value = '';
+        document.getElementById('new-w-name').value = '';
+        document.getElementById('new-w-hi').value = '';
+        document.getElementById('new-w-pin').value = '';
+        showToast(lang === 'hi' ? 'कर्मचारी सहेजा गया' : 'Worker saved to workspace');
+      }
+    }
+
+    function printQrSignboard() {
+      const card = document.getElementById('qr-signboard-card').innerHTML;
+      const win = window.open('', '', 'width=520,height=650');
+      win.document.write(`<html><head><title>QR Signboard</title><style>body{font-family:sans-serif;text-align:center;padding:40px;} .no-print{display:none;}</style></head><body>${card}</body></html>`);
+      win.document.close();
+      win.focus();
+      win.print();
+    }
+
+    async function copyWorkerLink() {
+      const link = `${window.location.origin}/worker?code=${currentCode}`;
+      try {
+        await navigator.clipboard.writeText(link);
+        showToast(lang === 'hi' ? 'कर्मचारी लिंक कॉपी हो गया' : 'Worker link copied');
+      } catch (e) {
+        showToast(link);
+      }
+    }
+
+    function speakSelectedSummary() {
+      if (!('speechSynthesis' in window) || !calcResult || !calcResult.employees.length) return;
+      window.speechSynthesis.cancel();
+      const emp = calcResult.employees[activeEmpIdx];
+      const sal = emp.salary;
+      const text = lang === 'hi'
+        ? `नमस्ते। ${emp.employee_name} के लिए ${emp.month_year} में कुल ओवरटाइम ${emp.total_ot_display} घंटे है। ${emp.regular_working_days} नियमित कार्यदिवस के साथ शुद्ध देय वेतन ${sal.net_payable.toFixed(0)} रुपये है।`
+        : `${emp.employee_name}, for ${emp.month_year}, total overtime is ${emp.total_ot_display} hours across ${emp.regular_working_days} regular days. Net payable salary is ${sal.net_payable.toFixed(0)} rupees.`;
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = lang === 'hi' ? 'hi-IN' : 'en-US';
+      window.speechSynthesis.speak(u);
+    }
+
+    const UI_COPY = {
+      en: {
+        'txt-brand-name': 'Haaziri',
+        'btn-new-company': 'New company',
+        'txt-voice-btn': 'Voice summary',
+        'txt-download-pdf': 'Download PDF',
+        'tab-lbl-payroll': 'Attendance and payroll',
+        'tab-lbl-rules': 'Shifts, rules and branding',
+        'tab-lbl-gate': 'Worker gate and GPS',
+        'lbl-intake-title': 'Attendance input (PDF or text)',
+        'btn-load-demo': 'Load sample logs',
+        'txt-calc-now': 'Calculate',
+        'lbl-upload-hint': 'Upload a biometric attendance PDF, CSV, or text file to extract worker punches automatically.',
+        'txt-choose-file': 'Choose PDF / TXT',
+        'lbl-paste-logs': 'Or paste raw entry and exit logs (supports multiple employees)',
+        'lbl-period-title': 'Pay period and quick rates',
+        'lbl-month': 'Month',
+        'lbl-year': 'Year',
+        'lbl-wage-type': 'Pay basis',
+        'lbl-base-rate': 'Base rate (₹)',
+        'lbl-ot-mult': 'OT multiplier',
+        'lbl-deductions': 'Advance / Deductions (₹)',
+        'lbl-show-full-month': 'Show all 1-31 calendar days (A4 layout)',
+        'sum-lbl-present': 'Days present',
+        'sum-lbl-ot': 'Total overtime',
+        'sum-lbl-base': 'Base earned pay',
+        'sum-lbl-net': 'Net payable salary',
+        'sheet-doc-title': 'ATTENDANCE SHEET',
+        'sheet-name-prefix': 'Name:',
+        'th-sno': 'S.No',
+        'th-date': 'Date',
+        'th-entry': 'Entry Time',
+        'th-exit': 'Exit Time',
+        'th-shift': 'Shift (assumed)',
+        'th-ot': 'OT (h:mm)',
+        'th-edit': 'Fix',
+        'tf-total-ot': 'Total OT',
+        'lg-title': 'Color coding and rules:',
+        'lg-hdr': 'Header (#1F3A5F)',
+        'lg-sun': 'Sunday: full OT',
+        'lg-hol': 'Holiday: full OT',
+        'lg-miss': 'Missing punch ("—")',
+        'lg-neg': 'Negative OT',
+        'r-brand-title': 'Company identity and PDF header',
+        'txt-save-rules-1': 'Save changes',
+        'r-lbl-cname': 'Company legal name',
+        'r-lbl-csub': 'Address or subtitle',
+        'r-lbl-clogo': 'Company logo (PNG / JPG)',
+        'txt-upload-logo': 'Upload logo',
+        'r-shifts-title': 'Company shift timings',
+        'txt-reset-shifts': 'Reset 6 standard shifts',
+        'sh-th-name': 'Shift label',
+        'sh-th-start': 'Start time',
+        'sh-th-end': 'End time',
+        'sh-th-overnight': 'Overnight',
+        'sh-lbl-new-name': 'New shift name',
+        'sh-lbl-new-start': 'Start time',
+        'sh-lbl-new-end': 'End time',
+        'btn-add-shift': 'Add shift',
+        'r-ot-title': 'Break, grace buffer and overtime policies',
+        'txt-save-rules-2': 'Save rules',
+        'r-lbl-break': 'Food break deduction (minutes)',
+        'r-lbl-grace': 'Late grace buffer (minutes)',
+        'r-lbl-std-net': 'Standard daily net hours',
+        'r-lbl-merge': 'Same-day re-entry merge gap (mins)',
+        'r-chk-late': 'Push shift end forward when late past grace buffer',
+        'r-chk-early': 'Count early punch-in before shift start as OT',
+        'r-chk-neg': 'Deduct incomplete regular shifts as negative OT',
+        'r-chk-sun': 'Treat Sunday duty as 100% positive OT',
+        'r-lbl-holidays': 'Marked holidays (100% OT when worked)',
+        'btn-add-holiday': 'Add date',
+        'g-qr-title': 'Gate QR',
+        'txt-open-worker': 'Open worker screen',
+        'qr-sub-instruct': 'Scan with a phone camera to open the attendance punch screen',
+        'qr-code-caption': 'Company classroom code',
+        'txt-print-qr': 'Print gate signboard',
+        'txt-copy-qr': 'Copy link',
+        'g-gps-title': 'Factory GPS geofence',
+        'txt-save-gps': 'Save GPS',
+        'g-chk-geo': 'Require workers to be inside factory radius to punch',
+        'g-lbl-lat': 'Factory latitude',
+        'g-lbl-lng': 'Factory longitude',
+        'g-lbl-rad': 'Allowed radius (meters)',
+        'btn-detect-gps': 'Use current location',
+        'g-workers-title': 'Workers and live gate punches',
+        'txt-refresh-punches': 'Refresh',
+        'w-th-id': 'ID',
+        'w-th-name': 'Name',
+        'w-th-hi': 'Hindi name',
+        'w-th-wage': 'Daily wage',
+        'w-th-pin': 'Gate PIN',
+        'w-lbl-id': 'Worker ID',
+        'w-lbl-name': 'English name',
+        'w-lbl-hi': 'Hindi name',
+        'w-lbl-wage': 'Daily wage (₹)',
+        'w-lbl-pin': '4-digit PIN (optional)',
+        'btn-add-worker': 'Save worker',
+        'g-live-feed-lbl': 'Recent gate punches from worker phones',
+        'm-auth-title': 'Owner account',
+        'm-auth-active-lbl': 'Signed in as',
+        'm-auth-signed-hint': 'Your newly created companies and payroll edits are secured to this account.',
+        'm-auth-done': 'Close',
+        'm-auth-desc': 'Sign in to keep your company payroll, worker wages, and rules private to your account.',
+        'm-auth-lbl-email': 'Email address',
+        'm-auth-lbl-pass': 'Password (min 6 characters)',
+        'm-auth-cancel': 'Cancel',
+        'btn-auth-signout': 'Sign out'
+      },
+      hi: {
+        'txt-brand-name': 'हाज़िरी',
+        'btn-new-company': 'नई कंपनी जोड़ें',
+        'txt-voice-btn': 'आवाज़ सारांश',
+        'txt-download-pdf': 'पीडीएफ डाउनलोड करें',
+        'tab-lbl-payroll': 'उपस्थिति और वेतन',
+        'tab-lbl-rules': 'शिफ्ट, नियम और ब्रांडिंग',
+        'tab-lbl-gate': 'कर्मचारी गेट और जीपीएस',
+        'lbl-intake-title': 'हाज़िरी इनपुट (पीडीएफ या टेक्स्ट)',
+        'btn-load-demo': 'नमूना लॉग भरें',
+        'txt-calc-now': 'गणना करें',
+        'lbl-upload-hint': 'कर्मचारियों के पंच निकालने के लिए बायोमेट्रिक पीडीएफ, सीएसवी या टेक्स्ट फाइल अपलोड करें।',
+        'txt-choose-file': 'पीडीएफ / टेक्स्ट चुनें',
+        'lbl-paste-logs': 'या आने-जाने का कच्चा समय पेस्ट करें (एक से अधिक कर्मचारी समर्थित)',
+        'lbl-period-title': 'वेतन माह और दरें',
+        'lbl-month': 'महीना',
+        'lbl-year': 'वर्ष',
+        'lbl-wage-type': 'वेतन आधार',
+        'lbl-base-rate': 'मूल दर (₹)',
+        'lbl-ot-mult': 'ओवरटाइम गुणक',
+        'lbl-deductions': 'अग्रिम / कटौती (₹)',
+        'lbl-show-full-month': 'महीने के सभी 1-31 दिन दिखाएं (A4 प्रारूप)',
+        'sum-lbl-present': 'कुल उपस्थिति दिन',
+        'sum-lbl-ot': 'कुल ओवरटाइम',
+        'sum-lbl-base': 'मूल अर्जित वेतन',
+        'sum-lbl-net': 'शुद्ध देय वेतन',
+        'sheet-doc-title': 'उपस्थिति पत्रक',
+        'sheet-name-prefix': 'नाम:',
+        'th-sno': 'क्र.सं.',
+        'th-date': 'दिनांक',
+        'th-entry': 'आगमन समय',
+        'th-exit': 'प्रस्थान समय',
+        'th-shift': 'अनुमानित शिफ्ट',
+        'th-ot': 'ओटी (घं:मि)',
+        'th-edit': 'सुधार',
+        'tf-total-ot': 'कुल ओटी',
+        'lg-title': 'रंग कूट और नियम:',
+        'lg-hdr': 'शीर्षक (#1F3A5F)',
+        'lg-sun': 'रविवार: पूर्ण ओटी',
+        'lg-hol': 'अवकाश: पूर्ण ओटी',
+        'lg-miss': 'अधूरा पंच ("—")',
+        'lg-neg': 'नकारात्मक ओटी',
+        'r-brand-title': 'कंपनी पहचान और पीडीएफ शीर्षक',
+        'txt-save-rules-1': 'बदलाव सहेजें',
+        'r-lbl-cname': 'कंपनी का कानूनी नाम',
+        'r-lbl-csub': 'कारखाने का पता या उपशीर्षक',
+        'r-lbl-clogo': 'कंपनी का लोगो (PNG / JPG)',
+        'txt-upload-logo': 'लोगो अपलोड करें',
+        'r-shifts-title': 'कंपनी की शिफ्ट समय-सारणी',
+        'txt-reset-shifts': '6 मानक शिफ्ट रीसेट करें',
+        'sh-th-name': 'शिफ्ट नाम',
+        'sh-th-start': 'शुरुआत समय',
+        'sh-th-end': 'समाप्ति समय',
+        'sh-th-overnight': 'रात्रि शिफ्ट',
+        'sh-lbl-new-name': 'नई शिफ्ट का नाम',
+        'sh-lbl-new-start': 'शुरुआत समय',
+        'sh-lbl-new-end': 'समाप्ति समय',
+        'btn-add-shift': 'शिफ्ट जोड़ें',
+        'r-ot-title': 'भोजन अवकाश, छूट समय और ओवरटाइम नियम',
+        'txt-save-rules-2': 'नियम सहेजें',
+        'r-lbl-break': 'भोजन अवकाश कटौती (मिनट)',
+        'r-lbl-grace': 'देरी छूट समय / बफर (मिनट)',
+        'r-lbl-std-net': 'मानक दैनिक शुद्ध घंटे',
+        'r-lbl-merge': 'एक ही दिन पुनः प्रवेश विलय अंतर (मिनट)',
+        'r-chk-late': 'छूट समय से अधिक देरी पर प्रस्थान समय आगे बढ़ाएं',
+        'r-chk-early': 'शिफ्ट से पहले आने पर अतिरिक्त समय ओटी में गिनें',
+        'r-chk-neg': 'अधूरी नियमित शिफ्ट को नकारात्मक ओटी मानें',
+        'r-chk-sun': 'रविवार के पूरे कार्य को सकारात्मक ओटी गिनें',
+        'r-lbl-holidays': 'चिह्नित अवकाश (कार्य करने पर 100% ओटी)',
+        'btn-add-holiday': 'तिथि जोड़ें',
+        'g-qr-title': 'गेट क्यूआर',
+        'txt-open-worker': 'कर्मचारी स्क्रीन खोलें',
+        'qr-sub-instruct': 'हाज़िरी स्क्रीन खोलने के लिए फोन कैमरे से स्कैन करें',
+        'qr-code-caption': 'कंपनी क्लासरूम कोड',
+        'txt-print-qr': 'गेट साइनबोर्ड प्रिंट करें',
+        'txt-copy-qr': 'लिंक कॉपी करें',
+        'g-gps-title': 'कारखाना जीपीएस सीमा (जियोफेंस)',
+        'txt-save-gps': 'जीपीएस सहेजें',
+        'g-chk-geo': 'हाज़िरी के लिए कर्मचारियों का कारखाने की सीमा में होना जरूरी है',
+        'g-lbl-lat': 'कारखाना अक्षांश (Latitude)',
+        'g-lbl-lng': 'कारखाना देशांतर (Longitude)',
+        'g-lbl-rad': 'स्वीकृत दूरी सीमा (मीटर)',
+        'btn-detect-gps': 'मेरा वर्तमान स्थान लें',
+        'g-workers-title': 'कर्मचारी सूची और लाइव गेट पंच',
+        'txt-refresh-punches': 'ताज़ा करें',
+        'w-th-id': 'आईडी',
+        'w-th-name': 'अंग्रेजी नाम',
+        'w-th-hi': 'हिंदी नाम',
+        'w-th-wage': 'दैनिक वेतन',
+        'w-th-pin': 'गेट पिन',
+        'w-lbl-id': 'कर्मचारी आईडी',
+        'w-lbl-name': 'अंग्रेजी नाम',
+        'w-lbl-hi': 'हिंदी नाम',
+        'w-lbl-wage': 'दैनिक वेतन (₹)',
+        'w-lbl-pin': '4-अंकीय पिन (वैकल्पिक)',
+        'btn-add-worker': 'कर्मचारी सहेजें',
+        'g-live-feed-lbl': 'कर्मचारियों के फोन से हाल की हाज़िरी',
+        'm-auth-title': 'मालिक खाता',
+        'm-auth-active-lbl': 'साइन इन खाता',
+        'm-auth-signed-hint': 'आपकी नई कंपनियां और वेतन बदलाव इस खाते से सुरक्षित हैं।',
+        'm-auth-done': 'बंद करें',
+        'm-auth-desc': 'अपनी कंपनी का वेतन, कर्मचारियों की मजदूरी और नियम सुरक्षित रखने के लिए साइन इन करें।',
+        'm-auth-lbl-email': 'ईमेल पता',
+        'm-auth-lbl-pass': 'पासवर्ड (कम से कम 6 अक्षर)',
+        'm-auth-cancel': 'रद्द करें',
+        'btn-auth-signout': 'साइन आउट'
+      }
+    };
+
+    function setLanguage(nextLang) {
+      lang = nextLang;
+      document.documentElement.lang = nextLang;
+      document.getElementById('btn-lang-en').classList.toggle('active', nextLang === 'en');
+      document.getElementById('btn-lang-hi').classList.toggle('active', nextLang === 'hi');
+      const map = UI_COPY[nextLang];
+      Object.keys(map).forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = map[id];
+      });
+      updateAuthUI();
+      switchAuthMode(authMode);
+      if (workspaceData) {
+        renderShiftsTable(workspaceData.shifts || []);
+        renderWorkersAndPunches(workspaceData.workers || [], workspaceData.live_punches || []);
+      }
+      renderActiveSheet();
+    }
+
+    initApp();
+  </script>
+</body>
+</html>
