@@ -109,6 +109,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /index.html", s.handleDashboard)
 	mux.HandleFunc("GET /worker", s.handleWorker)
 	mux.HandleFunc("GET /worker.html", s.handleWorker)
+	mux.HandleFunc("GET /haaziri.css", s.handleStylesheet)
 
 	// Local setup helper & health check
 	mux.HandleFunc("GET /setup", s.handleSetupPage)
@@ -265,6 +266,16 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleWorker(w http.ResponseWriter, r *http.Request) {
 	s.serveHTML(w, "worker.html")
+}
+
+func (s *Server) handleStylesheet(w http.ResponseWriter, r *http.Request) {
+	data, err := s.readStaticFile("haaziri.css")
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "text/css; charset=utf-8")
+	_, _ = w.Write(data)
 }
 
 func (s *Server) handleSetupPage(w http.ResponseWriter, r *http.Request) {

@@ -76,6 +76,14 @@ async def serve_worker():
     return _serve_static_html("worker.html")
 
 
+@app.get("/haaziri.css")
+async def serve_stylesheet():
+    target = os.path.join(STATIC_DIR, "haaziri.css")
+    if os.path.exists(target):
+        return FileResponse(target, media_type="text/css")
+    return JSONResponse({"error": "haaziri.css not found"}, status_code=404)
+
+
 def _serve_asset_file(filename: str, media_type: str):
     target = os.path.join(ASSETS_DIR, filename)
     if os.path.exists(target):

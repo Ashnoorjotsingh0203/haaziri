@@ -188,6 +188,7 @@ func TestEmbeddedFSModeForVercel(t *testing.T) {
 		"/dashboard",
 		"/worker",
 		"/setup",
+		"/haaziri.css",
 		"/sw.js",
 		"/manifest.webmanifest",
 		"/vendor/lucide.min.js",
@@ -214,6 +215,9 @@ func TestEmbeddedFSModeForVercel(t *testing.T) {
 		}
 		if path == "/sw.js" && !strings.Contains(rec.Header().Get("Content-Type"), "javascript") {
 			t.Fatalf("embedded GET /sw.js expected javascript Content-Type, got %q", rec.Header().Get("Content-Type"))
+		}
+		if path == "/haaziri.css" && !strings.Contains(rec.Header().Get("Content-Type"), "text/css") {
+			t.Fatalf("embedded GET /haaziri.css expected text/css Content-Type, got %q", rec.Header().Get("Content-Type"))
 		}
 		if path == "/" || path == "/dashboard" || path == "/worker" || path == "/setup" {
 			if !strings.Contains(rec.Body.String(), "/assets/favicon.svg") {

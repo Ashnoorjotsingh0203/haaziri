@@ -1,0 +1,548 @@
+/* ==========================================================================
+   Haaziri Design System — "The Modern Bahi-Khata / Factory Register"
+   Warm cotton ledger paper (#F4EFE6), Ink Navy (#1F3A5F), Vermilion (#C8412B)
+   ========================================================================== */
+
+:root {
+  /* Paper & Desk Surfaces */
+  --paper: #F4EFE6;
+  --paper-bright: #FAF6EE;
+  --paper-sheet: #FCF9F3;
+  --paper-desk: #E7DFD0;
+  --paper-recessed: #ECE5D6;
+  --print-sheet: #FFFFFF;
+
+  /* Ink & Rules */
+  --ink: #142338;
+  --ink-navy: #1F3A5F;
+  --ink-navy-hover: #172C49;
+  --ink-navy-deep: #13233A;
+  --ink-navy-soft: #E5EBF3;
+  --ink-muted: #3A495C;
+  --ink-subtle: #556477;
+  --rule: #C6BDA8;
+  --rule-strong: #1F3A5F;
+  --rule-paper: rgba(31, 58, 95, 0.06);
+  --margin-red: rgba(200, 65, 43, 0.24);
+  --margin-red-soft: rgba(200, 65, 43, 0.12);
+
+  /* Signature Rubber-Stamp & Daylight Worker Accents */
+  --stamp-red: #C8412B;
+  --stamp-red-hover: #A9321F;
+  --stamp-red-soft: #FAE6E2;
+  --punch-green: #136F43;
+  --punch-green-hover: #0E5734;
+  --punch-green-soft: #E3F3EA;
+  --ochre: #B7791F;
+  --ochre-soft: #FEF3C7;
+
+  /* Official A4 Sheet Semantic Colors (must match PDF export) */
+  --sheet-header: #1F3A5F;
+  --sunday-bg: #FADBD8;
+  --sunday-ink: #78281F;
+  --holiday-bg: #D6EAF8;
+  --holiday-ink: #1B4F72;
+  --missing-bg: #FFF2CC;
+  --missing-ink: #7D6608;
+  --total-bg: #E8E8E8;
+  --total-ink: #142338;
+  --incomplete-red: #DC2626;
+
+  /* Typography */
+  --font-display: 'Fraunces', 'Tiro Devanagari Hindi', Georgia, serif;
+  --font-sans: 'IBM Plex Sans', 'Noto Sans Devanagari', sans-serif;
+  --font-mono: 'IBM Plex Mono', monospace;
+
+  /* Type Scale */
+  --text-hero: clamp(2.15rem, 4.3vw, 3.55rem);
+  --text-h2: clamp(1.65rem, 2.9vw, 2.35rem);
+  --text-h3: 1.25rem;
+  --text-body: 1rem;
+  --text-ui: 0.875rem;
+  --text-sm: 0.8125rem;
+
+  /* Geometry & Hard Ink Shadows */
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --shadow-ink: 4px 4px 0 #1F3A5F;
+  --shadow-ink-sm: 3px 3px 0 #1F3A5F;
+  --shadow-red: 4px 4px 0 #C8412B;
+  --shadow-desk: 8px 10px 0 rgba(20, 35, 56, 0.22);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+.hidden {
+  display: none !important;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--paper);
+}
+
+body {
+  margin: 0;
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+html[lang="hi"] body {
+  line-height: 1.68;
+}
+
+h1, h2, h3, .font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+  margin: 0;
+  color: var(--ink);
+}
+
+html[lang="hi"] h1,
+html[lang="hi"] h2,
+html[lang="hi"] h3,
+html[lang="hi"] .font-display {
+  letter-spacing: 0;
+  line-height: 1.22;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Ruled Bahi-Khata Paper Pattern */
+.ledger-ruled {
+  background-color: var(--paper);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 31px,
+    var(--rule-paper) 31px,
+    var(--rule-paper) 32px
+  );
+}
+
+.ledger-ruled-bright {
+  background-color: var(--paper-bright);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 31px,
+    rgba(31, 58, 95, 0.045) 31px,
+    rgba(31, 58, 95, 0.045) 32px
+  );
+}
+
+.container {
+  max-width: 1220px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+/* Focus & Accessibility */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2.5px solid var(--stamp-red);
+  outline-offset: 2px;
+}
+
+/* ==========================================================================
+   Buttons — Crisp ink-bordered ledger actions
+   ========================================================================== */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  padding: 10px 18px;
+  border-radius: var(--radius-xs);
+  border: 1.5px solid var(--ink-navy);
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: transform 110ms ease, box-shadow 110ms ease, background-color 130ms ease, color 130ms ease;
+}
+
+.btn:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: var(--shadow-ink-sm);
+}
+
+.btn:active:not(:disabled) {
+  transform: translate(1px, 1px);
+  box-shadow: none;
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background-color: var(--ink-navy);
+  color: var(--paper-bright);
+  border-color: var(--ink-navy);
+}
+.btn-primary:hover:not(:disabled) {
+  background-color: var(--ink-navy-hover);
+  box-shadow: 3px 3px 0 var(--stamp-red);
+}
+
+.btn-vermilion {
+  background-color: var(--stamp-red);
+  color: #FFFFFF;
+  border-color: var(--ink);
+}
+.btn-vermilion:hover:not(:disabled) {
+  background-color: var(--stamp-red-hover);
+  box-shadow: var(--shadow-ink-sm);
+}
+
+.btn-secondary {
+  background-color: var(--paper-bright);
+  color: var(--ink);
+  border-color: var(--ink-navy);
+}
+.btn-secondary:hover:not(:disabled) {
+  background-color: var(--paper-sheet);
+  color: var(--ink-navy);
+}
+
+.btn-ghost {
+  background-color: transparent;
+  color: var(--ink);
+  border-color: transparent;
+  padding: 8px 12px;
+}
+.btn-ghost:hover:not(:disabled) {
+  background-color: var(--paper-recessed);
+  border-color: var(--rule);
+  box-shadow: none;
+  transform: none;
+}
+
+.btn-light {
+  background-color: var(--paper-bright);
+  color: var(--ink);
+  border-color: var(--paper-bright);
+}
+.btn-light:hover:not(:disabled) {
+  background-color: #FFFFFF;
+  box-shadow: 3px 3px 0 var(--stamp-red);
+}
+
+.btn-sm {
+  padding: 6px 12px;
+  font-size: 12.5px;
+  min-height: 32px;
+}
+
+.btn-danger {
+  background-color: var(--stamp-red);
+  color: #FFFFFF;
+  border-color: var(--ink);
+}
+.btn-danger:hover:not(:disabled) {
+  background-color: var(--stamp-red-hover);
+}
+
+.btn-danger-ghost {
+  background-color: transparent;
+  color: var(--stamp-red);
+  border-color: transparent;
+  padding: 6px 10px;
+}
+.btn-danger-ghost:hover:not(:disabled) {
+  background-color: var(--stamp-red-soft);
+  border-color: var(--stamp-red);
+  box-shadow: none;
+  transform: none;
+}
+
+/* ==========================================================================
+   Designed Language Switch (English | हिंदी)
+   ========================================================================== */
+.lang-toggle {
+  display: inline-flex;
+  align-items: stretch;
+  background-color: var(--paper-recessed);
+  border: 1.5px solid var(--ink-navy);
+  border-radius: var(--radius-xs);
+  padding: 2px;
+  gap: 2px;
+}
+
+.lang-toggle button {
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 1px;
+  cursor: pointer;
+  transition: background-color 130ms ease, color 130ms ease;
+}
+
+.lang-toggle button:hover {
+  color: var(--ink);
+}
+
+.lang-toggle button.active {
+  background-color: var(--ink-navy);
+  color: var(--paper-bright);
+}
+
+/* ==========================================================================
+   Rubber-Stamp Marks (PRESENT, OT, SUNDAY, HOLIDAY)
+   ========================================================================== */
+.stamp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border: 2px solid currentColor;
+  outline: 1px solid currentColor;
+  outline-offset: -4px;
+  border-radius: 2px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1.2;
+  transform: rotate(-2.5deg);
+  user-select: none;
+  background-color: rgba(250, 246, 238, 0.85);
+}
+
+.stamp-red {
+  color: var(--stamp-red);
+}
+.stamp-navy {
+  color: var(--ink-navy);
+}
+.stamp-green {
+  color: var(--punch-green);
+}
+.stamp-sunday {
+  color: var(--sunday-ink);
+  background-color: var(--sunday-bg);
+}
+.stamp-holiday {
+  color: var(--holiday-ink);
+  background-color: var(--holiday-bg);
+}
+.stamp-missing {
+  color: var(--missing-ink);
+  background-color: var(--missing-bg);
+}
+
+@keyframes stampThud {
+  0% {
+    opacity: 0.15;
+    transform: scale(1.36) rotate(-8deg);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(0.96) rotate(-2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-2.5deg);
+  }
+}
+
+.stamp-thud {
+  animation: stampThud 270ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* ==========================================================================
+   24-Hour Timeline Strip (Shift window, 30m break, worked, OT)
+   ========================================================================== */
+.timeline-24h {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.timeline-track {
+  position: relative;
+  height: 20px;
+  background-color: var(--paper-recessed);
+  border: 1px solid var(--ink-navy);
+  border-radius: 1px;
+  overflow: hidden;
+  background-image: repeating-linear-gradient(
+    to right,
+    transparent 0,
+    transparent calc(25% - 1px),
+    rgba(31, 58, 95, 0.18) calc(25% - 1px),
+    rgba(31, 58, 95, 0.18) 25%
+  );
+}
+
+.timeline-seg-shift {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background-color: rgba(31, 58, 95, 0.16);
+  border-left: 1px dashed var(--ink-navy);
+  border-right: 1px dashed var(--ink-navy);
+  transition: left 220ms ease, width 220ms ease;
+}
+
+.timeline-seg-worked {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  background-color: var(--ink-navy);
+  transition: left 220ms ease, width 220ms ease, background-color 180ms ease;
+}
+
+.timeline-seg-break {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  width: 3px;
+  background: repeating-linear-gradient(
+    45deg,
+    var(--paper-bright),
+    var(--paper-bright) 2px,
+    var(--stamp-red) 2px,
+    var(--stamp-red) 4px
+  );
+  border-left: 1px solid var(--paper-bright);
+  border-right: 1px solid var(--paper-bright);
+  z-index: 2;
+  transition: left 220ms ease;
+}
+
+.timeline-seg-ot {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  background-color: var(--stamp-red);
+  transition: left 220ms ease, width 220ms ease;
+}
+
+.timeline-scale {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-subtle);
+}
+
+/* ==========================================================================
+   Printed Register Tables & A4 Semantic Colors
+   ========================================================================== */
+.sheet-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.sheet-table thead th {
+  background-color: var(--sheet-header);
+  color: #FFFFFF;
+  font-weight: 600;
+  padding: 10px 12px;
+  text-align: left;
+  border-right: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.sheet-table thead th:last-child {
+  border-right: none;
+}
+
+.sheet-table tbody td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--rule);
+  border-right: 1px solid rgba(31, 58, 95, 0.12);
+  color: var(--ink);
+}
+
+.sheet-table tbody td:last-child {
+  border-right: none;
+}
+
+.row-sunday {
+  background-color: var(--sunday-bg) !important;
+  color: var(--sunday-ink) !important;
+}
+
+.row-holiday {
+  background-color: var(--holiday-bg) !important;
+  color: var(--holiday-ink) !important;
+}
+
+.row-missing {
+  background-color: var(--missing-bg) !important;
+  color: var(--missing-ink) !important;
+}
+
+.row-regular {
+  background-color: var(--print-sheet);
+}
+
+.row-total {
+  background-color: var(--total-bg) !important;
+  color: var(--total-ink) !important;
+  font-weight: 700;
+}
+
+.neg-ot {
+  color: var(--incomplete-red) !important;
+  font-weight: 700 !important;
+}
+
+/* Modals */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(19, 35, 58, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 60;
+}
+
+.modal-card,
+.modal-box {
+  background: var(--paper-bright);
+  border: 2px solid var(--ink-navy);
+  border-radius: var(--radius-sm);
+  padding: 24px;
+  width: 100%;
+  box-shadow: 6px 6px 0 var(--ink);
+}
+
+/* Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

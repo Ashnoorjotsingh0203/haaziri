@@ -3,8 +3,8 @@
   "short_name": "Haaziri",
   "start_url": "/dashboard",
   "display": "standalone",
-  "background_color": "#092B26",
-  "theme_color": "#0F5248",
+  "background_color": "#F4EFE6",
+  "theme_color": "#1F3A5F",
   "icons": [
     {
       "src": "/assets/apple-touch-icon.png",

@@ -10,64 +10,16 @@
   <link rel="shortcut icon" href="/assets/favicon.ico">
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.webmanifest">
-  <meta name="theme-color" content="#0F5248">
+  <meta name="theme-color" content="#1F3A5F">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Manrope:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Tiro+Devanagari+Hindi:ital@0;1&display=swap" rel="stylesheet">
   <script src="vendor/lucide.min.js"></script>
+  <link rel="stylesheet" href="haaziri.css">
   <style>
-    :root {
-      --canvas: #F2F4F2;
-      --surface: #FFFFFF;
-      --surface-tint: #F7FAF8;
-      --recessed: #E7ECE8;
-      --border: #D4DCD6;
-      --border-strong: #B6C4BA;
-      --ink: #111A18;
-      --ink-muted: #4A5955;
-      --ink-subtle: #667570;
-      --spruce: #0F5248;
-      --spruce-hover: #0A3D35;
-      --spruce-deep: #092B26;
-      --spruce-soft: #E6F2EF;
-      --copper: #C46A1A;
-      --amber-light: #F59E0B;
-      --emerald: #15803D;
-      --emerald-bg: #ECFDF5;
-      --crimson: #C81E1E;
-      --sunday-bg: #FADBD8;
-      --holiday-bg: #D6EAF8;
-      --missing-bg: #FFF2CC;
-      --total-bg: #E8E8E8;
-      --font-display: 'Sora', 'Noto Sans Devanagari', sans-serif;
-      --font-sans: 'Manrope', 'Noto Sans Devanagari', sans-serif;
-      --font-mono: 'JetBrains Mono', monospace;
-    }
-
-    *, *::before, *::after { box-sizing: border-box; }
-    .hidden { display: none !important; }
-
-    body {
-      margin: 0;
-      background-color: var(--canvas);
-      color: var(--ink);
-      font-family: var(--font-sans);
-      line-height: 1.5;
-      -webkit-font-smoothing: antialiased;
-    }
-
-    h1, h2, h3, .font-display {
-      font-family: var(--font-display);
-      letter-spacing: -0.025em;
-      margin: 0;
-    }
-
-    .mono {
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-    }
-
-    /* App Shell Layout (Desktop Sidebar Rail + Workspace Main) */
+    /* ========================================================================
+       Owner Console — Calm Dense Bahi-Khata Ledger Layout
+       ======================================================================== */
     .app-shell {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
@@ -76,18 +28,18 @@
 
     @media (min-width: 1080px) {
       .app-shell {
-        grid-template-columns: 272px minmax(0, 1fr);
+        grid-template-columns: 276px minmax(0, 1fr);
       }
     }
 
-    /* Left Sidebar Rail */
+    /* Left Ink-Navy Rail */
     .app-sidebar {
-      background-color: var(--spruce-deep);
-      color: #F4F7F5;
+      background-color: var(--ink-navy-deep);
+      color: var(--paper-bright);
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      border-right: 1px solid rgba(255, 255, 255, 0.08);
+      border-right: 2px solid var(--ink);
       min-width: 0;
     }
 
@@ -112,6 +64,8 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(250, 246, 238, 0.16);
     }
 
     .brand {
@@ -119,21 +73,33 @@
       align-items: center;
       gap: 10px;
       text-decoration: none;
-      color: #FFFFFF;
+      color: var(--paper-bright);
+    }
+
+    .brand-mark {
+      width: 32px;
+      height: 32px;
+      border: 1.5px solid var(--paper-bright);
+      background-color: var(--ink-navy);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 2px 2px 0 var(--stamp-red);
+      flex-shrink: 0;
     }
 
     .brand-name {
       font-family: var(--font-display);
-      font-size: 19px;
+      font-size: 20px;
       font-weight: 700;
-      letter-spacing: -0.03em;
+      letter-spacing: -0.02em;
     }
 
-    /* Workspace Switcher inside Sidebar */
+    /* Workspace Switcher */
     .workspace-switcher {
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: 12px;
+      background: rgba(250, 246, 238, 0.06);
+      border: 1px solid rgba(250, 246, 238, 0.22);
+      border-radius: var(--radius-xs);
       padding: 10px;
       display: flex;
       flex-direction: column;
@@ -142,88 +108,83 @@
 
     .workspace-switcher select {
       width: 100%;
-      height: 36px;
+      height: 38px;
       font-family: var(--font-sans);
       font-size: 13px;
       font-weight: 600;
-      color: #FFFFFF;
-      background-color: rgba(9, 43, 38, 0.9);
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      border-radius: 8px;
-      padding: 0 26px 0 10px;
+      color: var(--paper-bright);
+      background-color: #0E1B2E;
+      border: 1px solid rgba(250, 246, 238, 0.3);
+      border-radius: var(--radius-xs);
+      padding: 0 24px 0 10px;
       text-overflow: ellipsis;
       cursor: pointer;
     }
     .workspace-switcher select option {
-      background-color: #FFFFFF;
+      background-color: var(--paper-bright);
       color: var(--ink);
-    }
-    .workspace-switcher select:focus {
-      outline: none;
-      border-color: var(--amber-light);
     }
 
     .btn-sidebar-add {
-      width: 100%;
-      height: 33px;
+      height: 34px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 6px;
-      border-radius: 8px;
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      background: rgba(255, 255, 255, 0.08);
-      color: #E6F2EF;
+      border-radius: var(--radius-xs);
+      border: 1px solid rgba(250, 246, 238, 0.28);
+      background: rgba(250, 246, 238, 0.1);
+      color: var(--paper-bright);
       font-family: var(--font-sans);
       font-size: 12.5px;
       font-weight: 600;
       cursor: pointer;
-      transition: background-color 140ms ease, border-color 140ms ease;
+      transition: background-color 130ms ease, border-color 130ms ease;
     }
     .btn-sidebar-add:hover {
-      background: rgba(255, 255, 255, 0.16);
-      border-color: rgba(255, 255, 255, 0.32);
+      background: rgba(250, 246, 238, 0.2);
+      border-color: var(--paper-bright);
     }
+
     .btn-sidebar-del {
-      height: 33px;
+      height: 34px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 5px;
       padding: 0 10px;
-      border-radius: 8px;
-      border: 1px solid rgba(239, 68, 68, 0.4);
-      background: rgba(239, 68, 68, 0.12);
-      color: #FCA5A5;
+      border-radius: var(--radius-xs);
+      border: 1px solid rgba(248, 113, 113, 0.45);
+      background: rgba(200, 65, 43, 0.18);
+      color: #FECACA;
       font-family: var(--font-sans);
       font-size: 12px;
       font-weight: 600;
       cursor: pointer;
-      transition: all 140ms ease;
+      transition: background-color 130ms ease, color 130ms ease;
     }
     .btn-sidebar-del:hover {
-      background: rgba(239, 68, 68, 0.28);
-      border-color: rgba(239, 68, 68, 0.6);
+      background: var(--stamp-red);
+      border-color: var(--paper-bright);
       color: #FFFFFF;
     }
 
-    /* Navigation Tabs (Vertical on desktop, horizontal bar on mobile) */
+    /* Left Rail Tabs */
     .subnav {
       padding: 0 12px 12px;
     }
 
     .tab-row {
-      display: flex;
-      flex-direction: row;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 6px;
-      overflow-x: auto;
     }
 
     @media (min-width: 1080px) {
       .subnav { padding: 4px 12px; }
       .tab-row {
+        display: flex;
         flex-direction: column;
-        overflow-x: visible;
       }
     }
 
@@ -231,46 +192,60 @@
       position: relative;
       display: inline-flex;
       align-items: center;
-      gap: 10px;
-      padding: 10px 13px;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 8px;
       background: transparent;
-      border: 1px solid transparent;
-      border-radius: 10px;
+      border: 1px solid rgba(250, 246, 238, 0.16);
+      border-left: 3px solid transparent;
+      border-radius: var(--radius-xs);
       font-family: var(--font-sans);
-      font-size: 13.5px;
+      font-size: 11.5px;
       font-weight: 500;
-      color: #B8CBC5;
+      color: #C7D4E5;
       cursor: pointer;
-      white-space: nowrap;
-      text-align: left;
-      transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+      white-space: normal;
+      line-height: 1.25;
+      text-align: center;
+      transition: background-color 130ms ease, color 130ms ease, border-color 130ms ease;
+    }
+    @media (min-width: 1080px) {
+      .tab-btn {
+        justify-content: flex-start;
+        gap: 10px;
+        padding: 11px 13px;
+        border-color: transparent;
+        font-size: 13.5px;
+        white-space: nowrap;
+        text-align: left;
+      }
     }
     .tab-btn:hover {
       color: #FFFFFF;
-      background-color: rgba(255, 255, 255, 0.08);
+      background-color: rgba(250, 246, 238, 0.09);
     }
     .tab-btn.active {
-      background-color: rgba(255, 255, 255, 0.14);
-      border-color: rgba(255, 255, 255, 0.18);
+      background-color: rgba(250, 246, 238, 0.14);
+      border-color: rgba(250, 246, 238, 0.22);
+      border-left: 3px solid var(--stamp-red);
       color: #FFFFFF;
       font-weight: 600;
     }
-    .tab-btn.active i, .tab-btn.active svg {
-      color: var(--amber-light);
+    .tab-btn.active i,
+    .tab-btn.active svg {
+      color: #F6B9AE;
     }
 
     .sidebar-footer {
       padding: 12px 16px 18px;
-      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      border-top: 1px solid rgba(250, 246, 238, 0.16);
       display: flex;
       flex-direction: column;
       gap: 8px;
     }
 
     @media (max-width: 1079px) {
-      .sidebar-footer {
-        display: none;
-      }
+      .sidebar-footer { display: none; }
     }
 
     .btn-auth-rail {
@@ -281,10 +256,10 @@
       justify-content: flex-start;
       gap: 9px;
       padding: 0 12px;
-      border-radius: 9px;
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      background: rgba(255, 255, 255, 0.08);
-      color: #FFFFFF;
+      border-radius: var(--radius-xs);
+      border: 1px solid rgba(250, 246, 238, 0.25);
+      background: rgba(250, 246, 238, 0.08);
+      color: var(--paper-bright);
       font-family: var(--font-sans);
       font-size: 13px;
       font-weight: 600;
@@ -293,7 +268,7 @@
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    .btn-auth-rail:hover { background: rgba(255, 255, 255, 0.15); }
+    .btn-auth-rail:hover { background: rgba(250, 246, 238, 0.16); }
 
     /* Main Workspace Column */
     .app-main {
@@ -302,12 +277,10 @@
       min-width: 0;
     }
 
-    /* Top Command Bar */
+    /* Top Command Bar (Crisp paper, no glassmorphism) */
     .topbar {
-      background-color: rgba(255, 255, 255, 0.92);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      border-bottom: 1px solid var(--border);
+      background-color: var(--paper-bright);
+      border-bottom: 2px solid var(--ink-navy);
       position: sticky;
       top: 0;
       z-index: 35;
@@ -337,10 +310,11 @@
       align-items: center;
       gap: 7px;
       padding: 5px 11px;
-      border-radius: 999px;
-      background-color: var(--spruce-soft);
-      color: var(--spruce);
-      font-size: 12.5px;
+      border: 1.5px solid var(--ink-navy);
+      border-radius: var(--radius-xs);
+      background-color: var(--paper);
+      color: var(--ink-navy);
+      font-size: 13px;
       font-weight: 700;
       max-width: 100%;
     }
@@ -353,87 +327,21 @@
       margin-left: auto;
     }
 
-    /* Mobile auth fallback visible when sidebar footer is hidden */
-    .mobile-auth-wrap {
-      display: inline-flex;
-    }
+    .mobile-auth-wrap { display: inline-flex; }
     @media (min-width: 1080px) {
       .mobile-auth-wrap { display: none; }
     }
 
-    /* Buttons */
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 7px;
+    .topbar .btn {
       height: 36px;
-      font-family: var(--font-sans);
+      padding: 0 13px;
       font-size: 13px;
-      font-weight: 600;
-      padding: 0 14px;
-      border-radius: 9px;
-      border: 1px solid transparent;
-      cursor: pointer;
-      text-decoration: none;
-      white-space: nowrap;
-      transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease, transform 80ms ease;
     }
-    .btn:active { transform: translateY(1px); }
-    .btn:focus-visible { outline: 2px solid var(--spruce); outline-offset: 2px; }
-    .btn-primary {
-      background-color: var(--spruce);
-      color: #FFFFFF;
-      box-shadow: 0 4px 12px -4px rgba(15, 82, 72, 0.4);
-    }
-    .btn-primary:hover { background-color: var(--spruce-hover); }
-    .btn-secondary {
-      background-color: var(--surface);
-      color: var(--ink);
-      border-color: var(--border-strong);
-    }
-    .btn-secondary:hover {
-      background-color: var(--surface-tint);
-      border-color: var(--spruce);
-      color: var(--spruce);
-    }
-    .btn-sm { height: 32px; padding: 0 11px; font-size: 12px; border-radius: 8px; }
-    .btn-danger-ghost { background: transparent; color: var(--crimson); padding: 0 10px; height: 32px; border-radius: 8px; }
-    .btn-danger-ghost:hover { background: #FEF2F2; }
 
-    .lang-toggle {
-      display: inline-flex;
-      align-items: center;
+    .topbar .lang-toggle {
       height: 36px;
-      padding: 3px;
-      background-color: var(--canvas);
-      border: 1px solid var(--border);
-      border-radius: 9px;
-    }
-    .lang-toggle button {
-      border: none;
-      background: transparent;
-      color: var(--ink-muted);
-      font-family: var(--font-sans);
-      font-size: 12px;
-      font-weight: 600;
-      padding: 5px 10px;
-      border-radius: 6px;
-      cursor: pointer;
-      transition: background-color 140ms ease, color 140ms ease;
-    }
-    .lang-toggle button.active {
-      background-color: var(--spruce);
-      color: #FFFFFF;
     }
 
-    .container {
-      max-width: 1240px;
-      margin: 0 auto;
-      padding: 0 24px;
-    }
-
-    /* Main Content */
     .workspace-body {
       padding: 24px 24px 60px;
       max-width: 1240px;
@@ -455,26 +363,26 @@
     }
 
     .tab-panel { display: none; min-width: 0; }
-    .tab-panel.active { display: block; animation: panelIn 160ms ease; }
+    .tab-panel.active { display: block; animation: panelIn 140ms ease; }
     @keyframes panelIn {
-      from { opacity: 0; transform: translateY(4px); }
+      from { opacity: 0; transform: translateY(3px); }
       to { opacity: 1; transform: translateY(0); }
     }
 
-    /* Structural Panels */
+    /* Ledger Panels */
     .panel {
-      background-color: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
+      background-color: var(--paper-sheet);
+      border: 1.5px solid var(--ink-navy);
+      border-radius: var(--radius-xs);
       overflow: hidden;
       min-width: 0;
-      box-shadow: 0 6px 18px -14px rgba(17, 26, 24, 0.14);
+      box-shadow: var(--shadow-ink-sm);
     }
 
     .panel-header {
-      padding: 14px 18px;
-      background-color: var(--surface-tint);
-      border-bottom: 1px solid var(--border);
+      padding: 13px 18px;
+      background-color: var(--paper-bright);
+      border-bottom: 1.5px solid var(--ink-navy);
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -484,15 +392,16 @@
 
     .panel-title {
       font-family: var(--font-display);
-      font-size: 14px;
-      font-weight: 600;
+      font-size: 15px;
+      font-weight: 700;
       color: var(--ink);
       display: flex;
       align-items: center;
       gap: 8px;
     }
-    .panel-title i, .panel-title svg {
-      color: var(--spruce);
+    .panel-title i,
+    .panel-title svg {
+      color: var(--stamp-red);
     }
 
     .panel-body {
@@ -508,7 +417,7 @@
 
     .field label {
       display: block;
-      font-size: 12px;
+      font-size: 12.5px;
       font-weight: 600;
       color: var(--ink-muted);
       margin-bottom: 5px;
@@ -520,23 +429,18 @@
       width: 100%;
       padding: 8px 11px;
       font-family: var(--font-sans);
-      font-size: 13px;
+      font-size: 13.5px;
       color: var(--ink);
-      background-color: var(--surface);
-      border: 1px solid var(--border-strong);
-      border-radius: 8px;
-      min-height: 37px;
-      transition: border-color 140ms ease, box-shadow 140ms ease;
+      background-color: var(--print-sheet);
+      border: 1.5px solid var(--ink-navy);
+      border-radius: var(--radius-xs);
+      min-height: 38px;
     }
 
-    .field input.mono, .field textarea.mono {
+    .field input.mono,
+    .field textarea.mono {
       font-family: var(--font-mono);
-    }
-
-    .field input:focus, .field select:focus, .field textarea:focus {
-      outline: none;
-      border-color: var(--spruce);
-      box-shadow: 0 0 0 3px rgba(15, 82, 72, 0.14);
+      font-variant-numeric: tabular-nums;
     }
 
     .gate-split-grid {
@@ -557,7 +461,7 @@
       overflow-x: auto;
     }
 
-    /* Intake Grid */
+    /* Intake Grid & PDF Drop Zone with 4 Explicit Parse States */
     .intake-grid {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
@@ -573,22 +477,73 @@
     }
 
     .upload-drop {
-      border: 1.5px dashed var(--border-strong);
-      border-radius: 10px;
-      padding: 13px 15px;
-      background-color: var(--surface-tint);
+      border: 2px dashed var(--ink-navy);
+      border-radius: var(--radius-xs);
+      padding: 14px 15px;
+      background-color: var(--paper-bright);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 14px;
+      transition: border-color 140ms ease, background-color 140ms ease;
+    }
+
+    .upload-drop-top {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      margin-bottom: 14px;
-      transition: border-color 150ms ease, background-color 150ms ease;
     }
+
     .upload-drop.drag-over {
-      border-color: var(--spruce);
-      background-color: var(--spruce-soft);
+      border-color: var(--stamp-red);
+      background-color: var(--stamp-red-soft);
     }
+
+    .upload-drop[data-parse-state="parsing"] {
+      border-style: solid;
+      border-color: var(--ink-navy);
+      background-color: var(--ink-navy-soft);
+    }
+
+    .upload-drop[data-parse-state="success"] {
+      border-style: solid;
+      border-color: var(--punch-green);
+      background-color: var(--punch-green-soft);
+    }
+
+    .upload-drop[data-parse-state="error"] {
+      border-style: solid;
+      border-color: var(--stamp-red);
+      background-color: var(--stamp-red-soft);
+    }
+
+    .parse-state-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 8px;
+      border-top: 1px solid var(--rule);
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+
+    .parse-state-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 2px 8px;
+      border: 1px solid currentColor;
+      flex-shrink: 0;
+    }
+
+    .upload-drop[data-parse-state="idle"] .parse-state-tag { color: var(--ink-subtle); }
+    .upload-drop[data-parse-state="parsing"] .parse-state-tag { color: var(--ink-navy); }
+    .upload-drop[data-parse-state="success"] .parse-state-tag { color: var(--punch-green); }
+    .upload-drop[data-parse-state="error"] .parse-state-tag { color: var(--stamp-red); }
 
     /* Summary Ledger Strip */
     .summary-strip {
@@ -603,16 +558,16 @@
     }
 
     .summary-cell {
-      background-color: var(--surface);
-      border: 1px solid var(--border);
-      border-top: 3px solid var(--border-strong);
-      border-radius: 12px;
-      padding: 15px 18px;
-      transition: border-color 140ms ease;
+      background-color: var(--paper-sheet);
+      border: 1.5px solid var(--ink-navy);
+      border-top: 4px solid var(--ink-navy);
+      border-radius: var(--radius-xs);
+      padding: 14px 16px;
+      box-shadow: 2px 2px 0 var(--rule);
     }
     .summary-cell:nth-child(4) {
-      border-top-color: var(--emerald);
-      background-color: #F4FBF7;
+      border-top-color: var(--stamp-red);
+      background-color: var(--paper-bright);
     }
 
     .summary-label {
@@ -624,6 +579,7 @@
 
     .summary-value {
       font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
       font-size: 22px;
       font-weight: 700;
       color: var(--ink);
@@ -635,7 +591,7 @@
       margin-top: 3px;
     }
 
-    /* Employee Pill Switcher */
+    /* Employee Selector Bar */
     .emp-bar {
       display: flex;
       flex-wrap: wrap;
@@ -643,10 +599,10 @@
       justify-content: space-between;
       gap: 12px;
       margin-bottom: 16px;
-      padding: 10px 14px;
-      background-color: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
+      padding: 11px 14px;
+      background-color: var(--paper-bright);
+      border: 1.5px solid var(--ink-navy);
+      border-radius: var(--radius-xs);
     }
 
     .emp-tabs {
@@ -656,44 +612,41 @@
     }
 
     .emp-pill {
-      padding: 7px 13px;
-      border-radius: 8px;
-      border: 1px solid var(--border-strong);
-      background-color: var(--surface-tint);
-      color: var(--ink-muted);
-      font-family: var(--font-sans);
-      font-size: 13px;
+      padding: 7px 12px;
+      border-radius: var(--radius-xs);
+      border: 1.5px solid var(--ink-navy);
+      background-color: var(--print-sheet);
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 12.5px;
       font-weight: 600;
       cursor: pointer;
-      transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+      transition: background-color 130ms ease, color 130ms ease;
     }
     .emp-pill:hover {
-      border-color: var(--spruce);
-      color: var(--spruce);
+      background-color: var(--ink-navy-soft);
     }
     .emp-pill.active {
-      background-color: var(--spruce);
-      border-color: var(--spruce);
-      color: #FFFFFF;
+      background-color: var(--ink-navy);
+      color: var(--paper-bright);
+      box-shadow: 2px 2px 0 var(--stamp-red);
     }
 
     /* A4 Attendance Sheet Presentation */
     .a4-sheet {
-      background-color: #FFFFFF;
-      border: 1px solid var(--border-strong);
-      border-radius: 14px;
+      background-color: var(--print-sheet);
+      border: 2px solid var(--ink-navy);
+      border-radius: var(--radius-xs);
       overflow: hidden;
       min-width: 0;
       max-width: 100%;
-      box-shadow:
-        0 18px 40px -22px rgba(9, 43, 38, 0.22),
-        0 2px 6px rgba(17, 26, 24, 0.04);
+      box-shadow: 6px 6px 0 var(--ink-navy);
     }
 
     .a4-header {
       padding: 22px 24px 16px;
-      border-bottom: 1px solid var(--border);
-      background-color: #FFFFFF;
+      border-bottom: 2px solid var(--ink-navy);
+      background-color: var(--print-sheet);
     }
 
     .company-brand-row {
@@ -703,7 +656,7 @@
       gap: 14px;
       padding-bottom: 12px;
       margin-bottom: 12px;
-      border-bottom: 1px solid var(--border);
+      border-bottom: 1px solid var(--rule);
     }
 
     .company-brand-left {
@@ -715,9 +668,10 @@
     .logo-box {
       width: 44px;
       height: 44px;
-      border-radius: 10px;
-      background-color: var(--spruce);
-      color: #FFFFFF;
+      border-radius: var(--radius-xs);
+      border: 1.5px solid var(--ink-navy);
+      background-color: var(--ink-navy);
+      color: var(--paper-bright);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -738,9 +692,10 @@
       text-align: center;
     }
     .sheet-title-block h2 {
-      font-size: 20px;
+      font-family: var(--font-sans);
+      font-size: 19px;
       font-weight: 700;
-      letter-spacing: 0.02em;
+      letter-spacing: 0.06em;
       color: var(--ink);
     }
     .sheet-meta-line {
@@ -749,42 +704,10 @@
       margin-top: 4px;
     }
 
-    /* Official Sheet Table (Preserves exact PDF output palette inside the A4 preview) */
-    .sheet-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 12.5px;
-    }
-
-    .sheet-table thead th {
-      background-color: #1F3A5F;
-      color: #FFFFFF;
-      font-weight: 600;
-      padding: 10px 12px;
-      text-align: left;
-      border-right: 1px solid rgba(255, 255, 255, 0.14);
-    }
-    .sheet-table thead th:last-child { border-right: none; }
-
-    .sheet-table tbody td {
-      padding: 7px 12px;
-      border-bottom: 1px solid #E2E8F0;
-      border-right: 1px solid #EDF2F7;
-      color: #1E293B;
-    }
-    .sheet-table tbody td:last-child { border-right: none; }
-
-    .row-sunday { background-color: #FADBD8 !important; color: #78281F !important; }
-    .row-holiday { background-color: #D6EAF8 !important; color: #1B4F72 !important; }
-    .row-missing { background-color: #FFF2CC !important; color: #7D6608 !important; }
-    .row-regular { background-color: #FFFFFF; }
-    .row-total { background-color: #E8E8E8 !important; color: #111827 !important; font-weight: 700; }
-    .neg-ot { color: #DC2626 !important; font-weight: 700 !important; }
-
     .sheet-footer-legend {
       padding: 14px 20px;
-      background-color: var(--surface-tint);
-      border-top: 1px solid var(--border);
+      background-color: var(--paper-bright);
+      border-top: 1.5px solid var(--ink-navy);
       font-size: 12px;
       color: var(--ink-muted);
     }
@@ -805,17 +728,16 @@
     .swatch {
       width: 13px;
       height: 13px;
-      border-radius: 3px;
-      border: 1px solid rgba(0, 0, 0, 0.18);
+      border: 1px solid var(--ink);
       display: inline-block;
     }
 
     .payroll-slip-bar {
       padding: 13px 20px;
-      background-color: var(--spruce-soft);
-      border-top: 1px solid #B7DDD3;
+      background-color: var(--ink-navy-soft);
+      border-top: 1.5px solid var(--ink-navy);
       font-size: 13px;
-      color: var(--spruce-deep);
+      color: var(--ink);
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -823,7 +745,7 @@
       gap: 12px;
     }
 
-    /* Simple Table for Shifts / Workers */
+    /* Printed Register Table for Shifts / Workers */
     .data-table {
       width: 100%;
       border-collapse: collapse;
@@ -832,17 +754,19 @@
     .data-table th {
       text-align: left;
       padding: 9px 10px;
-      border-bottom: 1px solid var(--border-strong);
-      color: var(--ink-muted);
-      font-weight: 600;
+      border-top: 1.5px solid var(--ink-navy);
+      border-bottom: 1.5px solid var(--ink-navy);
+      background-color: var(--paper-bright);
+      color: var(--ink-navy);
+      font-weight: 700;
       font-size: 12px;
     }
     .data-table td {
       padding: 9px 10px;
-      border-bottom: 1px solid var(--border);
+      border-bottom: 1px solid var(--rule);
     }
 
-    /* Accessible Interactive Toggle Switches */
+    /* Accessible Toggle Switches */
     .check-row {
       display: flex;
       align-items: center;
@@ -859,34 +783,30 @@
       position: relative;
       width: 38px;
       height: 22px;
-      border-radius: 999px;
-      background-color: var(--border-strong);
-      border: none;
+      border-radius: 2px;
+      background-color: var(--paper-recessed);
+      border: 1.5px solid var(--ink-navy);
       cursor: pointer;
       flex-shrink: 0;
-      transition: background-color 150ms ease;
+      transition: background-color 140ms ease;
     }
     .check-row input[type="checkbox"]::after {
       content: "";
       position: absolute;
-      top: 3px;
-      left: 3px;
-      width: 16px;
-      height: 16px;
-      border-radius: 50%;
-      background-color: #FFFFFF;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
-      transition: transform 150ms ease;
+      top: 2px;
+      left: 2px;
+      width: 14px;
+      height: 15px;
+      border-radius: 1px;
+      background-color: var(--ink-navy);
+      transition: transform 140ms ease, background-color 140ms ease;
     }
     .check-row input[type="checkbox"]:checked {
-      background-color: var(--spruce);
+      background-color: var(--ink-navy);
     }
     .check-row input[type="checkbox"]:checked::after {
       transform: translateX(16px);
-    }
-    .check-row input[type="checkbox"]:focus-visible {
-      outline: 2px solid var(--spruce);
-      outline-offset: 2px;
+      background-color: var(--paper-bright);
     }
 
     .tag-chip {
@@ -894,10 +814,10 @@
       align-items: center;
       gap: 6px;
       padding: 5px 10px;
-      background-color: var(--spruce-soft);
-      color: var(--spruce-deep);
-      border: 1px solid #B7DDD3;
-      border-radius: 7px;
+      background-color: var(--holiday-bg);
+      color: var(--holiday-ink);
+      border: 1px solid var(--ink-navy);
+      border-radius: var(--radius-xs);
       font-family: var(--font-mono);
       font-size: 12px;
       font-weight: 600;
@@ -905,7 +825,7 @@
     .tag-chip button {
       border: none;
       background: transparent;
-      color: var(--spruce);
+      color: var(--ink-navy);
       cursor: pointer;
       padding: 0;
       display: inline-flex;
@@ -913,64 +833,45 @@
 
     /* QR Signboard */
     .qr-signboard {
-      border: 1.5px solid var(--border-strong);
-      border-radius: 12px;
+      border: 2px solid var(--ink-navy);
+      border-radius: var(--radius-xs);
       padding: 24px;
       text-align: center;
-      background-color: #FFFFFF;
+      background-color: var(--print-sheet);
     }
     .qr-box {
       display: inline-block;
       padding: 12px;
-      border: 1px solid var(--border);
-      border-radius: 10px;
+      border: 1.5px solid var(--ink-navy);
+      border-radius: var(--radius-xs);
       background-color: #FFFFFF;
       margin: 14px 0;
     }
 
-    /* Modals */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(9, 43, 38, 0.54);
-      backdrop-filter: blur(4px);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      z-index: 60;
-    }
-    .modal-backdrop.hidden { display: none; }
     .modal-card {
-      background: var(--surface);
-      border: 1px solid var(--border-strong);
-      border-radius: 16px;
-      max-width: 440px;
-      width: 100%;
-      padding: 24px;
-      box-shadow: 0 24px 48px -16px rgba(9, 43, 38, 0.35);
+      max-width: 450px;
     }
 
     .toast {
       position: fixed;
       bottom: 22px;
       right: 22px;
-      background-color: var(--spruce-deep);
-      color: #FFFFFF;
+      background-color: var(--ink-navy-deep);
+      color: var(--paper-bright);
       padding: 11px 18px;
-      border-radius: 10px;
-      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: var(--radius-xs);
+      border: 1.5px solid var(--ink);
+      box-shadow: 4px 4px 0 var(--stamp-red);
       font-size: 13px;
       font-weight: 600;
       display: none;
       align-items: center;
       gap: 9px;
-      box-shadow: 0 12px 28px -8px rgba(9, 43, 38, 0.45);
       z-index: 70;
     }
     .toast.show { display: inline-flex; }
 
-    /* Owner Notification Bell, Popover & Unignorable Alert Stack */
+    /* Owner Notification Bell, Popover & Live Alert Stack */
     .notif-wrap {
       position: relative;
       display: inline-flex;
@@ -980,17 +881,16 @@
       width: 36px;
       height: 36px;
       padding: 0;
-      border-radius: 9px;
     }
     .notif-badge {
       position: absolute;
-      top: -5px;
-      right: -5px;
+      top: -6px;
+      right: -6px;
       min-width: 18px;
       height: 18px;
       padding: 0 5px;
-      border-radius: 999px;
-      background-color: var(--crimson);
+      border-radius: 2px;
+      background-color: var(--stamp-red);
       color: #FFFFFF;
       font-family: var(--font-mono);
       font-size: 10.5px;
@@ -998,15 +898,14 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      border: 2px solid #FFFFFF;
-      box-shadow: 0 2px 6px rgba(200, 30, 30, 0.35);
+      border: 1.5px solid var(--ink);
     }
     .notif-badge.pulse {
       animation: notifPulse 1.8s ease-in-out infinite;
     }
     @keyframes notifPulse {
       0%, 100% { transform: scale(1); }
-      50% { transform: scale(1.12); }
+      50% { transform: scale(1.1); }
     }
     .notif-popover {
       position: absolute;
@@ -1014,17 +913,17 @@
       right: 0;
       width: 370px;
       max-width: calc(100vw - 24px);
-      background: var(--surface);
-      border: 1px solid var(--border-strong);
-      border-radius: 14px;
-      box-shadow: 0 20px 44px -16px rgba(9, 43, 38, 0.34);
+      background: var(--paper-bright);
+      border: 2px solid var(--ink-navy);
+      border-radius: var(--radius-xs);
+      box-shadow: var(--shadow-ink);
       z-index: 65;
       overflow: hidden;
     }
     .notif-popover-hdr {
       padding: 12px 14px;
-      background: var(--surface-tint);
-      border-bottom: 1px solid var(--border);
+      background: var(--paper);
+      border-bottom: 1.5px solid var(--ink-navy);
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -1038,18 +937,19 @@
       display: flex;
       gap: 10px;
       padding: 11px 14px;
-      border-bottom: 1px solid var(--border);
+      border-bottom: 1px solid var(--rule);
       cursor: pointer;
       transition: background-color 120ms ease;
     }
-    .notif-item:hover { background: var(--surface-tint); }
-    .notif-item.unread { background: #F0FAF7; }
+    .notif-item:hover { background: var(--paper); }
+    .notif-item.unread { background: var(--ink-navy-soft); }
     .notif-type-pill {
       display: inline-flex;
       align-items: center;
       justify-content: center;
       padding: 2px 7px;
-      border-radius: 6px;
+      border: 1px solid currentColor;
+      border-radius: 2px;
       font-family: var(--font-mono);
       font-size: 10.5px;
       font-weight: 700;
@@ -1057,23 +957,24 @@
       height: fit-content;
       margin-top: 2px;
     }
-    .notif-type-in { background: #DCFCE7; color: #15803D; }
-    .notif-type-out { background: #FEE2E2; color: #C81E1E; }
-    .notif-type-test { background: #FEF3C7; color: #92400E; }
+    .notif-type-in { background: var(--punch-green-soft); color: var(--punch-green); }
+    .notif-type-out { background: var(--stamp-red-soft); color: var(--stamp-red); }
+    .notif-type-test { background: var(--ochre-soft); color: #7D5206; }
 
     .push-nudge-bar {
       margin-bottom: 16px;
       padding: 11px 16px;
-      border-radius: 12px;
-      background: linear-gradient(90deg, #E6F2EF 0%, #F4FBF7 100%);
-      border: 1px solid #99CFC1;
+      border-radius: var(--radius-xs);
+      background: var(--paper-bright);
+      border: 1.5px solid var(--ink-navy);
+      box-shadow: 3px 3px 0 var(--stamp-red);
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
       font-size: 13px;
-      color: var(--spruce-deep);
+      color: var(--ink);
     }
 
     .live-alert-stack {
@@ -1090,20 +991,20 @@
     }
     .live-alert-card {
       pointer-events: auto;
-      background: #092B26;
-      color: #FFFFFF;
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      border-left: 5px solid #22C55E;
-      border-radius: 12px;
+      background: var(--ink-navy-deep);
+      color: var(--paper-bright);
+      border: 1.5px solid var(--ink);
+      border-left: 6px solid var(--punch-green);
+      border-radius: var(--radius-xs);
       padding: 13px 14px;
-      box-shadow: 0 20px 38px -12px rgba(9, 43, 38, 0.55);
+      box-shadow: 5px 5px 0 rgba(20, 35, 56, 0.35);
       display: flex;
       flex-direction: column;
       gap: 6px;
       animation: panelIn 180ms ease;
     }
-    .live-alert-card.out { border-left-color: #EF4444; }
-    .live-alert-card.test { border-left-color: #F59E0B; }
+    .live-alert-card.out { border-left-color: var(--stamp-red); }
+    .live-alert-card.test { border-left-color: var(--ochre); }
 
     @media (max-width: 640px) {
       .notif-popover {
@@ -1119,20 +1020,13 @@
       .app-sidebar, .topbar, .subnav, .intake-grid, .summary-strip, .emp-bar, .no-print, .live-alert-stack, .push-nudge-bar { display: none !important; }
       .app-shell { display: block; }
       .workspace-body { padding: 0; max-width: none; }
-      body { background: #FFFFFF; }
+      body { background: #FFFFFF; background-image: none; }
       .a4-sheet { border: none; box-shadow: none; border-radius: 0; }
       @page { size: A4 portrait; margin: 6mm; }
     }
-
-    @media (prefers-reduced-motion: reduce) {
-      .btn, .tab-panel.active, .check-row input[type="checkbox"], .check-row input[type="checkbox"]::after {
-        transition: none;
-        animation: none;
-      }
-    }
   </style>
 </head>
-<body>
+<body class="ledger-ruled">
 
   <div class="app-shell">
     <!-- LEFT SIDEBAR RAIL -->
@@ -1140,11 +1034,11 @@
       <div class="sidebar-top">
         <div class="sidebar-head-row">
           <a href="landing.html" class="brand">
-            <svg width="30" height="30" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-              <rect x="2" y="2" width="28" height="28" rx="7" fill="#0F5248"/>
-              <path d="M9.5 9V23M22.5 9V23M9.5 16H22.5" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"/>
-              <circle cx="22.5" cy="9.5" r="2.4" fill="#F59E0B"/>
-            </svg>
+            <span class="brand-mark" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                <path d="M6 5V19M18 5V19M6 12H18" stroke="#FAF6EE" stroke-width="2.6" stroke-linecap="square"/>
+              </svg>
+            </span>
             <span class="brand-name" id="txt-brand-name">Haaziri</span>
           </a>
         </div>
@@ -1224,7 +1118,7 @@
 
               <div class="notif-popover hidden" id="notif-popover" role="region" aria-label="Owner punch alerts">
                 <div class="notif-popover-hdr">
-                  <div style="font-family:var(--font-display); font-size:13.5px; font-weight:700; color:var(--ink);" id="np-title">
+                  <div style="font-family:var(--font-display); font-size:14px; font-weight:700; color:var(--ink);" id="np-title">
                     Punch Alerts
                   </div>
                   <div style="display:flex; align-items:center; gap:6px;">
@@ -1234,8 +1128,8 @@
                     </button>
                   </div>
                 </div>
-                <div id="np-push-banner" style="padding:9px 14px; background:#E6F2EF; border-bottom:1px solid #B7DDD3; display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:12px;">
-                  <span id="np-push-status-txt" style="color:var(--spruce-deep); font-weight:600;">Turn on browser push alerts so you never miss a punch</span>
+                <div id="np-push-banner" style="padding:9px 14px; background:var(--ink-navy-soft); border-bottom:1px solid var(--ink-navy); display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:12px;">
+                  <span id="np-push-status-txt" style="color:var(--ink); font-weight:600;">Turn on browser push alerts so you never miss a punch</span>
                   <button type="button" class="btn btn-primary btn-sm" onclick="enableBrowserPushAlerts()" id="np-btn-enable-push">Enable</button>
                 </div>
                 <div class="notif-popover-list" id="notif-popover-list">
@@ -1251,10 +1145,10 @@
               <span id="txt-voice-btn">Voice summary</span>
             </button>
 
-            <!-- SINGLE PDF BUTTON -->
-            <button class="btn btn-primary" onclick="downloadOfficialPdf()" id="btn-download-pdf">
-              <i data-lucide="download" width="15" height="15"></i>
-              <span id="txt-download-pdf">Download PDF</span>
+            <!-- PROMINENT GENERATE A4 SHEETS ACTION -->
+            <button class="btn btn-vermilion" onclick="downloadOfficialPdf()" id="btn-download-pdf">
+              <i data-lucide="printer" width="15" height="15"></i>
+              <span id="txt-download-pdf">Generate A4 sheets</span>
             </button>
           </div>
         </div>
@@ -1265,7 +1159,7 @@
 
         <div class="push-nudge-bar hidden" id="push-nudge-bar">
           <div style="display:flex; align-items:center; gap:9px;">
-            <i data-lucide="bell-ring" width="17" height="17" style="color:var(--spruce); flex-shrink:0;"></i>
+            <i data-lucide="bell-ring" width="17" height="17" style="color:var(--stamp-red); flex-shrink:0;"></i>
             <span id="txt-push-nudge">Get instant browser &amp; phone push notifications whenever a worker punches in or out.</span>
           </div>
           <div style="display:flex; align-items:center; gap:8px;">
@@ -1281,10 +1175,10 @@
 
           <div class="panel hidden" id="no-workspace-banner" style="margin-bottom:20px;">
             <div class="panel-body" style="padding:36px 24px; text-align:center;">
-              <div style="width:48px; height:48px; border-radius:12px; background:var(--spruce-soft); color:var(--spruce); display:inline-flex; align-items:center; justify-content:center; margin-bottom:14px;">
+              <div style="width:48px; height:48px; border:1.5px solid var(--ink-navy); background:var(--paper-bright); color:var(--ink-navy); display:inline-flex; align-items:center; justify-content:center; margin-bottom:14px;">
                 <i data-lucide="building-2" width="24" height="24"></i>
               </div>
-              <h3 style="font-size:18px; font-weight:700; margin-bottom:8px;" id="empty-ws-title">Create your company workspace</h3>
+              <h3 style="font-size:19px; font-weight:700; margin-bottom:8px;" id="empty-ws-title">Create your company workspace</h3>
               <p style="font-size:14px; color:var(--ink-muted); max-width:460px; margin:0 auto 18px;" id="empty-ws-desc">
                 Your account has no companies yet. Create your company to configure shifts, enroll workers, and calculate monthly payroll.
               </p>
@@ -1296,7 +1190,7 @@
           </div>
 
           <div id="payroll-workspace-content">
-          <!-- Input Logs & Quick Month Controls -->
+          <!-- Input Logs & Pay Period Controls -->
           <div class="intake-grid">
             <div class="panel">
               <div class="panel-header">
@@ -1313,15 +1207,21 @@
                 </div>
               </div>
               <div class="panel-body">
-                <div class="upload-drop" id="upload-drop-zone">
-                  <div style="font-size:13px; color:var(--ink-muted);" id="lbl-upload-hint">
-                    Upload a biometric attendance PDF, CSV, or text file to extract worker punches automatically.
+                <div class="upload-drop" id="upload-drop-zone" data-parse-state="idle">
+                  <div class="upload-drop-top">
+                    <div style="font-size:13px; color:var(--ink-muted); flex:1; min-width:200px;" id="lbl-upload-hint">
+                      Upload a biometric attendance PDF, CSV, or text file to extract worker punches automatically.
+                    </div>
+                    <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+                      <i data-lucide="upload" width="14" height="14"></i>
+                      <span id="txt-choose-file">Choose PDF / TXT</span>
+                      <input type="file" id="attendance-file-input" accept=".pdf,.txt,.csv" style="display:none;" onchange="handleAttendanceFileUpload(event)">
+                    </label>
                   </div>
-                  <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
-                    <i data-lucide="upload" width="14" height="14"></i>
-                    <span id="txt-choose-file">Choose PDF / TXT</span>
-                    <input type="file" id="attendance-file-input" accept=".pdf,.txt,.csv" style="display:none;" onchange="handleAttendanceFileUpload(event)">
-                  </label>
+                  <div class="parse-state-row" id="upload-parse-row">
+                    <span class="parse-state-tag" id="upload-parse-badge">IDLE</span>
+                    <span id="upload-parse-detail" style="color:var(--ink-muted); flex:1;">Drop a biometric PDF, CSV or TXT file here</span>
+                  </div>
                 </div>
                 <div class="field">
                   <label for="raw-punch-input" id="lbl-paste-logs">Or paste raw entry and exit logs (supports multiple employees)</label>
@@ -1391,7 +1291,7 @@
             </label>
           </div>
 
-          <!-- Summary Metric Strip -->
+          <!-- Summary Ledger Strip -->
           <div class="summary-strip">
             <div class="summary-cell">
               <div class="summary-label" id="sum-lbl-present">Days present</div>
@@ -1409,8 +1309,8 @@
               <div class="summary-sub" id="sum-sub-rate">—</div>
             </div>
             <div class="summary-cell">
-              <div class="summary-label" id="sum-lbl-net" style="color:var(--emerald); font-weight:700;">Net payable salary</div>
-              <div class="summary-value" id="sum-val-net" style="color:var(--emerald);">₹0.00</div>
+              <div class="summary-label" id="sum-lbl-net" style="color:var(--stamp-red); font-weight:700;">Net payable salary</div>
+              <div class="summary-value" id="sum-val-net" style="color:var(--ink-navy);">₹0.00</div>
               <div class="summary-sub" id="sum-sub-ot-pay">—</div>
             </div>
           </div>
@@ -1422,11 +1322,14 @@
                 <div class="company-brand-left">
                   <div class="logo-box" id="sheet-logo-box">H</div>
                   <div>
-                    <div style="font-family:var(--font-display); font-weight:700; font-size:15px; color:#0F5248;" id="sheet-comp-name">—</div>
+                    <div style="font-family:var(--font-display); font-weight:700; font-size:16px; color:var(--ink-navy);" id="sheet-comp-name">—</div>
                     <div style="font-size:12px; color:var(--ink-muted);" id="sheet-comp-sub"></div>
                   </div>
                 </div>
-                <div class="mono" style="font-size:12px; color:var(--ink-subtle);" id="sheet-ws-badge">—</div>
+                <div style="display:flex; align-items:center; gap:10px;">
+                  <span class="stamp stamp-red" style="font-size:10.5px;">A4 LEDGER</span>
+                  <div class="mono" style="font-size:12px; color:var(--ink-subtle); font-weight:600;" id="sheet-ws-badge">—</div>
+                </div>
               </div>
 
               <div class="sheet-title-block">
@@ -1434,7 +1337,7 @@
                 <div style="font-weight:600; font-size:15px; margin-top:4px;">
                   <span id="sheet-name-prefix">Name:</span> <span id="sheet-emp-name">—</span>
                 </div>
-                <div class="sheet-meta-line" id="sheet-meta-line">—</div>
+                <div class="sheet-meta-line mono" id="sheet-meta-line">—</div>
               </div>
             </div>
 
@@ -1463,8 +1366,8 @@
             </div>
 
             <div class="payroll-slip-bar" id="sheet-payroll-bar">
-              <span id="slip-summary-text">—</span>
-              <strong class="mono" style="font-size:15px;" id="slip-net-text">Net Payable: ₹0.00</strong>
+              <span class="mono" id="slip-summary-text">—</span>
+              <strong class="mono" style="font-size:15px; color:var(--ink-navy);" id="slip-net-text">Net Payable: ₹0.00</strong>
             </div>
 
             <div class="sheet-footer-legend">
@@ -1529,7 +1432,7 @@
                         <span id="txt-upload-logo">Upload logo</span>
                         <input type="file" id="cfg-logo-upload" accept="image/*" style="display:none;" onchange="handleLogoUpload(event)">
                       </label>
-                      <div class="logo-box" id="settings-logo-preview" style="width:36px; height:36px; font-size:15px;">H</div>
+                      <div class="logo-box" id="settings-logo-preview" style="width:38px; height:38px; font-size:15px;">H</div>
                     </div>
                   </div>
                 </div>
@@ -1564,7 +1467,7 @@
                   </table>
                 </div>
 
-                <div class="form-grid" style="align-items:end; padding-top:12px; border-top:1px solid var(--border);">
+                <div class="form-grid" style="align-items:end; padding-top:12px; border-top:1px solid var(--rule);">
                   <div class="field">
                     <label for="new-shift-name" id="sh-lbl-new-name">New shift name</label>
                     <input type="text" id="new-shift-name" placeholder="e.g. 10a-7p" class="mono">
@@ -1619,7 +1522,7 @@
                   </div>
                 </div>
 
-                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:8px 18px; padding:14px 0; border-top:1px solid var(--border); border-bottom:1px solid var(--border);">
+                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:8px 18px; padding:14px 0; border-top:1px solid var(--rule); border-bottom:1px solid var(--rule);">
                   <label class="check-row">
                     <input type="checkbox" id="cfg-late-shifts-end" checked>
                     <span id="r-chk-late">Push shift end forward when late past grace buffer</span>
@@ -1639,12 +1542,12 @@
                 </div>
 
                 <div style="margin-top:16px;">
-                  <label style="display:block; font-size:12px; font-weight:600; color:var(--ink-muted); margin-bottom:8px;" id="r-lbl-holidays">
+                  <label style="display:block; font-size:12.5px; font-weight:600; color:var(--ink-muted); margin-bottom:8px;" id="r-lbl-holidays">
                     Marked holidays (100% OT when worked)
                   </label>
                   <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px;" id="holidays-list"></div>
                   <div style="display:flex; gap:8px; max-width:340px;">
-                    <input type="date" id="new-holiday-date" class="mono" style="flex:1; padding:7px 10px; border:1px solid var(--border-strong); border-radius:8px; font-size:13px;">
+                    <input type="date" id="new-holiday-date" class="mono" style="flex:1; padding:7px 10px; border:1.5px solid var(--ink-navy); border-radius:2px; font-size:13px; background:var(--print-sheet);">
                     <button class="btn btn-secondary btn-sm" onclick="addHolidayDate()" id="btn-add-holiday">Add date</button>
                   </div>
                 </div>
@@ -1685,7 +1588,7 @@
               </div>
               <div class="panel-body">
                 <div class="qr-signboard" id="qr-signboard-card">
-                  <div style="font-family:var(--font-display); font-weight:700; font-size:17px; color:#0F5248;" id="qr-comp-label">—</div>
+                  <div style="font-family:var(--font-display); font-weight:700; font-size:18px; color:var(--ink-navy);" id="qr-comp-label">—</div>
                   <div style="font-size:13px; color:var(--ink-muted); margin-top:2px;" id="qr-sub-instruct">
                     Scan with a phone camera to open the attendance punch screen
                   </div>
@@ -1696,7 +1599,7 @@
 
                   <div>
                     <div style="font-size:12px; color:var(--ink-muted);" id="qr-code-caption">Company classroom code</div>
-                    <div class="mono" style="font-size:22px; font-weight:700; color:var(--ink); letter-spacing:0.06em;" id="qr-code-value">—</div>
+                    <div class="mono" style="font-size:24px; font-weight:700; color:var(--stamp-red); letter-spacing:0.06em;" id="qr-code-value">—</div>
                   </div>
 
                   <div style="margin-top:16px; display:flex; flex-wrap:wrap; justify-content:center; gap:8px;" class="no-print">
@@ -1783,7 +1686,7 @@
                     </table>
                   </div>
 
-                  <div class="form-grid" style="align-items:end; padding-top:12px; border-top:1px solid var(--border); margin-bottom:16px;">
+                  <div class="form-grid" style="align-items:end; padding-top:12px; border-top:1px solid var(--rule); margin-bottom:16px;">
                     <div class="field">
                       <label for="new-w-id" id="w-lbl-id">Worker ID</label>
                       <input type="text" id="new-w-id" placeholder="e.g. 101" class="mono">
@@ -1821,7 +1724,7 @@
                   </div>
 
                   <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:8px;">
-                    <div style="font-size:12px; font-weight:600; color:var(--ink-muted);" id="g-live-feed-lbl">
+                    <div style="font-size:12.5px; font-weight:600; color:var(--ink-muted);" id="g-live-feed-lbl">
                       Recent gate punches from worker phones
                     </div>
                     <div id="punch-actions-bar" style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
@@ -1882,7 +1785,7 @@
                   </div>
 
                   <!-- Browser Push Status & Subscribe Button -->
-                  <div style="background:var(--surface-tint); border:1px solid var(--border); border-radius:10px; padding:12px 14px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:16px;">
+                  <div style="background:var(--paper-bright); border:1.5px solid var(--ink-navy); border-radius:2px; padding:12px 14px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:16px;">
                     <div>
                       <div style="font-size:13px; font-weight:700; color:var(--ink);" id="n-push-device-title">This device browser push</div>
                       <div style="font-size:12px; color:var(--ink-muted);" id="n-push-device-status">Checking push status...</div>
@@ -1894,7 +1797,7 @@
                   </div>
 
                   <!-- Optional Free Phone Text-Message Channels -->
-                  <div style="border-top:1px solid var(--border); padding-top:14px; display:flex; flex-direction:column; gap:14px;">
+                  <div style="border-top:1px solid var(--rule); padding-top:14px; display:flex; flex-direction:column; gap:14px;">
                     <div>
                       <label class="check-row" style="padding-top:0;">
                         <input type="checkbox" id="cfg-notif-tg-enabled" onchange="autoSaveNotificationSettings()">
@@ -1915,12 +1818,12 @@
                           <input type="text" id="cfg-notif-tg-chat" onchange="autoSaveNotificationSettings()" placeholder="e.g. 987654321" class="mono">
                         </div>
                       </div>
-                      <div style="font-size:11.5px; color:var(--ink-subtle); margin-top:5px;" id="n-tg-hint">
+                      <div style="font-size:12px; color:var(--ink-subtle); margin-top:5px;" id="n-tg-hint">
                         Free setup: message @BotFather on Telegram with /newbot to get a token, message your new bot, and paste your Chat ID (via @userinfobot).
                       </div>
                     </div>
 
-                    <div style="border-top:1px solid var(--border); padding-top:12px;">
+                    <div style="border-top:1px solid var(--rule); padding-top:12px;">
                       <label class="check-row" style="padding-top:0;">
                         <input type="checkbox" id="cfg-notif-wh-enabled" onchange="autoSaveNotificationSettings()">
                         <span id="n-chk-wh">Free ntfy.sh / Webhook URL (Slack, Discord, or free ntfy mobile app)</span>
@@ -1929,7 +1832,7 @@
                         <label for="cfg-notif-wh-url" id="n-lbl-wh-url">Webhook or ntfy.sh topic URL</label>
                         <input type="url" id="cfg-notif-wh-url" onchange="autoSaveNotificationSettings()" placeholder="https://ntfy.sh/haaziri-yourfactory-alerts" class="mono">
                       </div>
-                      <div style="font-size:11.5px; color:var(--ink-subtle); margin-top:5px;" id="n-wh-hint">
+                      <div style="font-size:12px; color:var(--ink-subtle); margin-top:5px;" id="n-wh-hint">
                         Tip: install the free ntfy app on Android/iOS, subscribe to a private topic URL like https://ntfy.sh/haaziri-myplant-9182, and paste it above.
                       </div>
                     </div>
@@ -1949,12 +1852,12 @@
   <div class="modal-backdrop hidden" id="modal-new-company" role="dialog" aria-modal="true" aria-labelledby="m-comp-title">
     <div class="modal-card">
       <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px;">
-        <h3 style="font-size:17px; font-weight:700;" id="m-comp-title">Create company workspace</h3>
+        <h3 style="font-size:18px; font-weight:700;" id="m-comp-title">Create company workspace</h3>
         <button class="btn btn-danger-ghost" onclick="closeNewWorkspaceModal()" aria-label="Close">
           <i data-lucide="x" width="16" height="16"></i>
         </button>
       </div>
-      <p style="font-size:13px; color:var(--ink-muted); margin:0 0 14px;" id="m-comp-desc">
+      <p style="font-size:13.5px; color:var(--ink-muted); margin:0 0 14px;" id="m-comp-desc">
         Each company gets its own isolated workspace code, shift schedule, worker roster, and attendance history.
       </p>
       <div class="field" style="margin-bottom:12px;">
@@ -1976,7 +1879,7 @@
   <div class="modal-backdrop hidden" id="modal-delete-company" role="dialog" aria-modal="true" aria-labelledby="m-del-comp-title">
     <div class="modal-card">
       <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px;">
-        <h3 style="font-size:17px; font-weight:700; color:#DC2626; display:flex; align-items:center; gap:8px;" id="m-del-comp-title">
+        <h3 style="font-size:18px; font-weight:700; color:var(--stamp-red); display:flex; align-items:center; gap:8px;" id="m-del-comp-title">
           <i data-lucide="alert-triangle" width="18" height="18"></i>
           <span id="txt-del-comp-heading">Delete Company</span>
         </h3>
@@ -1987,11 +1890,11 @@
       <p style="font-size:13.5px; color:var(--ink); margin:0 0 10px;" id="del-comp-msg">
         Are you sure you want to permanently delete this company?
       </p>
-      <div style="padding:10px 12px; background:var(--subtle); border-radius:8px; border:1px solid var(--border); font-size:13px; margin-bottom:14px;">
+      <div style="padding:10px 12px; background:var(--paper); border-radius:2px; border:1.5px solid var(--ink-navy); font-size:13px; margin-bottom:14px;">
         <strong id="del-comp-target-name">—</strong>
-        <div class="mono" style="font-size:11.5px; color:var(--ink-muted);" id="del-comp-target-code">—</div>
+        <div class="mono" style="font-size:12px; color:var(--ink-muted);" id="del-comp-target-code">—</div>
       </div>
-      <p style="font-size:12px; color:var(--ink-muted); margin:0 0 18px;" id="del-comp-warn">
+      <p style="font-size:12.5px; color:var(--ink-muted); margin:0 0 18px;" id="del-comp-warn">
         This will permanently erase all worker profiles, gate attendance punches, shift schedules, and rules for this company.
       </p>
       <div style="display:flex; justify-content:flex-end; gap:8px;">
@@ -2008,12 +1911,12 @@
   <div class="modal-backdrop hidden" id="modal-fix-punch" role="dialog" aria-modal="true" aria-labelledby="m-fix-title">
     <div class="modal-card">
       <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
-        <h3 style="font-size:16px; font-weight:700;" id="m-fix-title">Update punch time</h3>
+        <h3 style="font-size:17px; font-weight:700;" id="m-fix-title">Update punch time</h3>
         <button class="btn btn-danger-ghost" onclick="closeFixModal()">
           <i data-lucide="x" width="16" height="16"></i>
         </button>
       </div>
-      <div style="font-size:13px; color:var(--ink-muted); margin-bottom:12px;" id="m-fix-date-label">Date: 07-10-2026</div>
+      <div style="font-size:13px; color:var(--ink-muted); margin-bottom:12px;" class="mono" id="m-fix-date-label">Date: 07-10-2026</div>
       <div class="form-grid" style="margin-bottom:16px;">
         <div class="field">
           <label for="fix-entry" id="m-fix-lbl-in">Entry time</label>
@@ -2035,15 +1938,15 @@
   <div class="modal-backdrop hidden" id="modal-owner-auth" role="dialog" aria-modal="true" aria-labelledby="m-auth-title">
     <div class="modal-card">
       <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
-        <h3 style="font-size:17px; font-weight:700;" id="m-auth-title">Owner account</h3>
+        <h3 style="font-size:18px; font-weight:700;" id="m-auth-title">Owner account</h3>
         <button class="btn btn-danger-ghost" onclick="closeAuthModal()" aria-label="Close" id="btn-auth-close">
           <i data-lucide="x" width="16" height="16"></i>
         </button>
       </div>
 
       <div id="auth-signed-in-view" class="hidden">
-        <div style="background:var(--emerald-bg); border:1px solid #A7F3D0; border-radius:10px; padding:14px; margin-bottom:16px;">
-          <div style="font-size:12px; color:#065F46; font-weight:600; margin-bottom:4px;" id="m-auth-active-lbl">Signed in as</div>
+        <div style="background:var(--punch-green-soft); border:1.5px solid var(--punch-green); border-radius:2px; padding:14px; margin-bottom:16px;">
+          <div style="font-size:12px; color:var(--punch-green); font-weight:700; margin-bottom:4px;" id="m-auth-active-lbl">Signed in as</div>
           <div class="mono" style="font-size:14px; color:var(--ink); font-weight:600; word-break:break-all;" id="m-auth-active-email"></div>
         </div>
         <p style="font-size:13px; color:var(--ink-muted); margin:0 0 16px;" id="m-auth-signed-hint">
@@ -2051,7 +1954,7 @@
         </p>
         <div style="display:flex; justify-content:flex-end; gap:8px;">
           <button type="button" class="btn btn-secondary" onclick="closeAuthModal()" id="m-auth-done">Close</button>
-          <button type="button" class="btn btn-danger-ghost" style="border:1px solid #FECACA;" onclick="signOutOwner()" id="btn-auth-signout">Sign out</button>
+          <button type="button" class="btn btn-danger-ghost" style="border:1.5px solid var(--stamp-red);" onclick="signOutOwner()" id="btn-auth-signout">Sign out</button>
         </div>
       </div>
 
@@ -2074,7 +1977,7 @@
           <input type="password" id="auth-password" placeholder="••••••••" autocomplete="current-password">
         </div>
 
-        <div id="auth-status-msg" style="display:none; font-size:12.5px; padding:9px 11px; border-radius:8px; margin-bottom:12px;"></div>
+        <div id="auth-status-msg" style="display:none; font-size:12.5px; padding:9px 11px; border-radius:2px; border:1px solid currentColor; margin-bottom:12px;"></div>
 
         <div style="display:flex; justify-content:flex-end; gap:8px;">
           <button type="button" class="btn btn-secondary" onclick="closeAuthModal()" id="m-auth-cancel">Cancel</button>
@@ -2105,6 +2008,8 @@
     let authRequired = false;
     let authMode = 'login';
     let isPeriodCustomized = false;
+    let currentParseState = 'idle';
+    let lastParsedFileMeta = { name: '', count: 0 };
 
     let notificationsList = [];
     let unreadNotifCount = 0;
@@ -2128,6 +2033,35 @@
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
+    }
+
+    function setUploadParseState(state, detailText = '') {
+      currentParseState = state;
+      const zone = document.getElementById('upload-drop-zone');
+      const badge = document.getElementById('upload-parse-badge');
+      const detail = document.getElementById('upload-parse-detail');
+      if (zone) zone.setAttribute('data-parse-state', state);
+
+      const labels = {
+        en: { idle: 'IDLE', parsing: 'PARSING', success: 'PARSED', error: 'ERROR' },
+        hi: { idle: 'तैयार', parsing: 'पढ़ा जा रहा है', success: 'पूर्ण', error: 'त्रुटि' }
+      };
+      const defaultDetails = {
+        en: {
+          idle: 'Drop a biometric PDF, CSV or TXT file here',
+          parsing: 'Extracting worker punch rows...',
+          success: lastParsedFileMeta.name ? `${lastParsedFileMeta.name} (${lastParsedFileMeta.count} employees)` : 'File extracted cleanly',
+          error: 'Could not read file — verify PDF/TXT format or paste logs below'
+        },
+        hi: {
+          idle: 'बायोमेट्रिक PDF, CSV या TXT फाइल यहाँ छोड़ें',
+          parsing: 'फाइल से हाज़िरी निकाली जा रही है...',
+          success: lastParsedFileMeta.name ? `${lastParsedFileMeta.name} (${lastParsedFileMeta.count} कर्मचारी)` : 'फाइल सफलतापूर्वक पढ़ी गई',
+          error: 'फाइल पढ़ी नहीं जा सकी — प्रारूप जांचें या नीचे लॉग पेस्ट करें'
+        }
+      };
+      if (badge) badge.textContent = (labels[lang] && labels[lang][state]) || state.toUpperCase();
+      if (detail) detail.textContent = detailText || (defaultDetails[lang] && defaultDetails[lang][state]) || '';
     }
 
     function isSignedIn() {
@@ -2240,6 +2174,7 @@
       if (topCode) topCode.textContent = lang === 'hi' ? 'कोई कंपनी नहीं' : 'No company';
 
       document.getElementById('raw-punch-input').value = '';
+      setUploadParseState('idle');
       document.getElementById('cfg-comp-name').value = '';
       document.getElementById('cfg-comp-sub').value = '';
       document.getElementById('sheet-comp-name').textContent = '—';
@@ -2287,7 +2222,6 @@
       setTimeout(() => t.classList.remove('show'), 2600);
     }
 
-    // Drag-and-drop visual support on upload zone
     (function setupDropZone() {
       const zone = document.getElementById('upload-drop-zone');
       if (!zone) return;
@@ -2348,7 +2282,7 @@
       if (infoMsg) {
         box.style.display = 'block';
         box.style.background = '#FFF2CC';
-        box.style.color = '#92400E';
+        box.style.color = '#7D6608';
         box.textContent = infoMsg;
       } else {
         box.style.display = 'none';
@@ -2388,8 +2322,8 @@
       const btn = document.getElementById('m-auth-submit');
       if (!email || password.length < 6) {
         box.style.display = 'block';
-        box.style.background = '#FEE2E2';
-        box.style.color = '#991B1B';
+        box.style.background = '#FAE6E2';
+        box.style.color = '#A93320';
         box.textContent = lang === 'hi'
           ? 'कृपया सही ईमेल और कम से कम 6 अक्षरों का पासवर्ड दर्ज करें।'
           : 'Enter a valid email and a password of at least 6 characters.';
@@ -2407,8 +2341,8 @@
         const data = await res.json();
         if (!res.ok) {
           box.style.display = 'block';
-          box.style.background = '#FEE2E2';
-          box.style.color = '#991B1B';
+          box.style.background = '#FAE6E2';
+          box.style.color = '#A93320';
           box.textContent = data.error || 'Authentication failed.';
           return;
         }
@@ -2436,8 +2370,8 @@
           showToast(lang === 'hi' ? 'मालिक खाता साइन इन हो गया' : 'Signed in as ' + authUserEmail);
         } else {
           box.style.display = 'block';
-          box.style.background = '#ECFDF5';
-          box.style.color = '#065F46';
+          box.style.background = '#E3F3EA';
+          box.style.color = '#0E5734';
           box.textContent = lang === 'hi'
             ? 'खाता बन गया! कृपया अपने ईमेल पर आए लिंक की पुष्टि करें, फिर साइन इन करें।'
             : 'Account created! Please confirm your email from your inbox, then sign in.';
@@ -2613,7 +2547,6 @@
       const topCode = document.getElementById('topbar-ws-code');
       if (topCode) topCode.textContent = ws.company_id;
 
-      // Logo
       const initial = (ws.company_name || 'H').charAt(0).toUpperCase();
       const logoBoxes = [document.getElementById('sheet-logo-box'), document.getElementById('settings-logo-preview')];
       logoBoxes.forEach(box => {
@@ -2625,7 +2558,6 @@
         }
       });
 
-      // Rules
       const r = ws.rules || {};
       document.getElementById('cfg-break-mins').value = r.food_break_minutes ?? 30;
       document.getElementById('cfg-grace-mins').value = r.grace_period_minutes ?? 10;
@@ -2637,7 +2569,6 @@
       document.getElementById('cfg-sun-ot').checked = r.sunday_is_full_ot ?? true;
       document.getElementById('lg-rules-dyn').textContent = `${r.food_break_minutes ?? 30}m break | ${r.grace_period_minutes ?? 10}m grace buffer`;
 
-      // Salary quick controls
       const sal = ws.salary_config || {};
       document.getElementById('quick-wage-type').value = sal.wage_type || 'daily';
       document.getElementById('quick-base-rate').value = sal.base_rate ?? 0;
@@ -2647,11 +2578,9 @@
       otSel.value = matchedOpt ? matchedOpt.value : '1.0';
       document.getElementById('quick-deductions').value = sal.deductions ?? 0;
 
-      // Shifts
       renderShiftsTable(ws.shifts || []);
       renderHolidays(r.marked_holidays || []);
 
-      // Gate & GPS
       const g = ws.geofence || {};
       document.getElementById('cfg-geo-enabled').checked = g.enabled ?? true;
       document.getElementById('cfg-geo-lat').value = g.latitude ?? 28.5355;
@@ -2669,7 +2598,6 @@
 
       renderWorkersAndPunches(ws.workers || [], ws.live_punches || []);
 
-      // Owner Notifications
       const nc = ws.notifications || {};
       clearTgTokenPending = false;
       document.getElementById('cfg-notif-enabled').checked = nc.enabled ?? true;
@@ -2703,7 +2631,7 @@
       shifts.forEach((s, idx) => {
         const tr = document.createElement('tr');
         tr.innerHTML = `
-          <td class="mono" style="font-weight:600;">${s.name}</td>
+          <td class="mono" style="font-weight:700;">${s.name}</td>
           <td class="mono">${s.start_time}</td>
           <td class="mono">${s.end_time}</td>
           <td>${s.is_overnight ? (lang === 'hi' ? 'हाँ (अगला दिन)' : 'Yes (next day)') : (lang === 'hi' ? 'नहीं' : 'No')}</td>
@@ -2867,15 +2795,36 @@
     async function handleAttendanceFileUpload(event) {
       const file = event.target.files[0];
       if (!file) return;
+      setUploadParseState('parsing', lang === 'hi' ? `${file.name} पढ़ा जा रहा है...` : `Parsing ${file.name}...`);
       const fd = new FormData();
       fd.append('file', file);
-      const res = await apiFetch('/api/parse-upload', { method: 'POST', body: fd });
-      if (res.ok) {
-        const data = await res.json();
-        document.getElementById('raw-punch-input').value = data.extracted_text;
-        await runCalculation();
-        showToast(lang === 'hi' ? `${file.name} पढ़ा गया` : `Parsed ${file.name} (${data.employee_count} employees)`);
-      } else {
+      try {
+        const res = await apiFetch('/api/parse-upload', { method: 'POST', body: fd });
+        if (res.ok) {
+          const data = await res.json();
+          const empCount = Number(data.employee_count || (Array.isArray(data.employees) ? data.employees.length : 0));
+          if (empCount === 0) {
+            setUploadParseState(
+              'error',
+              lang === 'hi'
+                ? `${file.name} में कोई हाज़िरी पंच नहीं मिला — प्रारूप जांचें`
+                : `No attendance punches found in ${file.name} — verify format or paste logs below`
+            );
+            showToast(lang === 'hi' ? `${file.name} में कोई पंच नहीं मिला` : `No punches found in ${file.name}`);
+            return;
+          }
+          document.getElementById('raw-punch-input').value = data.extracted_text;
+          lastParsedFileMeta = { name: file.name, count: empCount };
+          setUploadParseState('success');
+          await runCalculation();
+          showToast(lang === 'hi' ? `${file.name} पढ़ा गया` : `Parsed ${file.name} (${empCount} employees)`);
+        } else {
+          const errData = await res.json().catch(() => ({}));
+          setUploadParseState('error', errData.error || (lang === 'hi' ? `${file.name} पढ़ने में त्रुटि` : `Could not parse ${file.name}`));
+          showToast(lang === 'hi' ? 'फाइल पढ़ने में त्रुटि' : 'Failed to parse file');
+        }
+      } catch (e) {
+        setUploadParseState('error', lang === 'hi' ? 'फाइल अपलोड करने में नेटवर्क त्रुटि' : 'Network error while parsing file');
         showToast(lang === 'hi' ? 'फाइल पढ़ने में त्रुटि' : 'Failed to parse file');
       }
     }
@@ -2987,7 +2936,6 @@ Name: Suresh Verma
       const emp = calcResult.employees[activeEmpIdx];
       const sal = emp.salary;
 
-      // Summary Strip
       document.getElementById('sum-val-present').textContent = emp.total_present_days;
       document.getElementById('sum-sub-regular').textContent = lang === 'hi'
         ? `नियमित दिन: ${emp.regular_working_days}`
@@ -3001,20 +2949,17 @@ Name: Suresh Verma
       document.getElementById('sum-val-net').textContent = formatMoney(sal.currency, sal.net_payable);
       document.getElementById('sum-sub-ot-pay').textContent = `OT ${sal.ot_pay >= 0 ? '+' : ''}${formatMoney(sal.currency, sal.ot_pay)} | Adv -${formatMoney(sal.currency, sal.deductions)}`;
 
-      // Sheet Header
       document.getElementById('sheet-emp-name').textContent = emp.employee_name;
       document.getElementById('sheet-meta-line').textContent = lang === 'hi'
         ? `महीना: ${emp.month_year} | दर्ज उपस्थिति दिन: ${emp.total_present_days} (नियमित कार्यदिवस: ${emp.regular_working_days}) | कुल ओटी: ${emp.total_ot_display} घंटे`
         : `Month: ${emp.month_year} | Days with a recorded entry/exit: ${emp.total_present_days} (Regular working days: ${emp.regular_working_days}) | Total OT: ${emp.total_ot_display} hrs`;
       document.getElementById('sheet-total-ot').textContent = emp.total_ot_display;
 
-      // Slip Bar
       document.getElementById('slip-summary-text').textContent = lang === 'hi'
         ? `दर: ${formatMoney(sal.currency, sal.base_rate)} | देय दिन: ${sal.days_payable} | मूल वेतन: ${formatMoney(sal.currency, sal.base_pay)} | ओटी: ${formatMoney(sal.currency, sal.ot_pay)} | कटौती: -${formatMoney(sal.currency, sal.deductions)}`
         : `Rate: ${formatMoney(sal.currency, sal.base_rate)}/${sal.wage_type} | Payable days: ${sal.days_payable} | Base: ${formatMoney(sal.currency, sal.base_pay)} | OT pay: ${sal.ot_pay >= 0 ? '+' : ''}${formatMoney(sal.currency, sal.ot_pay)} | Deductions: -${formatMoney(sal.currency, sal.deductions)}`;
       document.getElementById('slip-net-text').textContent = (lang === 'hi' ? 'शुद्ध देय: ' : 'Net Payable: ') + formatMoney(sal.currency, sal.net_payable);
 
-      // Table Rows
       const showAll = document.getElementById('chk-full-month').checked;
       const tbody = document.getElementById('sheet-tbody');
       tbody.innerHTML = '';
@@ -3194,6 +3139,12 @@ Name: Suresh Verma
           currentCode = '';
           workspaceData = null;
           await loadWorkspacesList();
+          if (currentCode) {
+            await loadWorkspace(currentCode);
+            await runCalculation();
+          } else {
+            clearWorkspaceUI();
+          }
         } else {
           const err = await res.json().catch(() => ({}));
           showToast(err.error || 'Failed to delete company');
@@ -3274,8 +3225,8 @@ Name: Suresh Verma
         workers.forEach(w => {
           const tr = document.createElement('tr');
           const pinBadge = w.has_pin
-            ? `<span style="display:inline-block;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:600;background:#ECFDF5;color:#15803D;white-space:nowrap;">${lang === 'hi' ? 'पिन सेट' : 'PIN set'}</span>`
-            : `<span style="font-size:11px;color:var(--ink-subtle);white-space:nowrap;">${lang === 'hi' ? 'कोई पिन नहीं' : 'No PIN'}</span>`;
+            ? `<span style="display:inline-block;padding:2px 8px;border:1px solid var(--punch-green);border-radius:2px;font-size:11px;font-weight:700;background:var(--punch-green-soft);color:var(--punch-green);white-space:nowrap;">${lang === 'hi' ? 'पिन सेट' : 'PIN set'}</span>`
+            : `<span style="font-size:11.5px;color:var(--ink-subtle);white-space:nowrap;">${lang === 'hi' ? 'कोई पिन नहीं' : 'No PIN'}</span>`;
 
           const payType = w.pay_type || 'monthly_ot';
           let payTypeLabel = '';
@@ -3296,16 +3247,18 @@ Name: Suresh Verma
           }
 
           const badgeStyle = payType === 'monthly_no_ot'
-            ? 'background:#FEF3C7;color:#92400E;'
-            : (payType === 'hourly' ? 'background:#E0E7FF;color:#3730A3;' : 'background:#DCFCE7;color:#166534;');
+            ? 'background:var(--ochre-soft);color:#7D5206;border:1px solid #B7791F;'
+            : (payType === 'hourly'
+              ? 'background:var(--ink-navy-soft);color:var(--ink-navy);border:1px solid var(--ink-navy);'
+              : 'background:var(--punch-green-soft);color:var(--punch-green);border:1px solid var(--punch-green);');
 
-          const typeBadge = `<span style="display:inline-block;padding:2px 7px;border-radius:6px;font-size:10.5px;font-weight:600;${badgeStyle}white-space:nowrap;margin-left:6px;">${payTypeLabel}</span>`;
+          const typeBadge = `<div style="margin-top:3px;"><span style="display:inline-block;padding:2px 7px;border-radius:2px;font-size:10.5px;font-weight:700;${badgeStyle}white-space:nowrap;">${payTypeLabel}</span></div>`;
 
           tr.innerHTML = `
-            <td class="mono" style="white-space:nowrap;">${w.worker_id}</td>
-            <td style="font-weight:600;white-space:nowrap;">${w.name}</td>
-            <td style="white-space:nowrap;">${w.hindi_name || w.name}</td>
-            <td class="mono" style="white-space:nowrap;">${salaryDisplay} ${typeBadge}</td>
+            <td class="mono" style="white-space:nowrap;font-weight:600;">${w.worker_id}</td>
+            <td style="font-weight:600;">${w.name}</td>
+            <td>${w.hindi_name || w.name}</td>
+            <td class="mono">${salaryDisplay} ${typeBadge}</td>
             <td style="white-space:nowrap;">${pinBadge}</td>
             <td style="text-align:right;white-space:nowrap;">
               <button type="button" class="btn btn-secondary btn-sm" onclick="editWorkerRow('${String(w.worker_id).replace(/'/g, "\\'")}')">
@@ -3340,11 +3293,11 @@ Name: Suresh Verma
       listEl.innerHTML = '';
       punches.forEach(p => {
         const row = document.createElement('div');
-        row.style.cssText = 'display:flex; justify-content:space-between; align-items:center; padding:7px 0; border-bottom:1px solid var(--border); gap:8px;';
+        row.style.cssText = 'display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--rule); gap:8px;';
         const wid = p.worker_id || '';
         const wname = p.worker_name || 'Worker ' + wid;
         const ptype = p.punch_type || 'IN';
-        const typeColor = ptype === 'IN' ? 'var(--spruce)' : '#DC2626';
+        const typeColor = ptype === 'IN' ? 'var(--punch-green)' : 'var(--stamp-red)';
         const dist = p.distance_meters != null ? `${p.distance_meters}m` : '';
         const pid = p.id || '';
 
@@ -3352,12 +3305,12 @@ Name: Suresh Verma
           <div style="display:flex; align-items:center; gap:8px; min-width:0;">
             <input type="checkbox" class="punch-item-cb" value="${pid}" onchange="onPunchCheckboxChange()">
             <span style="font-size:13px; color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-              <strong>${wname}</strong> (${wid}) — <span style="font-weight:700; color:${typeColor}">${ptype}</span>
+              <strong>${wname}</strong> (${wid}) — <span class="mono" style="font-weight:700; color:${typeColor}">${ptype}</span>
             </span>
           </div>
           <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
-            <span class="mono" style="font-size:11.5px; color:var(--ink-muted);">${p.date_str || ''} ${p.time_str || ''} (${dist})</span>
-            <button type="button" class="btn-icon-subtle" onclick="deleteSinglePunch('${pid}')" title="${lang === 'hi' ? 'यह हाज़िरी हटाएं' : 'Delete this punch'}" style="color:var(--ink-muted); background:none; border:none; cursor:pointer; padding:3px; border-radius:4px;">
+            <span class="mono" style="font-size:12px; color:var(--ink-muted);">${p.date_str || ''} ${p.time_str || ''} (${dist})</span>
+            <button type="button" class="btn-icon-subtle" onclick="deleteSinglePunch('${pid}')" title="${lang === 'hi' ? 'यह हाज़िरी हटाएं' : 'Delete this punch'}" style="color:var(--ink-muted); background:none; border:none; cursor:pointer; padding:3px; border-radius:2px;">
               <i data-lucide="trash-2" width="13" height="13"></i>
             </button>
           </div>
@@ -3542,10 +3495,6 @@ Name: Suresh Verma
       window.speechSynthesis.speak(u);
     }
 
-    // ----------------------------------------------------------------------
-    // Owner Punch Notifications, Web Push (VAPID), Audio Chime & Live Polling
-    // ----------------------------------------------------------------------
-
     function unlockAudioContext() {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
@@ -3606,7 +3555,7 @@ Name: Suresh Verma
       const badgeLabel = n.punch_type === 'OUT'
         ? (lang === 'hi' ? 'प्रस्थान (OUT)' : 'PUNCH OUT')
         : (n.punch_type === 'TEST' ? (lang === 'hi' ? 'परीक्षण' : 'TEST') : (lang === 'hi' ? 'आगमन (IN)' : 'PUNCH IN'));
-      const badgeColor = n.punch_type === 'OUT' ? '#FCA5A5' : (n.punch_type === 'TEST' ? '#FDE68A' : '#86EFAC');
+      const badgeColor = n.punch_type === 'OUT' ? '#FCA5A5' : (n.punch_type === 'TEST' ? '#FDE68A' : '#A7F3D0');
 
       card.innerHTML = `
         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
@@ -3614,14 +3563,14 @@ Name: Suresh Verma
             <i data-lucide="bell-ring" width="14" height="14"></i>
             ${escapeHtml(badgeLabel)} • ${escapeHtml(n.time_str || '')}
           </span>
-          <button type="button" onclick="this.closest('.live-alert-card').remove()" style="background:rgba(255,255,255,0.14); border:none; color:#fff; border-radius:6px; padding:3px 8px; font-size:11px; font-weight:600; cursor:pointer;">
+          <button type="button" onclick="this.closest('.live-alert-card').remove()" style="background:rgba(255,255,255,0.14); border:1px solid rgba(255,255,255,0.3); color:#fff; border-radius:2px; padding:3px 8px; font-size:11px; font-weight:600; cursor:pointer;">
             ${lang === 'hi' ? 'बंद करें' : 'Dismiss'}
           </button>
         </div>
-        <div style="font-family:var(--font-display); font-size:14.5px; font-weight:700;">
+        <div style="font-family:var(--font-display); font-size:15px; font-weight:700;">
           ${escapeHtml(n.title || n.worker_name)}
         </div>
-        <div style="font-size:12.5px; color:#D1DFDA; line-height:1.35;">
+        <div style="font-size:12.5px; color:#D5DFEC; line-height:1.35;">
           ${escapeHtml(n.message || '')}
         </div>
       `;
@@ -3926,7 +3875,7 @@ Name: Suresh Verma
             </div>
             <div style="font-size:11.5px; color:var(--ink-muted); margin-top:2px;">${escapeHtml(n.message)}</div>
           </div>
-          ${n.is_read ? '' : '<span style="width:8px;height:8px;border-radius:50%;background:var(--spruce);margin-top:6px;flex-shrink:0;"></span>'}
+          ${n.is_read ? '' : '<span style="width:8px;height:8px;background:var(--stamp-red);margin-top:6px;flex-shrink:0;"></span>'}
         `;
         item.onclick = () => {
           if (!n.is_read) markNotificationRead(n.id);
@@ -4076,7 +4025,7 @@ Name: Suresh Verma
         'txt-brand-name': 'Haaziri',
         'btn-new-company': 'New company',
         'txt-voice-btn': 'Voice summary',
-        'txt-download-pdf': 'Download PDF',
+        'txt-download-pdf': 'Generate A4 sheets',
         'tab-lbl-payroll': 'Attendance and payroll',
         'tab-lbl-rules': 'Shifts, rules and branding',
         'tab-lbl-gate': 'Worker gate and GPS',
@@ -4227,7 +4176,7 @@ Name: Suresh Verma
         'txt-brand-name': 'हाज़िरी',
         'btn-new-company': 'नई कंपनी जोड़ें',
         'txt-voice-btn': 'आवाज़ सारांश',
-        'txt-download-pdf': 'पीडीएफ डाउनलोड करें',
+        'txt-download-pdf': 'A4 शीट बनाएं',
         'tab-lbl-payroll': 'उपस्थिति और वेतन',
         'tab-lbl-rules': 'शिफ्ट, नियम और ब्रांडिंग',
         'tab-lbl-gate': 'कर्मचारी गेट और जीपीएस',
@@ -4386,6 +4335,7 @@ Name: Suresh Verma
         const el = document.getElementById(id);
         if (el) el.textContent = map[id];
       });
+      setUploadParseState(currentParseState);
       onWorkerPayTypeChange();
       updateAuthUI();
       switchAuthMode(authMode);

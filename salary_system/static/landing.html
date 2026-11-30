@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Haaziri — Attendance Sheets & Payroll Engine</title>
+  <title>Haaziri — Attendance Register & Payroll Engine</title>
+  <meta name="theme-color" content="#1F3A5F">
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
   <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32x32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16x16.png">
@@ -11,134 +12,13 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Manrope:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <script src="vendor/lucide.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Tiro+Devanagari+Hindi:ital@0;1&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="haaziri.css">
   <style>
-    :root {
-      --canvas: #F2F4F2;
-      --surface: #FFFFFF;
-      --surface-tint: #F8FAF8;
-      --recessed: #E7ECE8;
-      --border: #D4DCD6;
-      --border-strong: #B6C4BA;
-      --ink: #111A18;
-      --ink-muted: #4A5955;
-      --ink-subtle: #667570;
-      --spruce: #0F5248;
-      --spruce-hover: #0A3D35;
-      --spruce-deep: #092B26;
-      --spruce-soft: #E6F2EF;
-      --copper: #C46A1A;
-      --amber-light: #F59E0B;
-      --emerald: #15803D;
-      --emerald-bg: #ECFDF5;
-      --crimson: #C81E1E;
-      --sunday-bg: #FADBD8;
-      --holiday-bg: #D6EAF8;
-      --missing-bg: #FFF2CC;
-      --total-bg: #E8E8E8;
-      --font-display: 'Sora', 'Noto Sans Devanagari', sans-serif;
-      --font-sans: 'Manrope', 'Noto Sans Devanagari', sans-serif;
-      --font-mono: 'JetBrains Mono', monospace;
-    }
-
-    *, *::before, *::after { box-sizing: border-box; }
-
-    html { scroll-behavior: smooth; }
-
-    body {
-      margin: 0;
-      background-color: var(--canvas);
-      color: var(--ink);
-      font-family: var(--font-sans);
-      line-height: 1.6;
-      -webkit-font-smoothing: antialiased;
-    }
-
-    .container {
-      max-width: 1200px;
-      margin: 0 auto;
-      padding: 0 24px;
-    }
-
-    /* Typography */
-    h1, h2, h3, .font-display {
-      font-family: var(--font-display);
-      letter-spacing: -0.025em;
-      margin: 0;
-      color: var(--ink);
-    }
-
-    .mono {
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-    }
-
-    /* Buttons */
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      font-family: var(--font-sans);
-      font-size: 14px;
-      font-weight: 600;
-      padding: 11px 20px;
-      border-radius: 10px;
-      border: 1px solid transparent;
-      cursor: pointer;
-      text-decoration: none;
-      transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease, transform 90ms ease;
-    }
-    .btn:active { transform: translateY(1px); }
-    .btn:focus-visible { outline: 2px solid var(--spruce); outline-offset: 2px; }
-
-    .btn-primary {
-      background-color: var(--spruce);
-      color: #FFFFFF;
-      box-shadow: 0 6px 16px -6px rgba(15, 82, 72, 0.45);
-    }
-    .btn-primary:hover {
-      background-color: var(--spruce-hover);
-      box-shadow: 0 10px 22px -8px rgba(15, 82, 72, 0.55);
-    }
-
-    .btn-secondary {
-      background-color: var(--surface);
-      color: var(--ink);
-      border-color: var(--border-strong);
-    }
-    .btn-secondary:hover {
-      background-color: var(--surface-tint);
-      border-color: var(--spruce);
-      color: var(--spruce);
-    }
-
-    .btn-ghost {
-      background-color: transparent;
-      color: var(--ink-muted);
-      padding: 9px 14px;
-    }
-    .btn-ghost:hover {
-      color: var(--ink);
-      background-color: var(--recessed);
-    }
-
-    .btn-light {
-      background-color: #FFFFFF;
-      color: var(--spruce-deep);
-      border-color: rgba(255, 255, 255, 0.25);
-    }
-    .btn-light:hover {
-      background-color: #F2F7F5;
-    }
-
-    /* Header */
+    /* Header — Ruled Ledger Top Bar */
     .site-header {
-      background-color: rgba(255, 255, 255, 0.9);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border-bottom: 1px solid var(--border);
+      background-color: var(--paper);
+      border-bottom: 2px solid var(--ink-navy);
       position: sticky;
       top: 0;
       z-index: 40;
@@ -148,47 +28,57 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      height: 68px;
+      min-height: 66px;
       gap: 16px;
     }
 
     .brand {
       display: inline-flex;
       align-items: center;
-      gap: 11px;
+      gap: 10px;
       text-decoration: none;
       color: var(--ink);
+      flex-shrink: 0;
+    }
+
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border: 1.5px solid var(--ink-navy);
+      background-color: var(--ink-navy);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      box-shadow: 2px 2px 0 var(--stamp-red);
     }
 
     .brand-name {
       font-family: var(--font-display);
-      font-size: 20px;
+      font-size: 21px;
       font-weight: 700;
-      letter-spacing: -0.03em;
+      letter-spacing: -0.02em;
     }
 
     .nav-links {
       display: flex;
       align-items: center;
-      gap: 6px;
-      padding: 4px;
-      background-color: var(--canvas);
-      border: 1px solid var(--border);
-      border-radius: 999px;
+      gap: 24px;
     }
 
     .nav-links a {
       text-decoration: none;
       color: var(--ink-muted);
-      font-size: 13.5px;
+      font-size: 14px;
       font-weight: 600;
-      padding: 6px 14px;
-      border-radius: 999px;
-      transition: background-color 140ms ease, color 140ms ease;
+      padding: 6px 0;
+      border-bottom: 2px solid transparent;
+      transition: color 130ms ease, border-color 130ms ease;
     }
+
     .nav-links a:hover {
-      color: var(--ink);
-      background-color: var(--surface);
+      color: var(--ink-navy);
+      border-bottom-color: var(--stamp-red);
     }
 
     .header-actions {
@@ -197,72 +87,75 @@
       gap: 10px;
     }
 
-    .lang-toggle {
-      display: inline-flex;
-      padding: 3px;
-      background-color: var(--canvas);
-      border: 1px solid var(--border);
-      border-radius: 9px;
-    }
-
-    .lang-toggle button {
-      border: none;
-      background: transparent;
-      color: var(--ink-muted);
-      font-family: var(--font-sans);
-      font-size: 12.5px;
-      font-weight: 600;
-      padding: 6px 12px;
-      border-radius: 6px;
-      cursor: pointer;
-      transition: background-color 140ms ease, color 140ms ease;
-    }
-
-    .lang-toggle button.active {
-      background-color: var(--spruce);
-      color: #FFFFFF;
-    }
-
-    /* Hero */
+    /* Hero — Asymmetric Bahi-Khata Spread */
     .hero {
-      padding: 56px 0 68px;
-      border-bottom: 1px solid var(--border);
-      background-color: var(--surface);
-      background-image:
-        radial-gradient(circle at 85% 15%, rgba(15, 82, 72, 0.06), transparent 42%),
-        linear-gradient(to right, rgba(212, 220, 214, 0.25) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(212, 220, 214, 0.25) 1px, transparent 1px);
-      background-size: 100% 100%, 36px 36px, 36px 36px;
+      position: relative;
+      padding: 48px 0 68px;
+      border-bottom: 2px solid var(--ink-navy);
+      overflow-x: clip;
+    }
+
+    .ledger-margin-strip {
+      position: relative;
+    }
+
+    @media (min-width: 1120px) {
+      .ledger-margin-strip::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 26px;
+        width: 5px;
+        border-left: 1.5px solid var(--margin-red);
+        border-right: 1px solid var(--margin-red-soft);
+        pointer-events: none;
+      }
     }
 
     .hero-grid {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
       gap: 40px;
-      align-items: center;
+      align-items: start;
     }
 
-    .hero-grid > * { min-width: 0; }
+    .hero-grid > * {
+      min-width: 0;
+    }
 
     @media (min-width: 980px) {
       .hero-grid {
         grid-template-columns: 5fr 7fr;
-        gap: 48px;
+        gap: 44px;
       }
     }
 
+    .hero-register-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 18px;
+      padding-bottom: 6px;
+      border-bottom: 1.5px solid var(--stamp-red);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-navy);
+    }
+
     .hero-title {
-      font-size: clamp(32px, 4.1vw, 46px);
-      line-height: 1.12;
+      font-size: var(--text-hero);
+      line-height: 1.06;
       font-weight: 700;
-      max-width: 16ch;
+      max-width: 15ch;
       color: var(--ink);
     }
 
     .hero-copy {
-      margin: 18px 0 28px;
-      font-size: 16px;
-      line-height: 1.65;
+      margin: 20px 0 28px;
+      font-size: 16.5px;
+      line-height: 1.62;
       color: var(--ink-muted);
       max-width: 48ch;
     }
@@ -271,17 +164,48 @@
       display: flex;
       flex-wrap: wrap;
       gap: 12px;
+      margin-bottom: 28px;
     }
 
-    /* Interactive Ledger Specimen */
+    .hero-ink-diagram {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 14px 16px;
+      background-color: var(--paper-bright);
+      border: 1px solid var(--ink-navy);
+      box-shadow: 3px 3px 0 var(--rule);
+      max-width: 46ch;
+    }
+
+    .hero-ink-diagram p {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.48;
+      color: var(--ink-muted);
+    }
+
+    /* Interactive Register Page (Right Column Hero) */
     .ledger-specimen {
-      border: 1px solid var(--border-strong);
-      border-radius: 16px;
-      background-color: var(--surface);
+      position: relative;
+      background-color: var(--paper-sheet);
+      border: 2px solid var(--ink-navy);
+      border-radius: var(--radius-xs);
+      box-shadow: 6px 6px 0 var(--ink-navy);
       overflow: hidden;
-      box-shadow:
-        0 24px 48px -20px rgba(9, 43, 38, 0.18),
-        0 2px 6px rgba(17, 26, 24, 0.04);
+    }
+
+    /* Vertical red ledger margin inside calculator sheet */
+    .ledger-specimen::before {
+      content: "";
+      position: absolute;
+      top: 52px;
+      bottom: 0;
+      left: 16px;
+      width: 3px;
+      border-left: 1px solid var(--margin-red);
+      pointer-events: none;
+      z-index: 1;
     }
 
     .specimen-toolbar {
@@ -290,23 +214,20 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      padding: 14px 18px;
-      background-color: var(--spruce-deep);
-      color: #FFFFFF;
+      padding: 12px 18px;
+      background-color: var(--ink-navy);
+      color: var(--paper-bright);
+      border-bottom: 2px solid var(--ink);
     }
 
     .specimen-title {
       font-family: var(--font-display);
-      font-size: 13.5px;
-      font-weight: 600;
-      color: #FFFFFF;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--paper-bright);
       display: flex;
       align-items: center;
-      gap: 8px;
-    }
-
-    .specimen-title i, .specimen-title svg {
-      color: var(--amber-light);
+      gap: 9px;
     }
 
     .scenario-tabs {
@@ -316,39 +237,42 @@
     }
 
     .scenario-tab {
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      background-color: rgba(255, 255, 255, 0.08);
-      color: rgba(255, 255, 255, 0.85);
+      border: 1px solid rgba(250, 246, 238, 0.35);
+      background-color: rgba(250, 246, 238, 0.08);
+      color: var(--paper-bright);
       font-family: var(--font-sans);
       font-size: 12px;
       font-weight: 600;
-      padding: 6px 11px;
-      border-radius: 7px;
+      padding: 5px 10px;
+      border-radius: 2px;
       cursor: pointer;
-      transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+      transition: background-color 130ms ease, color 130ms ease, border-color 130ms ease;
     }
+
     .scenario-tab:hover {
-      background-color: rgba(255, 255, 255, 0.16);
-      color: #FFFFFF;
+      background-color: rgba(250, 246, 238, 0.2);
     }
 
     .scenario-tab.active {
-      background-color: #FFFFFF;
-      border-color: #FFFFFF;
-      color: var(--spruce-deep);
+      background-color: var(--stamp-red);
+      border-color: var(--paper-bright);
+      color: #FFFFFF;
     }
 
     .specimen-controls {
+      position: relative;
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 12px;
-      padding: 16px 18px;
-      border-bottom: 1px solid var(--border);
-      background-color: var(--surface-tint);
+      padding: 16px 18px 16px 30px;
+      border-bottom: 1px solid var(--ink-navy);
+      background-color: var(--paper-bright);
     }
 
-    @media (max-width: 600px) {
-      .specimen-controls { grid-template-columns: 1fr; }
+    @media (max-width: 620px) {
+      .specimen-controls {
+        grid-template-columns: 1fr;
+      }
     }
 
     .field-group label {
@@ -359,39 +283,40 @@
       margin-bottom: 5px;
     }
 
-    .field-group input, .field-group select {
+    .field-group input,
+    .field-group select {
       width: 100%;
-      padding: 8px 11px;
+      padding: 8px 10px;
       font-family: var(--font-mono);
-      font-size: 13px;
-      font-weight: 500;
+      font-size: 13.5px;
+      font-weight: 600;
       color: var(--ink);
-      background-color: var(--surface);
-      border: 1px solid var(--border-strong);
-      border-radius: 8px;
-      transition: border-color 140ms ease, box-shadow 140ms ease;
-    }
-    .field-group input:focus, .field-group select:focus {
-      outline: none;
-      border-color: var(--spruce);
-      box-shadow: 0 0 0 3px rgba(15, 82, 72, 0.14);
+      background-color: var(--print-sheet);
+      border: 1.5px solid var(--ink-navy);
+      border-radius: 2px;
+      min-height: 38px;
     }
 
-    /* Live Interactive Shift Timeline */
     .timeline-viz {
-      padding: 14px 18px;
-      background-color: var(--surface);
-      border-bottom: 1px solid var(--border);
+      padding: 14px 18px 14px 30px;
+      background-color: var(--paper-sheet);
+      border-bottom: 1px solid var(--rule);
     }
 
     .timeline-head {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      margin-bottom: 8px;
-      font-size: 12px;
-      color: var(--ink-muted);
+      margin-bottom: 10px;
+    }
+
+    .timeline-meta-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
     }
 
     .timeline-badges {
@@ -404,348 +329,566 @@
     .timeline-pill {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      padding: 2px 8px;
-      border-radius: 6px;
+      padding: 3px 9px;
+      border: 1px solid var(--ink-navy);
+      border-radius: 2px;
       font-family: var(--font-mono);
-      font-size: 11.5px;
-      font-weight: 600;
-      background: var(--recessed);
-      color: var(--ink);
-    }
-    .timeline-pill.ot-pos {
-      background: var(--emerald-bg);
-      color: var(--emerald);
-    }
-    .timeline-pill.ot-neg {
-      background: #FEF2F2;
-      color: var(--crimson);
-    }
-
-    .timeline-track {
-      position: relative;
-      height: 16px;
-      background-color: var(--recessed);
-      border-radius: 999px;
-      overflow: hidden;
-      border: 1px solid var(--border);
-    }
-
-    .timeline-seg-shift {
-      position: absolute;
-      top: 0;
-      bottom: 0;
-      background-color: rgba(15, 82, 72, 0.22);
-      border-radius: 999px;
-      transition: left 200ms ease, width 200ms ease;
-    }
-
-    .timeline-seg-worked {
-      position: absolute;
-      top: 2px;
-      bottom: 2px;
-      background-color: var(--spruce);
-      border-radius: 999px;
-      transition: left 200ms ease, width 200ms ease;
-    }
-
-    .timeline-seg-ot {
-      position: absolute;
-      top: 2px;
-      bottom: 2px;
-      background-color: var(--copper);
-      border-radius: 999px;
-      transition: left 200ms ease, width 200ms ease;
-    }
-
-    .timeline-scale {
-      display: flex;
-      justify-content: space-between;
-      font-family: var(--font-mono);
-      font-size: 10.5px;
-      color: var(--ink-subtle);
-      margin-top: 5px;
-    }
-
-    .specimen-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 13px;
-    }
-
-    .specimen-table th {
-      background-color: var(--spruce);
-      color: #FFFFFF;
-      font-weight: 600;
-      text-align: left;
-      padding: 10px 14px;
       font-size: 12px;
+      font-weight: 600;
+      background: var(--paper-bright);
+      color: var(--ink);
     }
 
-    .specimen-table td {
-      padding: 11px 14px;
-      border-bottom: 1px solid var(--border);
-      color: var(--ink);
+    .timeline-pill.ot-pos {
+      background: var(--punch-green-soft);
+      border-color: var(--punch-green);
+      color: var(--punch-green);
+    }
+
+    .timeline-pill.ot-neg {
+      background: var(--stamp-red-soft);
+      border-color: var(--stamp-red);
+      color: var(--incomplete-red);
+    }
+
+    .timeline-legend-inline {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 8px;
+      font-size: 11.5px;
+      color: var(--ink-subtle);
+    }
+
+    .timeline-legend-inline span {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .tl-key-dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border: 1px solid var(--ink);
+    }
+
+    .specimen-table-wrap {
+      padding-left: 12px;
+      background-color: var(--print-sheet);
+      overflow-x: auto;
     }
 
     .specimen-note {
-      padding: 14px 18px;
-      font-size: 13px;
-      color: var(--ink-muted);
-      background-color: var(--surface-tint);
+      padding: 14px 18px 14px 30px;
+      font-size: 13.5px;
+      line-height: 1.5;
+      color: var(--ink);
+      background-color: var(--paper-bright);
+      border-top: 1px solid var(--rule);
       display: flex;
       align-items: flex-start;
       gap: 10px;
     }
 
-    /* Sections */
-    .section {
-      padding: 72px 0;
-      border-bottom: 1px solid var(--border);
+    /* ==========================================================================
+       BAND 1: Full-Bleed Ink-Navy Band with Hero A4 Sheet Artifact on Desk
+       ========================================================================== */
+    .band-navy {
+      background-color: var(--ink-navy-deep);
+      color: var(--paper-bright);
+      padding: 76px 0;
+      border-bottom: 2px solid var(--ink);
+      position: relative;
+      overflow-x: clip;
     }
 
-    .section-header {
-      max-width: 58ch;
-      margin-bottom: 40px;
+    .band-navy h2,
+    .band-navy h3 {
+      color: var(--paper-bright);
     }
 
-    .section-title {
-      font-size: clamp(24px, 3vw, 33px);
-      line-height: 1.2;
-      font-weight: 700;
-      margin-bottom: 10px;
-    }
-
-    .section-lead {
-      font-size: 15.5px;
-      color: var(--ink-muted);
-      margin: 0;
-    }
-
-    /* 3-Step Pipeline */
-    .steps-grid {
+    .artifact-grid {
       display: grid;
-      grid-template-columns: 1fr;
-      gap: 16px;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 44px;
+      align-items: center;
     }
 
-    @media (min-width: 820px) {
-      .steps-grid {
-        grid-template-columns: repeat(3, 1fr);
-        gap: 20px;
+    @media (min-width: 960px) {
+      .artifact-grid {
+        grid-template-columns: 5fr 7fr;
+        gap: 48px;
       }
     }
 
-    .step-cell {
-      background-color: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 26px 24px;
-      transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
-    }
-    .step-cell:hover {
-      border-color: var(--spruce);
-      box-shadow: 0 14px 28px -16px rgba(15, 82, 72, 0.22);
-      transform: translateY(-2px);
-    }
-
-    .step-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
+    .oversized-num {
+      font-family: var(--font-display);
+      font-size: clamp(3rem, 6vw, 4.75rem);
+      font-weight: 700;
+      line-height: 0.95;
+      color: var(--paper-bright);
+      display: inline-block;
+      padding-bottom: 8px;
+      border-bottom: 3px solid var(--stamp-red);
       margin-bottom: 18px;
     }
 
-    .step-num {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 32px;
-      height: 32px;
-      border-radius: 9px;
-      background-color: var(--spruce);
-      color: #FFFFFF;
-      font-family: var(--font-mono);
-      font-size: 13.5px;
-      font-weight: 700;
+    .artifact-lead {
+      font-size: 16px;
+      line-height: 1.65;
+      color: #D5DFEC;
+      margin: 16px 0 24px;
+      max-width: 46ch;
     }
 
-    .step-icon {
-      color: var(--spruce);
-      opacity: 0.85;
+    .artifact-facts {
+      list-style: none;
+      padding: 0;
+      margin: 0 0 28px;
+      border-top: 1px solid rgba(250, 246, 238, 0.2);
     }
 
-    .step-cell h3 {
-      font-size: 18px;
-      font-weight: 700;
-      margin-bottom: 8px;
-    }
-
-    .step-cell p {
-      margin: 0;
+    .artifact-facts li {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 11px 0;
+      border-bottom: 1px solid rgba(250, 246, 238, 0.16);
       font-size: 14px;
+      color: #E7EEF6;
+    }
+
+    .artifact-facts .mono {
+      color: var(--paper-bright);
+      font-weight: 600;
+    }
+
+    /* Tilted Desk Surface & Real A4 Sheet Preview */
+    .desk-stage {
+      background-color: var(--paper-desk);
+      background-image: repeating-linear-gradient(
+        45deg,
+        rgba(31, 58, 95, 0.035) 0,
+        rgba(31, 58, 95, 0.035) 1px,
+        transparent 1px,
+        transparent 16px
+      );
+      border: 2px solid #0E1929;
+      padding: 28px 24px;
+      box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.35);
+      position: relative;
+    }
+
+    .a4-hero-sheet {
+      background-color: var(--print-sheet);
+      border: 1.5px solid var(--ink);
+      color: var(--ink);
+      padding: 18px 18px 14px;
+      box-shadow: 10px 12px 0 rgba(20, 35, 56, 0.28);
+      transform: rotate(-1.5deg);
+      transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 240ms ease;
+      position: relative;
+    }
+
+    .desk-stage:hover .a4-hero-sheet {
+      transform: rotate(0deg) scale(1.022);
+      box-shadow: 14px 16px 0 rgba(20, 35, 56, 0.34);
+    }
+
+    .a4-mini-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 10px;
+      margin-bottom: 10px;
+      border-bottom: 1.5px solid var(--ink-navy);
+    }
+
+    .a4-mini-comp {
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink-navy);
+      letter-spacing: 0.02em;
+    }
+
+    .a4-mini-sub {
+      font-size: 11px;
+      color: var(--ink-subtle);
+    }
+
+    .a4-mini-title {
+      text-align: center;
+      margin-bottom: 10px;
+    }
+
+    .a4-mini-title strong {
+      display: block;
+      font-size: 14px;
+      letter-spacing: 0.08em;
+      color: var(--ink);
+    }
+
+    .a4-mini-title span {
+      font-size: 11.5px;
       color: var(--ink-muted);
     }
 
-    /* Dual Workspace Split (Contrasting Light Console vs Dark Kiosk) */
+    .a4-hero-table {
+      font-size: 11.5px;
+    }
+
+    .a4-hero-table thead th {
+      padding: 7px 8px;
+      font-size: 11px;
+    }
+
+    .a4-hero-table tbody td,
+    .a4-hero-table tfoot td {
+      padding: 5.5px 8px;
+    }
+
+    .a4-mini-slip {
+      margin-top: 10px;
+      padding: 8px 10px;
+      background-color: var(--paper-bright);
+      border: 1px solid var(--ink-navy);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11.5px;
+    }
+
+    /* ==========================================================================
+       BAND 2: How It Works — Vertical Ledger with Sticky Step Indicator
+       ========================================================================== */
+    .section-ledger {
+      padding: 76px 0;
+      border-bottom: 2px solid var(--ink-navy);
+    }
+
+    .workflow-split {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 36px;
+      align-items: start;
+    }
+
+    @media (min-width: 920px) {
+      .workflow-split {
+        grid-template-columns: 5fr 7fr;
+        gap: 48px;
+      }
+    }
+
+    .workflow-sticky {
+      position: static;
+    }
+
+    @media (min-width: 920px) {
+      .workflow-sticky {
+        position: sticky;
+        top: 96px;
+      }
+    }
+
+    .section-title {
+      font-size: var(--text-h2);
+      line-height: 1.12;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+
+    .section-lead {
+      font-size: 16px;
+      color: var(--ink-muted);
+      margin: 0;
+      max-width: 52ch;
+    }
+
+    .sticky-step-rail {
+      display: flex;
+      gap: 8px;
+      margin: 24px 0;
+    }
+
+    .sticky-step-pill {
+      flex: 1;
+      padding: 10px 12px;
+      border: 1.5px solid var(--ink-navy);
+      background-color: var(--paper-bright);
+      color: var(--ink-muted);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      text-align: center;
+      text-decoration: none;
+      transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+    }
+
+    .sticky-step-pill.active {
+      background-color: var(--ink-navy);
+      color: var(--paper-bright);
+      box-shadow: 3px 3px 0 var(--stamp-red);
+    }
+
+    .ledger-illustration-frame {
+      border: 1.5px solid var(--ink-navy);
+      background-color: var(--paper-bright);
+      padding: 16px;
+      box-shadow: 4px 4px 0 var(--rule);
+    }
+
+    .ledger-timeline {
+      border-left: 2px solid var(--ink-navy);
+      padding-left: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    .ledger-step-entry {
+      position: relative;
+      background-color: var(--paper-bright);
+      border: 1.5px solid var(--ink-navy);
+      padding: 24px;
+      box-shadow: var(--shadow-ink-sm);
+    }
+
+    .ledger-step-entry::before {
+      content: "";
+      position: absolute;
+      left: -32px;
+      top: 26px;
+      width: 14px;
+      height: 14px;
+      background-color: var(--stamp-red);
+      border: 2px solid var(--paper);
+      outline: 1.5px solid var(--ink-navy);
+    }
+
+    .ledger-step-head {
+      display: flex;
+      align-items: baseline;
+      gap: 14px;
+      margin-bottom: 10px;
+    }
+
+    .ledger-step-num {
+      font-family: var(--font-display);
+      font-size: 30px;
+      font-weight: 700;
+      line-height: 1;
+      color: var(--stamp-red);
+    }
+
+    .ledger-step-entry h3 {
+      font-size: 20px;
+      font-weight: 700;
+    }
+
+    .ledger-step-entry p {
+      margin: 0;
+      font-size: 15px;
+      color: var(--ink-muted);
+      line-height: 1.6;
+    }
+
+    /* ==========================================================================
+       BAND 3: Asymmetric Owner Ledger vs Worker Ticket Stub Split
+       ========================================================================== */
     .split-grid {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
-      gap: 24px;
-    }
-    .split-grid > * { min-width: 0; }
-
-    @media (min-width: 840px) {
-      .split-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      gap: 28px;
+      align-items: stretch;
     }
 
-    .role-panel {
-      background-color: var(--surface);
-      border: 1px solid var(--border-strong);
-      border-top: 4px solid var(--spruce);
-      border-radius: 16px;
-      padding: 30px;
+    @media (min-width: 860px) {
+      .split-grid {
+        grid-template-columns: 7fr 5fr;
+      }
+    }
+
+    .owner-ledger-panel {
+      background-color: var(--paper-sheet);
+      border: 2px solid var(--ink-navy);
+      box-shadow: 6px 6px 0 var(--ink-navy);
+      padding: 32px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       gap: 24px;
-      box-shadow: 0 10px 28px -18px rgba(17, 26, 24, 0.14);
     }
 
-    .role-panel.tinted {
-      background-color: var(--spruce-deep);
-      border-color: var(--spruce-deep);
-      border-top: 4px solid var(--amber-light);
-      color: #F4F7F5;
-    }
-
-    .role-panel.tinted h3 {
-      color: #FFFFFF;
-    }
-
-    .role-panel.tinted .role-desc {
-      color: #C7D6D1 !important;
-    }
-
-    .role-head {
+    .worker-stub-panel {
+      background-color: var(--ink-navy);
+      color: var(--paper-bright);
+      border: 2px solid var(--ink);
+      box-shadow: 6px 6px 0 var(--stamp-red);
+      padding: 32px;
       display: flex;
-      align-items: center;
-      gap: 13px;
-      margin-bottom: 12px;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 24px;
+      position: relative;
     }
 
-    .role-icon {
-      width: 42px;
-      height: 42px;
-      border-radius: 10px;
-      background-color: var(--spruce-soft);
-      border: 1px solid rgba(15, 82, 72, 0.2);
+    .worker-stub-panel::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -8px;
+      height: 14px;
+      background-image: radial-gradient(circle at 10px 7px, var(--paper) 5px, transparent 5.5px);
+      background-size: 20px 14px;
+      pointer-events: none;
+    }
+
+    .worker-stub-panel h3 {
+      color: var(--paper-bright);
+    }
+
+    .panel-head-row {
       display: flex;
-      align-items: center;
-      justify-content: center;
-      color: var(--spruce);
-      flex-shrink: 0;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 16px;
+      border-bottom: 1.5px solid var(--rule);
     }
 
-    .role-panel.tinted .role-icon {
-      background-color: rgba(255, 255, 255, 0.1);
-      border-color: rgba(255, 255, 255, 0.18);
-      color: var(--amber-light);
+    .worker-stub-panel .panel-head-row {
+      border-bottom-color: rgba(250, 246, 238, 0.24);
+    }
+
+    .panel-head-row h3 {
+      font-size: 22px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .role-desc {
+      margin: 0;
+      font-size: 14.5px;
+      color: var(--ink-muted);
+    }
+
+    .worker-stub-panel .role-desc {
+      color: #D2DDE9;
     }
 
     .role-list {
       list-style: none;
       padding: 0;
       margin: 18px 0 0;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
     }
 
     .role-list li {
       display: flex;
       align-items: flex-start;
-      gap: 11px;
-      font-size: 14px;
-      color: var(--ink-muted);
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px dashed var(--rule);
+      font-size: 14.5px;
+      color: var(--ink);
     }
 
-    .role-panel.tinted .role-list li {
-      color: #DCE7E3;
+    .role-list li:last-child {
+      border-bottom: none;
     }
 
-    .role-list li i, .role-list li svg {
-      color: var(--spruce);
+    .worker-stub-panel .role-list li {
+      border-bottom-color: rgba(250, 246, 238, 0.22);
+      color: #EDF2F8;
+    }
+
+    .list-marker {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--stamp-red);
       margin-top: 3px;
       flex-shrink: 0;
     }
 
-    .role-panel.tinted .role-list li i,
-    .role-panel.tinted .role-list li svg {
-      color: var(--amber-light);
+    .worker-stub-panel .list-marker {
+      color: #F6B9AE;
     }
 
-    /* Rule & Color Spec Table */
+    /* ==========================================================================
+       BAND 4: Printed Register Tables (Shifts & A4 Color Standard)
+       ========================================================================== */
     .spec-grid {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
-      gap: 24px;
-    }
-    .spec-grid > * { min-width: 0; }
-
-    @media (min-width: 860px) {
-      .spec-grid { grid-template-columns: 7fr 5fr; }
+      gap: 28px;
+      margin-top: 36px;
     }
 
-    .spec-box {
-      background-color: var(--surface);
-      border: 1px solid var(--border-strong);
-      border-radius: 14px;
+    @media (min-width: 900px) {
+      .spec-grid {
+        grid-template-columns: 7fr 5fr;
+      }
+    }
+
+    .register-box {
+      background-color: var(--print-sheet);
+      border: 2px solid var(--ink-navy);
+      box-shadow: var(--shadow-ink-sm);
       overflow: hidden;
-      min-width: 0;
     }
 
-    .spec-box-head {
-      padding: 15px 18px;
-      background-color: var(--surface-tint);
-      border-bottom: 1px solid var(--border);
+    .register-box-head {
+      padding: 13px 18px;
+      background-color: var(--paper-bright);
+      border-bottom: 2px solid var(--ink-navy);
       font-family: var(--font-display);
-      font-weight: 600;
-      font-size: 14px;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink);
       display: flex;
       align-items: center;
-      gap: 9px;
-      color: var(--ink);
-    }
-
-    .spec-box-head i, .spec-box-head svg {
-      color: var(--spruce);
+      justify-content: space-between;
+      gap: 10px;
     }
 
     .swatch-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 12px;
       padding: 12px 18px;
-      border-bottom: 1px solid var(--border);
-      font-size: 13px;
+      border-bottom: 1px solid var(--rule);
+      font-size: 13.5px;
+      color: var(--ink);
     }
-    .swatch-row:last-child { border-bottom: none; }
+
+    .swatch-row:last-child {
+      border-bottom: none;
+    }
 
     .swatch-chip {
       display: inline-block;
       width: 18px;
       height: 18px;
-      border-radius: 4px;
-      border: 1px solid rgba(17, 26, 24, 0.22);
+      border: 1.5px solid var(--ink);
       vertical-align: middle;
       margin-right: 10px;
     }
 
-    /* Footer */
+    /* ==========================================================================
+       COMPACT LEDGER FOOTER
+       ========================================================================== */
     .site-footer {
-      padding: 36px 0;
-      background-color: var(--surface);
+      padding: 34px 0 40px;
+      background-color: var(--paper-bright);
+      border-top: 4px double var(--ink-navy);
     }
 
     .footer-inner {
@@ -753,59 +896,108 @@
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
-      font-size: 13.5px;
+      gap: 18px;
+      font-size: 14px;
       color: var(--ink-muted);
+    }
+
+    .footer-stamp-group {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
     }
 
     .footer-links {
       display: flex;
       align-items: center;
+      flex-wrap: wrap;
       gap: 20px;
     }
 
     .footer-links a {
-      color: var(--spruce);
+      color: var(--ink-navy);
       font-weight: 600;
       text-decoration: none;
+      border-bottom: 1.5px solid var(--stamp-red);
+      padding-bottom: 2px;
     }
-    .footer-links a:hover { text-decoration: underline; }
 
-    @media (max-width: 820px) {
-      .nav-links { display: none; }
-      .header-actions .btn-ghost { display: none; }
+    .footer-links a:hover {
+      color: var(--stamp-red);
+    }
+
+    /* Responsive adjustments */
+    @media (max-width: 900px) {
+      .nav-links {
+        display: none;
+      }
     }
 
     @media (max-width: 600px) {
-      .container { padding: 0 16px; }
-      .header-inner { height: auto; min-height: 58px; padding: 10px 0; gap: 8px; }
-      .brand { gap: 8px; }
-      .brand-name { font-size: 17px; }
-      .header-actions { gap: 6px; }
-      .lang-toggle button { padding: 5px 8px; font-size: 11.5px; }
-      #nav-dash-btn { padding: 8px 11px; font-size: 12px; white-space: nowrap; }
-      .hero { padding: 36px 0 48px; }
-      .section { padding: 48px 0; }
-      .role-panel { padding: 22px 18px; }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      html { scroll-behavior: auto; }
-      .btn, .step-cell, .timeline-seg-shift, .timeline-seg-worked, .timeline-seg-ot { transition: none; }
+      .container {
+        padding: 0 16px;
+      }
+      .header-inner {
+        padding: 10px 0;
+        min-height: 58px;
+        gap: 8px;
+      }
+      .brand-name {
+        font-size: 18px;
+      }
+      #nav-worker-btn {
+        display: none;
+      }
+      #nav-dash-btn {
+        padding: 8px 11px;
+        font-size: 12.5px;
+      }
+      .lang-toggle button {
+        padding: 4px 8px;
+        font-size: 11.5px;
+      }
+      .hero {
+        padding: 28px 0 44px;
+      }
+      .band-navy,
+      .section-ledger {
+        padding: 48px 0;
+      }
+      .desk-stage {
+        padding: 16px 12px;
+      }
+      .a4-hero-sheet {
+        transform: none;
+        padding: 12px;
+      }
+      .owner-ledger-panel,
+      .worker-stub-panel {
+        padding: 22px 18px;
+      }
+      .ledger-timeline {
+        padding-left: 18px;
+      }
+      .ledger-step-entry {
+        padding: 18px 16px;
+      }
+      .ledger-step-entry::before {
+        left: -26px;
+      }
     }
   </style>
 </head>
-<body>
+<body class="ledger-ruled">
 
   <!-- HEADER -->
   <header class="site-header">
     <div class="container header-inner">
       <a href="landing.html" class="brand">
-        <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-          <rect x="2" y="2" width="28" height="28" rx="7" fill="#0F5248"/>
-          <path d="M9.5 9V23M22.5 9V23M9.5 16H22.5" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"/>
-          <circle cx="22.5" cy="9.5" r="2.4" fill="#F59E0B"/>
-        </svg>
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path d="M6 5V19M18 5V19M6 12H18" stroke="#FAF6EE" stroke-width="2.6" stroke-linecap="square"/>
+          </svg>
+        </span>
         <span class="brand-name" id="txt-brand-name">Haaziri</span>
       </a>
 
@@ -817,11 +1009,10 @@
 
       <div class="header-actions">
         <div class="lang-toggle" role="group" aria-label="Language">
-          <button id="btn-lang-en" class="active" onclick="setLang('en')">English</button>
-          <button id="btn-lang-hi" onclick="setLang('hi')">हिंदी</button>
+          <button type="button" id="btn-lang-en" class="active" onclick="setLang('en')">English</button>
+          <button type="button" id="btn-lang-hi" onclick="setLang('hi')">हिंदी</button>
         </div>
         <a href="worker.html" class="btn btn-ghost" id="nav-worker-btn">
-          <i data-lucide="smartphone" width="16" height="16"></i>
           <span id="txt-nav-worker">Worker screen</span>
         </a>
         <a href="dashboard.html" class="btn btn-primary" id="nav-dash-btn">
@@ -831,38 +1022,69 @@
     </div>
   </header>
 
-  <!-- HERO -->
   <main>
-    <section class="hero">
+    <!-- HERO: ASYMMETRIC REGISTER SPREAD -->
+    <section class="hero ledger-margin-strip">
       <div class="container hero-grid">
         <div>
+          <div class="hero-register-tag">
+            <span>REGISTER NO. 01</span>
+            <span class="stamp stamp-red" id="hero-tag-stamp">A4 PAYROLL</span>
+          </div>
           <h1 class="hero-title" id="hero-title">Turn raw punch logs into exact A4 salary sheets.</h1>
           <p class="hero-copy" id="hero-copy">
             Upload a biometric PDF or paste entry and exit times. Haaziri assigns shifts, deducts food breaks, adjusts late arrivals, and prepares print-ready monthly sheets for every worker.
           </p>
           <div class="hero-cta-row">
-            <a href="dashboard.html" class="btn btn-primary">
-              <i data-lucide="file-spreadsheet" width="16" height="16"></i>
+            <a href="dashboard.html" class="btn btn-vermilion">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <rect x="4" y="3" width="16" height="18" stroke="currentColor" stroke-width="2"/>
+                <path d="M8 8H16M8 12H16M8 16H13" stroke="currentColor" stroke-width="2"/>
+              </svg>
               <span id="btn-hero-open">Open payroll workspace</span>
             </a>
             <a href="worker.html" class="btn btn-secondary">
-              <i data-lucide="qr-code" width="16" height="16"></i>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <rect x="7" y="2" width="10" height="20" stroke="currentColor" stroke-width="2"/>
+                <path d="M10 18H14" stroke="currentColor" stroke-width="2"/>
+              </svg>
               <span id="btn-hero-worker">Try worker punch screen</span>
             </a>
           </div>
+
+          <div class="hero-ink-diagram">
+            <svg width="56" height="44" viewBox="0 0 56 44" fill="none" aria-hidden="true" style="flex-shrink:0;">
+              <rect x="2" y="4" width="32" height="36" stroke="#1F3A5F" stroke-width="1.75"/>
+              <line x1="8" y1="4" x2="8" y2="40" stroke="#C8412B" stroke-width="1.25"/>
+              <line x1="12" y1="13" x2="28" y2="13" stroke="#1F3A5F" stroke-width="1.5"/>
+              <line x1="12" y1="20" x2="28" y2="20" stroke="#1F3A5F" stroke-width="1.5"/>
+              <line x1="12" y1="27" x2="24" y2="27" stroke="#1F3A5F" stroke-width="1.5"/>
+              <rect x="30" y="20" width="22" height="14" fill="#FAF6EE" stroke="#C8412B" stroke-width="1.75" transform="rotate(-8 30 20)"/>
+              <line x1="34" y1="26" x2="47" y2="24" stroke="#C8412B" stroke-width="1.75"/>
+            </svg>
+            <p id="hero-register-note">
+              Built for factories and workshops: 30-minute meal break, 10-minute grace buffer, Sunday 100% OT, and isolated company workspaces.
+            </p>
+          </div>
         </div>
 
-        <!-- Interactive Live Timecard Calculator Specimen -->
+        <!-- LIVE INTERACTIVE REGISTER CALCULATOR -->
         <div class="ledger-specimen" aria-label="Interactive attendance calculation preview">
           <div class="specimen-toolbar">
             <div class="specimen-title">
-              <i data-lucide="calculator" width="16" height="16"></i>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <rect x="4" y="3" width="16" height="18" stroke="currentColor" stroke-width="2"/>
+                <line x1="8" y1="8" x2="16" y2="8" stroke="currentColor" stroke-width="2"/>
+                <line x1="8" y1="13" x2="10" y2="13" stroke="currentColor" stroke-width="2"/>
+                <line x1="14" y1="13" x2="16" y2="13" stroke="currentColor" stroke-width="2"/>
+                <line x1="8" y1="17" x2="16" y2="17" stroke="currentColor" stroke-width="2"/>
+              </svg>
               <span id="spec-title">Live rule calculator</span>
             </div>
             <div class="scenario-tabs">
-              <button class="scenario-tab active" data-preset="late" onclick="applyPreset('late', this)" id="tab-late">Late entry (15m)</button>
-              <button class="scenario-tab" data-preset="short" onclick="applyPreset('short', this)" id="tab-short">Short shift</button>
-              <button class="scenario-tab" data-preset="sunday" onclick="applyPreset('sunday', this)" id="tab-sunday">Sunday duty</button>
+              <button type="button" class="scenario-tab active" data-preset="late" onclick="applyPreset('late', this)" id="tab-late">Late entry (15m)</button>
+              <button type="button" class="scenario-tab" data-preset="short" onclick="applyPreset('short', this)" id="tab-short">Short shift</button>
+              <button type="button" class="scenario-tab" data-preset="sunday" onclick="applyPreset('sunday', this)" id="tab-sunday">Sunday duty</button>
             </div>
           </div>
 
@@ -885,31 +1107,42 @@
             </div>
           </div>
 
-          <!-- Interactive Shift Timeline Visualizer -->
-          <div class="timeline-viz" aria-hidden="true">
+          <!-- 24-Hour Timeline Strip & Dynamic Rubber Stamp -->
+          <div class="timeline-viz">
             <div class="timeline-head">
-              <span class="mono" id="viz-shift-span">Shift 8:30a-5p</span>
+              <div class="timeline-meta-left">
+                <span class="mono" style="font-size:13px; font-weight:700; color:var(--ink-navy);" id="viz-shift-span">Shift 8:30a-5p</span>
+                <span class="stamp stamp-navy stamp-thud" id="hero-stamp">PRESENT · OT</span>
+              </div>
               <div class="timeline-badges">
                 <span class="timeline-pill" id="viz-net-pill">Net 8:15</span>
-                <span class="timeline-pill ot-pos" id="viz-ot-pill">OT 0:30</span>
+                <span class="timeline-pill ot-pos" id="viz-ot-pill">OT +0:30</span>
               </div>
             </div>
-            <div class="timeline-track">
-              <div class="timeline-seg-shift" id="viz-bar-shift" style="left:35%; width:35%;"></div>
-              <div class="timeline-seg-worked" id="viz-bar-worked" style="left:36%; width:34%;"></div>
-              <div class="timeline-seg-ot" id="viz-bar-ot" style="left:70%; width:3%;"></div>
+            <div class="timeline-24h" aria-hidden="true">
+              <div class="timeline-track">
+                <div class="timeline-seg-shift" id="viz-bar-shift" style="left:35.4%; width:35.4%;"></div>
+                <div class="timeline-seg-worked" id="viz-bar-worked" style="left:36.5%; width:35.4%;"></div>
+                <div class="timeline-seg-break" id="viz-bar-break" style="left:53.5%;"></div>
+                <div class="timeline-seg-ot" id="viz-bar-ot" style="left:71.9%; width:2.1%;"></div>
+              </div>
+              <div class="timeline-scale">
+                <span>00:00</span>
+                <span>06:00</span>
+                <span>12:00</span>
+                <span>18:00</span>
+                <span>24:00</span>
+              </div>
             </div>
-            <div class="timeline-scale">
-              <span>00:00</span>
-              <span>06:00</span>
-              <span>12:00</span>
-              <span>18:00</span>
-              <span>24:00</span>
+            <div class="timeline-legend-inline" aria-hidden="true">
+              <span><i class="tl-key-dot" style="background:rgba(31,58,95,0.16);"></i> <span id="tl-k-shift">Assigned shift</span></span>
+              <span><i class="tl-key-dot" style="background:var(--ink-navy);"></i> <span id="tl-k-work">Regular hours</span></span>
+              <span><i class="tl-key-dot" style="background:var(--stamp-red);"></i> <span id="tl-k-ot">30m break / OT</span></span>
             </div>
           </div>
 
-          <div style="overflow-x: auto;">
-            <table class="specimen-table">
+          <div class="specimen-table-wrap">
+            <table class="sheet-table">
               <thead>
                 <tr>
                   <th id="th-spec-date">Date</th>
@@ -932,88 +1165,249 @@
           </div>
 
           <div class="specimen-note">
-            <i data-lucide="info" width="16" height="16" style="flex-shrink:0; margin-top:2px; color:#0F5248;"></i>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="flex-shrink:0; margin-top:2px; color:#C8412B;">
+              <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/>
+              <path d="M12 10V16M12 7.5V8" stroke="currentColor" stroke-width="2" stroke-linecap="square"/>
+            </svg>
             <span id="specimen-explanation">Entered 15 minutes late (beyond 10-minute grace buffer). Expected shift end pushed to 17:15; exiting at 17:45 yields 0:30 overtime after the 30-minute break.</span>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- HOW IT WORKS (Genuine 3-step sequence) -->
-    <section class="section" id="workflow">
-      <div class="container">
-        <div class="section-header">
-          <h2 class="section-title" id="wf-title">How monthly payroll runs</h2>
-          <p class="section-lead" id="wf-lead">From raw gate logs or phone check-ins to printed A4 registers in three steps.</p>
+    <!-- FULL-BLEED INK-NAVY BAND: HERO ARTIFACT A4 SHEET ON DESK -->
+    <section class="band-navy" aria-labelledby="a4-showcase-title">
+      <div class="container artifact-grid">
+        <div>
+          <span class="oversized-num">A4</span>
+          <h2 class="section-title" id="a4-showcase-title">One color-coded A4 sheet per worker, ready to sign and file.</h2>
+          <p class="artifact-lead" id="a4-showcase-copy">
+            Accountants do not debug Excel formulas on payday. Every worker receives one portrait A4 page with shift matches, Sundays, marked holidays, missing punches, and net salary already printed.
+          </p>
+          <ul class="artifact-facts">
+            <li><span id="af-1-lbl">Meal break deduction</span><span class="mono" id="af-1-val">30 min automatic</span></li>
+            <li><span id="af-2-lbl">Late entry grace buffer</span><span class="mono" id="af-2-val">10 min configurable</span></li>
+            <li><span id="af-3-lbl">Night shift boundary</span><span class="mono" id="af-3-val">+1d (next day)</span></li>
+          </ul>
+          <a href="dashboard.html" class="btn btn-light">
+            <span id="a4-showcase-cta">Inspect live A4 generator</span>
+          </a>
         </div>
 
-        <div class="steps-grid">
-          <div class="step-cell">
-            <div class="step-top">
-              <div class="step-num">1</div>
-              <i data-lucide="file-up" width="20" height="20" class="step-icon"></i>
+        <div class="desk-stage">
+          <div class="a4-hero-sheet">
+            <div class="a4-mini-head">
+              <div>
+                <div class="a4-mini-comp">APEX PRECISION ENGINEERING WORKS</div>
+                <div class="a4-mini-sub">Okhla Industrial Area Phase-III, New Delhi</div>
+              </div>
+              <span class="stamp stamp-red" id="a4-preview-stamp">VERIFIED A4</span>
             </div>
-            <h3 id="s1-title">Upload logs or collect punches</h3>
-            <p id="s1-copy">Drop in a monthly biometric PDF, paste plain text lines, or let workers punch in directly on their own phones.</p>
-          </div>
-          <div class="step-cell">
-            <div class="step-top">
-              <div class="step-num">2</div>
-              <i data-lucide="sliders-horizontal" width="20" height="20" class="step-icon"></i>
+
+            <div class="a4-mini-title">
+              <strong>ATTENDANCE SHEET</strong>
+              <span>Name: Ramesh Kumar &nbsp;|&nbsp; Month: October 2026 &nbsp;|&nbsp; Total OT: 11:30 hrs</span>
             </div>
-            <h3 id="s2-title">Apply your factory rules</h3>
-            <p id="s2-copy">Haaziri matches the nearest shift, deducts your meal break, applies grace buffers, and separates regular days from Sundays and holidays.</p>
-          </div>
-          <div class="step-cell">
-            <div class="step-top">
-              <div class="step-num">3</div>
-              <i data-lucide="printer" width="20" height="20" class="step-icon"></i>
+
+            <div style="overflow-x:auto;">
+              <table class="sheet-table a4-hero-table">
+                <thead>
+                  <tr>
+                    <th style="text-align:center;">S.No</th>
+                    <th>Date</th>
+                    <th style="text-align:center;">Entry</th>
+                    <th style="text-align:center;">Exit</th>
+                    <th style="text-align:center;">Shift</th>
+                    <th style="text-align:right;">OT (h:mm)</th>
+                  </tr>
+                </thead>
+                <tbody class="mono">
+                  <tr class="row-regular">
+                    <td style="text-align:center;">1</td>
+                    <td>01-10-2026 (Thu)</td>
+                    <td style="text-align:center;">08:15</td>
+                    <td style="text-align:center;">17:00</td>
+                    <td style="text-align:center;">8:30a-5p</td>
+                    <td style="text-align:right;">0:00</td>
+                  </tr>
+                  <tr class="row-holiday">
+                    <td style="text-align:center;">2</td>
+                    <td style="font-weight:600;">02-10-2026 (Fri) - Marked</td>
+                    <td style="text-align:center;">08:30</td>
+                    <td style="text-align:center;">17:00</td>
+                    <td style="text-align:center;">8:30a-5p</td>
+                    <td style="text-align:right;">8:00</td>
+                  </tr>
+                  <tr class="row-sunday">
+                    <td style="text-align:center;">3</td>
+                    <td style="font-weight:600;">04-10-2026 (Sun) - Sunday</td>
+                    <td style="text-align:center;">09:00</td>
+                    <td style="text-align:center;">15:30</td>
+                    <td style="text-align:center;">8:30a-5p</td>
+                    <td style="text-align:right;">6:00</td>
+                  </tr>
+                  <tr class="row-regular">
+                    <td style="text-align:center;">4</td>
+                    <td>05-10-2026 (Mon)</td>
+                    <td style="text-align:center;">08:30</td>
+                    <td style="text-align:center;">14:00</td>
+                    <td style="text-align:center;">8:30a-5p</td>
+                    <td class="neg-ot" style="text-align:right;">-3:00</td>
+                  </tr>
+                  <tr class="row-regular">
+                    <td style="text-align:center;">5</td>
+                    <td>06-10-2026 (Tue)</td>
+                    <td style="text-align:center;">08:45</td>
+                    <td style="text-align:center;">17:45</td>
+                    <td style="text-align:center;">8:30a-5p</td>
+                    <td style="text-align:right;">0:30</td>
+                  </tr>
+                  <tr class="row-missing">
+                    <td style="text-align:center;">6</td>
+                    <td>07-10-2026 (Wed)</td>
+                    <td style="text-align:center;">08:30</td>
+                    <td style="text-align:center;">—</td>
+                    <td style="text-align:center;">8:30a-5p</td>
+                    <td style="text-align:right;">—</td>
+                  </tr>
+                </tbody>
+                <tfoot>
+                  <tr class="row-total mono">
+                    <td colspan="5" style="text-align:right;">Total OT</td>
+                    <td style="text-align:right;">11:30</td>
+                  </tr>
+                </tfoot>
+              </table>
             </div>
-            <h3 id="s3-title">Export A4 attendance sheets</h3>
-            <p id="s3-copy">Generate one color-coded A4 portrait page per employee complete with total overtime hours, legend, and net payable salary.</p>
+
+            <div class="a4-mini-slip mono">
+              <span>Regular days: 4 &nbsp;|&nbsp; Base ₹2,800 + OT ₹1,006</span>
+              <strong>Net Payable: ₹3,806.25</strong>
+            </div>
           </div>
         </div>
       </div>
     </section>
 
+    <!-- HOW IT WORKS: VERTICAL LEDGER WITH STICKY STEP INDICATOR -->
+    <section class="section-ledger ledger-margin-strip" id="workflow">
+      <div class="container workflow-split">
+        <div class="workflow-sticky">
+          <h2 class="section-title" id="wf-title">How monthly payroll runs</h2>
+          <p class="section-lead" id="wf-lead">From raw gate logs or phone check-ins to printed A4 registers in three steps.</p>
+
+          <div class="sticky-step-rail" aria-label="Workflow steps">
+            <a href="#ledger-step-1" class="sticky-step-pill active" data-step-pill="1">01</a>
+            <a href="#ledger-step-2" class="sticky-step-pill" data-step-pill="2">02</a>
+            <a href="#ledger-step-3" class="sticky-step-pill" data-step-pill="3">03</a>
+          </div>
+
+          <div class="ledger-illustration-frame" aria-hidden="true">
+            <svg viewBox="0 0 360 118" width="100%" fill="none">
+              <!-- Biometric / QR Punch Card -> Shift Engine -> A4 Sheet -->
+              <rect x="8" y="16" width="84" height="86" stroke="#1F3A5F" stroke-width="1.75" fill="#FCF9F3"/>
+              <line x1="8" y1="34" x2="92" y2="34" stroke="#1F3A5F" stroke-width="1.5"/>
+              <rect x="20" y="46" width="22" height="22" stroke="#1F3A5F" stroke-width="1.5"/>
+              <rect x="26" y="52" width="10" height="10" fill="#C8412B"/>
+              <line x1="50" y1="50" x2="80" y2="50" stroke="#1F3A5F" stroke-width="1.5"/>
+              <line x1="50" y1="60" x2="76" y2="60" stroke="#1F3A5F" stroke-width="1.5"/>
+              <line x1="20" y1="84" x2="80" y2="84" stroke="#C8412B" stroke-width="1.5" stroke-dasharray="4 3"/>
+
+              <path d="M98 59H130" stroke="#C8412B" stroke-width="2"/>
+              <path d="M124 53L131 59L124 65" stroke="#C8412B" stroke-width="2"/>
+
+              <rect x="136" y="24" width="88" height="70" stroke="#1F3A5F" stroke-width="1.75" fill="#1F3A5F"/>
+              <rect x="148" y="42" width="64" height="10" fill="#FAF6EE" fill-opacity="0.22"/>
+              <rect x="148" y="42" width="44" height="10" fill="#FAF6EE"/>
+              <rect x="194" y="42" width="16" height="10" fill="#C8412B"/>
+              <line x1="148" y1="68" x2="212" y2="68" stroke="#FAF6EE" stroke-width="1.5" stroke-dasharray="3 3"/>
+              <line x1="148" y1="78" x2="196" y2="78" stroke="#FAF6EE" stroke-width="1.5"/>
+
+              <path d="M230 59H262" stroke="#C8412B" stroke-width="2"/>
+              <path d="M256 53L263 59L256 65" stroke="#C8412B" stroke-width="2"/>
+
+              <rect x="268" y="12" width="82" height="94" stroke="#1F3A5F" stroke-width="1.75" fill="#FFFFFF"/>
+              <rect x="268" y="12" width="82" height="16" fill="#1F3A5F"/>
+              <rect x="276" y="36" width="66" height="10" fill="#FADBD8"/>
+              <rect x="276" y="50" width="66" height="10" fill="#D6EAF8"/>
+              <rect x="276" y="64" width="66" height="10" fill="#FFF2CC"/>
+              <rect x="276" y="82" width="66" height="12" fill="#E8E8E8"/>
+            </svg>
+          </div>
+        </div>
+
+        <div class="ledger-timeline">
+          <article class="ledger-step-entry" id="ledger-step-1" data-step="1">
+            <div class="ledger-step-head">
+              <span class="ledger-step-num">01</span>
+              <h3 id="s1-title">Upload logs or collect punches</h3>
+            </div>
+            <p id="s1-copy">Drop in a monthly biometric PDF, paste plain text lines, or let workers punch in directly on their own phones.</p>
+          </article>
+
+          <article class="ledger-step-entry" id="ledger-step-2" data-step="2">
+            <div class="ledger-step-head">
+              <span class="ledger-step-num">02</span>
+              <h3 id="s2-title">Apply your factory rules</h3>
+            </div>
+            <p id="s2-copy">Haaziri matches the nearest shift, deducts your meal break, applies grace buffers, and separates regular days from Sundays and holidays.</p>
+          </article>
+
+          <article class="ledger-step-entry" id="ledger-step-3" data-step="3">
+            <div class="ledger-step-head">
+              <span class="ledger-step-num">03</span>
+              <h3 id="s3-title">Export A4 attendance sheets</h3>
+            </div>
+            <p id="s3-copy">Generate one color-coded A4 portrait page per employee complete with total overtime hours, legend, and net payable salary.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
     <!-- OWNER VS WORKER WORKSPACES -->
-    <section class="section" id="workspaces">
+    <section class="section-ledger ledger-ruled-bright" id="workspaces">
       <div class="container">
-        <div class="section-header">
+        <div style="max-width:60ch; margin-bottom:36px;">
           <h2 class="section-title" id="ws-title">Private workspaces for every business</h2>
           <p class="section-lead" id="ws-lead">Each company operates inside its own isolated workspace code, like a classroom. No owner can see another business's staff, shift policies, or pay.</p>
         </div>
 
         <div class="split-grid">
-          <!-- Owner Panel -->
-          <div class="role-panel">
+          <!-- Owner Ledger Desk -->
+          <div class="owner-ledger-panel">
             <div>
-              <div class="role-head">
-                <div class="role-icon">
-                  <i data-lucide="building-2" width="20" height="20"></i>
-                </div>
+              <div class="panel-head-row">
                 <div>
                   <h3 id="own-title">Owner payroll console</h3>
+                  <p class="role-desc" id="own-desc">
+                    Configure shifts, overtime formulas, holidays, and company branding without writing formulas in spreadsheets.
+                  </p>
                 </div>
+                <svg width="52" height="52" viewBox="0 0 52 52" fill="none" aria-hidden="true" style="flex-shrink:0;">
+                  <rect x="4" y="6" width="44" height="40" stroke="#1F3A5F" stroke-width="1.75" fill="#FAF6EE"/>
+                  <line x1="12" y1="6" x2="12" y2="46" stroke="#C8412B" stroke-width="1.25"/>
+                  <line x1="17" y1="16" x2="40" y2="16" stroke="#1F3A5F" stroke-width="1.75"/>
+                  <line x1="17" y1="24" x2="40" y2="24" stroke="#1F3A5F" stroke-width="1.5"/>
+                  <line x1="17" y1="32" x2="34" y2="32" stroke="#1F3A5F" stroke-width="1.5"/>
+                  <rect x="33" y="28" width="11" height="11" stroke="#C8412B" stroke-width="1.5" fill="#FFFFFF"/>
+                </svg>
               </div>
-              <p class="role-desc" style="font-size: 14.5px; color: var(--ink-muted); margin: 0;" id="own-desc">
-                Configure shifts, overtime formulas, holidays, and company branding without writing formulas in spreadsheets.
-              </p>
+
               <ul class="role-list">
                 <li>
-                  <i data-lucide="sliders-horizontal" width="16" height="16"></i>
+                  <span class="list-marker">01</span>
                   <span id="own-l1">Add or edit custom shifts, meal breaks, and grace buffer minutes.</span>
                 </li>
                 <li>
-                  <i data-lucide="file-up" width="16" height="16"></i>
+                  <span class="list-marker">02</span>
                   <span id="own-l2">Parse multi-employee PDF exports or copy-pasted text automatically.</span>
                 </li>
                 <li>
-                  <i data-lucide="printer" width="16" height="16"></i>
+                  <span class="list-marker">03</span>
                   <span id="own-l3">Download A4 portrait PDFs stamped with your company name and logo.</span>
                 </li>
                 <li>
-                  <i data-lucide="lock" width="16" height="16"></i>
+                  <span class="list-marker">04</span>
                   <span id="own-l4">Only the owner can inspect past attendance history, monthly sheets, and salary slips.</span>
                 </li>
               </ul>
@@ -1023,35 +1417,39 @@
             </div>
           </div>
 
-          <!-- Worker Panel -->
-          <div class="role-panel tinted" id="worker-portal">
+          <!-- Worker Gate Ticket Stub -->
+          <div class="worker-stub-panel" id="worker-portal">
             <div>
-              <div class="role-head">
-                <div class="role-icon">
-                  <i data-lucide="map-pin-check" width="20" height="20"></i>
-                </div>
+              <div class="panel-head-row">
                 <div>
                   <h3 id="wrk-title">Worker gate punch screen</h3>
+                  <p class="role-desc" id="wrk-desc">
+                    Built for shop-floor phones in bright daylight, with Hindi labels, large touch targets, and spoken confirmation.
+                  </p>
                 </div>
+                <svg width="48" height="48" viewBox="0 0 48 48" fill="none" aria-hidden="true" style="flex-shrink:0;">
+                  <rect x="12" y="4" width="24" height="40" stroke="#FAF6EE" stroke-width="1.75"/>
+                  <rect x="16" y="10" width="16" height="16" stroke="#FAF6EE" stroke-width="1.4"/>
+                  <circle cx="24" cy="18" r="3" stroke="#F9E4DF" stroke-width="1.75"/>
+                  <rect x="16" y="31" width="16" height="7" fill="#C8412B"/>
+                </svg>
               </div>
-              <p class="role-desc" style="font-size: 14.5px; margin: 0;" id="wrk-desc">
-                Built for shop-floor phones in bright daylight, with Hindi labels, large touch targets, and spoken confirmation.
-              </p>
+
               <ul class="role-list">
                 <li>
-                  <i data-lucide="qr-code" width="16" height="16"></i>
+                  <span class="list-marker">QR</span>
                   <span id="wrk-l1">Workers scan your gate QR signboard or enter the company code to join.</span>
                 </li>
                 <li>
-                  <i data-lucide="radar" width="16" height="16"></i>
+                  <span class="list-marker">GPS</span>
                   <span id="wrk-l2">GPS boundary check ensures punches only record within your factory radius.</span>
                 </li>
                 <li>
-                  <i data-lucide="volume-2" width="16" height="16"></i>
+                  <span class="list-marker">HI</span>
                   <span id="wrk-l3">Speaks attendance confirmation aloud in Hindi so anyone can verify a punch.</span>
                 </li>
                 <li>
-                  <i data-lucide="eye-off" width="16" height="16"></i>
+                  <span class="list-marker">PIN</span>
                   <span id="wrk-l4">Workers can only punch in or out — past attendance records remain hidden from workers.</span>
                 </li>
               </ul>
@@ -1064,22 +1462,22 @@
       </div>
     </section>
 
-    <!-- DEFAULT SHIFT & COLOR KEY REFERENCE -->
-    <section class="section" id="rules">
+    <!-- PRINTED REGISTER TABLES: SHIFTS & A4 COLOR STANDARD -->
+    <section class="section-ledger" id="rules">
       <div class="container">
-        <div class="section-header">
+        <div style="max-width:60ch;">
           <h2 class="section-title" id="rule-title">Built-in factory shift and A4 color rules</h2>
           <p class="section-lead" id="rule-lead">Starts pre-configured with six standard day and night shifts, adjustable anytime inside your company settings.</p>
         </div>
 
         <div class="spec-grid">
-          <div class="spec-box">
-            <div class="spec-box-head">
-              <i data-lucide="clock" width="16" height="16"></i>
+          <div class="register-box">
+            <div class="register-box-head">
               <span id="box-shifts-title">Default shift schedule (30-min food break deducted)</span>
+              <span class="stamp stamp-navy" style="transform:none; font-size:10.5px;">6 SHIFTS</span>
             </div>
             <div style="overflow-x:auto;">
-              <table class="specimen-table">
+              <table class="sheet-table">
                 <thead>
                   <tr>
                     <th id="th-def-shift">Shift code</th>
@@ -1089,46 +1487,46 @@
                   </tr>
                 </thead>
                 <tbody class="mono">
-                  <tr><td>6a-2p</td><td>06:00 - 14:00</td><td>8:00</td><td>7:30</td></tr>
-                  <tr><td>8:30a-5p</td><td>08:30 - 17:00</td><td>8:30</td><td>8:00</td></tr>
-                  <tr><td>9a-6p</td><td>09:00 - 18:00</td><td>9:00</td><td>8:30</td></tr>
-                  <tr><td>7p-3:30a</td><td>19:00 - 03:30 (+1d)</td><td>8:30</td><td>8:00</td></tr>
-                  <tr><td>7:30p-4:30a</td><td>19:30 - 04:30 (+1d)</td><td>9:00</td><td>8:30</td></tr>
-                  <tr><td>8p-5:30a</td><td>20:00 - 05:30 (+1d)</td><td>9:30</td><td>9:00</td></tr>
+                  <tr><td><strong>6a-2p</strong></td><td>06:00 - 14:00</td><td>8:00</td><td>7:30</td></tr>
+                  <tr><td><strong>8:30a-5p</strong></td><td>08:30 - 17:00</td><td>8:30</td><td>8:00</td></tr>
+                  <tr><td><strong>9a-6p</strong></td><td>09:00 - 18:00</td><td>9:00</td><td>8:30</td></tr>
+                  <tr><td><strong>7p-3:30a</strong></td><td>19:00 - 03:30 (+1d)</td><td>8:30</td><td>8:00</td></tr>
+                  <tr><td><strong>7:30p-4:30a</strong></td><td>19:30 - 04:30 (+1d)</td><td>9:00</td><td>8:30</td></tr>
+                  <tr><td><strong>8p-5:30a</strong></td><td>20:00 - 05:30 (+1d)</td><td>9:30</td><td>9:00</td></tr>
                 </tbody>
               </table>
             </div>
           </div>
 
-          <div class="spec-box">
-            <div class="spec-box-head">
-              <i data-lucide="palette" width="16" height="16"></i>
+          <div class="register-box">
+            <div class="register-box-head">
               <span id="box-colors-title">A4 sheet row color standard</span>
+              <span class="stamp stamp-red" style="transform:none; font-size:10.5px;">PRINT SPEC</span>
             </div>
             <div>
               <div class="swatch-row">
                 <span><span class="swatch-chip" style="background-color:#1F3A5F;"></span><span id="sw-hdr">Table column header</span></span>
-                <span class="mono" style="color:var(--ink-subtle);">#1F3A5F</span>
+                <span class="mono" style="color:var(--ink-navy); font-weight:600;">#1F3A5F</span>
               </div>
               <div class="swatch-row" style="background-color: #FADBD8;">
                 <span><span class="swatch-chip" style="background-color:#FADBD8;"></span><span id="sw-sun">Sunday (100% positive OT)</span></span>
-                <span class="mono">#FADBD8</span>
+                <span class="mono" style="font-weight:600;">#FADBD8</span>
               </div>
               <div class="swatch-row" style="background-color: #D6EAF8;">
                 <span><span class="swatch-chip" style="background-color:#D6EAF8;"></span><span id="sw-hol">Marked holiday (100% OT)</span></span>
-                <span class="mono">#D6EAF8</span>
+                <span class="mono" style="font-weight:600;">#D6EAF8</span>
               </div>
               <div class="swatch-row" style="background-color: #FFF2CC;">
                 <span><span class="swatch-chip" style="background-color:#FFF2CC;"></span><span id="sw-miss">Missing entry or exit punch</span></span>
-                <span class="mono">#FFF2CC</span>
+                <span class="mono" style="font-weight:600;">#FFF2CC</span>
               </div>
               <div class="swatch-row" style="background-color: #E8E8E8;">
                 <span><span class="swatch-chip" style="background-color:#E8E8E8;"></span><span id="sw-tot">Monthly Total OT footer</span></span>
-                <span class="mono">#E8E8E8</span>
+                <span class="mono" style="font-weight:600;">#E8E8E8</span>
               </div>
               <div class="swatch-row">
                 <span><span class="mono" style="color:#DC2626; font-weight:700; margin-right:8px;">-1:30</span><span id="sw-neg">Incomplete shift (&lt;8:00 net)</span></span>
-                <span class="mono" style="color:#DC2626;">#DC2626</span>
+                <span class="mono" style="color:#DC2626; font-weight:700;">#DC2626</span>
               </div>
             </div>
           </div>
@@ -1137,11 +1535,11 @@
     </section>
   </main>
 
-  <!-- FOOTER -->
+  <!-- COMPACT LEDGER FOOTER -->
   <footer class="site-footer">
     <div class="container footer-inner">
-      <div style="display:flex; align-items:center; gap:10px;">
-        <strong style="color:var(--ink); font-family:var(--font-display);" id="ft-brand">Haaziri</strong>
+      <div class="footer-stamp-group">
+        <span class="stamp stamp-red" id="ft-brand">Haaziri</span>
         <span id="ft-desc">Attendance register and payroll calculation platform.</span>
       </div>
       <div class="footer-links">
@@ -1152,8 +1550,6 @@
   </footer>
 
   <script>
-    lucide.createIcons();
-
     let lang = 'en';
 
     const SHIFTS = [
@@ -1188,6 +1584,33 @@
       recalcHero();
     }
 
+    function updateHeroStamp(otM, dayType) {
+      const stampEl = document.getElementById('hero-stamp');
+      if (!stampEl) return;
+      let text = '';
+      let cls = 'stamp stamp-thud ';
+      if (dayType === 'sunday') {
+        text = lang === 'hi' ? 'रविवार 100% OT' : 'SUNDAY 100% OT';
+        cls += 'stamp-sunday';
+      } else if (dayType === 'holiday') {
+        text = lang === 'hi' ? 'अवकाश 100% OT' : 'HOLIDAY 100% OT';
+        cls += 'stamp-holiday';
+      } else if (otM < 0) {
+        text = lang === 'hi' ? 'अधूरी शिफ्ट' : 'INCOMPLETE';
+        cls += 'stamp-red';
+      } else if (otM > 0) {
+        text = lang === 'hi' ? 'उपस्थित + OT' : 'PRESENT + OT';
+        cls += 'stamp-green';
+      } else {
+        text = lang === 'hi' ? 'उपस्थित' : 'PRESENT';
+        cls += 'stamp-navy';
+      }
+      stampEl.className = 'stamp';
+      void stampEl.offsetWidth;
+      stampEl.className = cls;
+      stampEl.textContent = text;
+    }
+
     function updateTimelineViz(entryM, exitM, best, netM, otM, dayType) {
       const clampPct = (m) => Math.max(0, Math.min(100, (m / 1440) * 100));
       const shiftStartPct = clampPct(best.start);
@@ -1197,6 +1620,7 @@
 
       const barShift = document.getElementById('viz-bar-shift');
       const barWorked = document.getElementById('viz-bar-worked');
+      const barBreak = document.getElementById('viz-bar-break');
       const barOt = document.getElementById('viz-bar-ot');
 
       if (barShift) {
@@ -1210,7 +1634,12 @@
           : workEndPct;
         barWorked.style.left = workStartPct.toFixed(1) + '%';
         barWorked.style.width = Math.max(2, coreEnd - workStartPct).toFixed(1) + '%';
-        barWorked.style.backgroundColor = otM < 0 ? '#C81E1E' : '#0F5248';
+        barWorked.style.backgroundColor = otM < 0 ? '#DC2626' : '#1F3A5F';
+      }
+
+      if (barBreak) {
+        const midPct = (workStartPct + workEndPct) / 2;
+        barBreak.style.left = midPct.toFixed(1) + '%';
       }
 
       if (barOt) {
@@ -1218,7 +1647,7 @@
           const otStart = dayType === 'regular'
             ? clampPct(Math.min(1440, exitM - otM))
             : workStartPct;
-          const otW = Math.max(1.5, workEndPct - otStart);
+          const otW = Math.max(1.8, workEndPct - otStart);
           barOt.style.display = 'block';
           barOt.style.left = otStart.toFixed(1) + '%';
           barOt.style.width = otW.toFixed(1) + '%';
@@ -1242,6 +1671,7 @@
         otPill.textContent = `OT ${f}`;
         otPill.className = 'timeline-pill ' + (neg ? 'ot-neg' : 'ot-pos');
       }
+      updateHeroStamp(otM, dayType);
     }
 
     function recalcHero() {
@@ -1320,11 +1750,27 @@
       const formatted = `${neg ? '-' : ''}${Math.floor(absM / 60)}:${String(absM % 60).padStart(2, '0')}`;
       const otCell = document.getElementById('td-ot');
       otCell.textContent = formatted;
-      otCell.style.color = neg ? '#DC2626' : '#111A18';
+      otCell.style.color = neg ? '#DC2626' : '#142338';
 
       document.getElementById('specimen-explanation').textContent = lang === 'hi' ? msgHi : msgEn;
       updateTimelineViz(entryM, exitM, best, netM, otM, dayType);
     }
+
+    // Sticky step indicator sync on scroll
+    (function setupStepObserver() {
+      const entries = document.querySelectorAll('.ledger-step-entry');
+      const pills = document.querySelectorAll('.sticky-step-pill');
+      if (!entries.length || !pills.length || !('IntersectionObserver' in window)) return;
+      const io = new IntersectionObserver((items) => {
+        items.forEach(item => {
+          if (item.isIntersecting) {
+            const step = item.target.getAttribute('data-step');
+            pills.forEach(p => p.classList.toggle('active', p.getAttribute('data-step-pill') === step));
+          }
+        });
+      }, { rootMargin: '-35% 0px -45% 0px' });
+      entries.forEach(el => io.observe(el));
+    })();
 
     const COPY = {
       en: {
@@ -1338,6 +1784,7 @@
         'hero-copy': 'Upload a biometric PDF or paste entry and exit times. Haaziri assigns shifts, deducts food breaks, adjusts late arrivals, and prepares print-ready monthly sheets for every worker.',
         'btn-hero-open': 'Open payroll workspace',
         'btn-hero-worker': 'Try worker punch screen',
+        'hero-register-note': 'Built for factories and workshops: 30-minute meal break, 10-minute grace buffer, Sunday 100% OT, and isolated company workspaces.',
         'spec-title': 'Live rule calculator',
         'tab-late': 'Late entry (15m)',
         'tab-short': 'Short shift',
@@ -1348,11 +1795,23 @@
         'opt-reg': 'Regular workday',
         'opt-sun': 'Sunday',
         'opt-hol': 'Marked holiday',
+        'tl-k-shift': 'Assigned shift',
+        'tl-k-work': 'Regular hours',
+        'tl-k-ot': '30m break / OT',
         'th-spec-date': 'Date',
         'th-spec-in': 'Entry',
         'th-spec-out': 'Exit',
         'th-spec-shift': 'Shift (assumed)',
         'th-spec-ot': 'OT (h:mm)',
+        'a4-showcase-title': 'One color-coded A4 sheet per worker, ready to sign and file.',
+        'a4-showcase-copy': 'Accountants do not debug Excel formulas on payday. Every worker receives one portrait A4 page with shift matches, Sundays, marked holidays, missing punches, and net salary already printed.',
+        'af-1-lbl': 'Meal break deduction',
+        'af-1-val': '30 min automatic',
+        'af-2-lbl': 'Late entry grace buffer',
+        'af-2-val': '10 min configurable',
+        'af-3-lbl': 'Night shift boundary',
+        'af-3-val': '+1d (next day)',
+        'a4-showcase-cta': 'Inspect live A4 generator',
         'wf-title': 'How monthly payroll runs',
         'wf-lead': 'From raw gate logs or phone check-ins to printed A4 registers in three steps.',
         's1-title': 'Upload logs or collect punches',
@@ -1407,6 +1866,7 @@
         'hero-copy': 'बायोमेट्रिक पीडीएफ अपलोड करें या आने-जाने का समय पेस्ट करें। हाज़िरी अपने आप शिफ्ट चुनती है, भोजन अवकाश घटाती है, और हर कर्मचारी की प्रिंट करने योग्य A4 शीट बनाती है।',
         'btn-hero-open': 'पेरोल कार्यस्थल खोलें',
         'btn-hero-worker': 'कर्मचारी पंच स्क्रीन देखें',
+        'hero-register-note': 'कारखानों और कार्यशालाओं के लिए निर्मित: 30 मिनट भोजन अवकाश, 10 मिनट छूट समय, रविवार 100% ओटी और सुरक्षित कंपनी कोड।',
         'spec-title': 'लाइव नियम कैलकुलेटर',
         'tab-late': 'देरी से आगमन (15 मि)',
         'tab-short': 'अधूरी शिफ्ट',
@@ -1417,11 +1877,23 @@
         'opt-reg': 'सामान्य कार्यदिवस',
         'opt-sun': 'रविवार',
         'opt-hol': 'चिह्नित अवकाश',
+        'tl-k-shift': 'तय शिफ्ट',
+        'tl-k-work': 'नियमित कार्य',
+        'tl-k-ot': '30 मि अवकाश / ओटी',
         'th-spec-date': 'दिनांक',
         'th-spec-in': 'आगमन',
         'th-spec-out': 'प्रस्थान',
         'th-spec-shift': 'अनुमानित शिफ्ट',
         'th-spec-ot': 'ओटी (घं:मि)',
+        'a4-showcase-title': 'हर कर्मचारी के लिए एक रंग-कोडित A4 शीट, हस्ताक्षर और फाइल के लिए तैयार।',
+        'a4-showcase-copy': 'वेतन के दिन एक्सेल सूत्र ठीक करने की जरूरत नहीं। हर कर्मचारी के लिए शिफ्ट मिलान, रविवार, अवकाश, अधूरे पंच और शुद्ध वेतन के साथ तैयार A4 पेज।',
+        'af-1-lbl': 'भोजन अवकाश कटौती',
+        'af-1-val': '30 मिनट स्वतः',
+        'af-2-lbl': 'देरी छूट सीमा',
+        'af-2-val': '10 मिनट (बदलने योग्य)',
+        'af-3-lbl': 'रात्रि शिफ्ट अवधि',
+        'af-3-val': '+1 दिन (अगला दिन)',
+        'a4-showcase-cta': 'लाइव A4 जनरेटर देखें',
         'wf-title': 'मासिक वेतन गणना कैसे काम करती है',
         'wf-lead': 'गेट के पंच लॉग या मोबाइल हाज़िरी से प्रिंट के लिए तैयार A4 रजिस्टर तक तीन आसान चरण।',
         's1-title': 'लॉग अपलोड करें या पंच दर्ज करें',
