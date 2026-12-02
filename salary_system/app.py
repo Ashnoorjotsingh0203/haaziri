@@ -250,14 +250,101 @@ async def worker_history_forbidden(rest: str = ""):
     )
 
 
+def _geodesic_meters(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
+    if lat1 == lat2 and lng1 == lng2:
+        return 0.0
+    a = 6378137.0
+    f = 1.0 / 298.257223563
+    b = (1.0 - f) * a
+    phi1 = math.radians(lat1)
+    phi2 = math.radians(lat2)
+    L = math.radians(lng2 - lng1)
+    while L > math.pi:
+        L -= 2.0 * math.pi
+    while L < -math.pi:
+        L += 2.0 * math.pi
+
+    u1 = math.atan((1.0 - f) * math.tan(phi1))
+    u2 = math.atan((1.0 - f) * math.tan(phi2))
+    sin_u1, cos_u1 = math.sin(u1), math.cos(u1)
+    sin_u2, cos_u2 = math.sin(u2), math.cos(u2)
+
+    lam = L
+    converged = False
+    sin_sigma = cos_sigma = sigma = cos_sq_alpha = cos_2sigma_m = 0.0
+    for _ in range(200):
+        sin_lam = math.sin(lam)
+        cos_lam = math.cos(lam)
+        t1 = cos_u2 * sin_lam
+        t2 = cos_u1 * sin_u2 - sin_u1 * cos_u2 * cos_lam
+        sin_sigma = math.sqrt(t1 * t1 + t2 * t2)
+        if sin_sigma == 0.0:
+            return 0.0
+        cos_sigma = sin_u1 * sin_u2 + cos_u1 * cos_u2 * cos_lam
+        sigma = math.atan2(sin_sigma, cos_sigma)
+        sin_alpha = cos_u1 * cos_u2 * sin_lam / sin_sigma
+        cos_sq_alpha = 1.0 - sin_alpha * sin_alpha
+        cos_2sigma_m = (cos_sigma - 2.0 * sin_u1 * sin_u2 / cos_sq_alpha) if cos_sq_alpha != 0.0 else 0.0
+        c_coeff = (f / 16.0) * cos_sq_alpha * (4.0 + f * (4.0 - 3.0 * cos_sq_alpha))
+        prev_lam = lam
+        lam = L + (1.0 - c_coeff) * f * sin_alpha * (
+            sigma + c_coeff * sin_sigma * (cos_2sigma_m + c_coeff * cos_sigma * (-1.0 + 2.0 * cos_2sigma_m * cos_2sigma_m))
+        )
+        if abs(lam - prev_lam) <= 1e-12:
+            converged = True
+            break
+
+    if not converged:
+        r_earth = 6371000.0
+        d_phi = math.radians(lat2 - lat1)
+        d_lam = math.radians(lng2 - lng1)
+        hav = math.sin(d_phi / 2.0) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(d_lam / 2.0) ** 2
+        hav = min(1.0, max(0.0, hav))
+        return round(r_earth * 2.0 * math.atan2(math.sqrt(hav), math.sqrt(1.0 - hav)), 1)
+
+    u_sq = cos_sq_alpha * (a * a - b * b) / (b * b)
+    big_a = 1.0 + (u_sq / 16384.0) * (4096.0 + u_sq * (-768.0 + u_sq * (320.0 - 175.0 * u_sq)))
+    big_b = (u_sq / 1024.0) * (256.0 + u_sq * (-128.0 + u_sq * (74.0 - 47.0 * u_sq)))
+    delta_sigma = big_b * sin_sigma * (
+        cos_2sigma_m + (big_b / 4.0) * (
+            cos_sigma * (-1.0 + 2.0 * cos_2sigma_m * cos_2sigma_m)
+            - (big_b / 6.0) * cos_2sigma_m * (-3.0 + 4.0 * sin_sigma * sin_sigma) * (-3.0 + 4.0 * cos_2sigma_m * cos_2sigma_m)
+        )
+    )
+    return round(b * big_a * (sigma - delta_sigma), 1)
+
+
+def _parse_coord(raw: Optional[str], min_v: float, max_v: float) -> tuple[float, bool, bool]:
+    if raw is None or raw.strip() == "":
+        return 0.0, False, False
+    try:
+        v = float(raw.strip())
+    except ValueError:
+        return 0.0, True, False
+    if not math.isfinite(v) or v < min_v or v > max_v:
+        return 0.0, True, False
+    return v, True, True
+
+
 @app.post("/api/worker/punch")
 async def record_worker_punch(
     company_code: str = Form("APEX-882"),
     worker_id: str = Form("101"),
     punch_type: str = Form("IN"),
-    latitude: float = Form(28.5355),
-    longitude: float = Form(77.2732)
+    latitude: Optional[str] = Form(None),
+    longitude: Optional[str] = Form(None)
 ):
+    lat, lat_provided, lat_valid = _parse_coord(latitude, -90.0, 90.0)
+    lng, lng_provided, lng_valid = _parse_coord(longitude, -180.0, 180.0)
+    if (lat_provided != lng_provided) or (lat_provided and not lat_valid) or (lng_provided and not lng_valid):
+        return JSONResponse({
+            "success": False,
+            "error": "INVALID_COORDINATES",
+            "speech_hi": "अमान्य जीपीएस निर्देशांक प्राप्त हुए। कृपया लोकेशन ताज़ा करें और पुनः प्रयास करें।",
+            "speech_en": "Invalid GPS coordinates received. Please refresh location and try again."
+        }, status_code=400)
+    has_coords = lat_provided and lng_provided
+
     ws = store.get_workspace(company_code)
     if not ws:
         return JSONResponse({
@@ -273,29 +360,30 @@ async def record_worker_punch(
     factory_lng = float(geo.get("longitude", 77.2732))
     max_radius = float(geo.get("radius_meters", 150))
 
-    # Haversine distance calculation
-    r_earth = 6371000.0
-    phi1 = math.radians(factory_lat)
-    phi2 = math.radians(latitude)
-    delta_phi = math.radians(latitude - factory_lat)
-    delta_lambda = math.radians(longitude - factory_lng)
+    if geo_enabled and not has_coords:
+        return JSONResponse({
+            "success": False,
+            "error": "GPS_REQUIRED",
+            "speech_hi": "हाज़िरी लगाने के लिए लाइव जीपीएस स्थान आवश्यक है। कृपया लोकेशन चालू करें।",
+            "speech_en": "Live GPS coordinates are required to punch in or out."
+        }, status_code=400)
 
-    a = math.sin(delta_phi / 2.0) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(delta_lambda / 2.0) ** 2
-    c = 2.0 * math.atan2(math.sqrt(a), math.sqrt(1.0 - a))
-    dist_meters = round(r_earth * c, 1)
+    dist_meters = _geodesic_meters(factory_lat, factory_lng, lat, lng) if has_coords else -1.0
 
     now = datetime.now()
     date_str = now.strftime("%Y-%m-%d")
     time_str = now.strftime("%H:%M")
 
     if geo_enabled and dist_meters > max_radius:
+        dist_txt = f"{dist_meters / 1000.0:.2f} km" if dist_meters >= 1000 else f"{dist_meters}m"
+        dist_txt_hi = f"{dist_meters / 1000.0:.2f} किमी" if dist_meters >= 1000 else f"{dist_meters} मीटर"
         return JSONResponse({
             "success": False,
             "error": "OUTSIDE_GEOFENCE",
             "distance_meters": dist_meters,
             "max_radius": max_radius,
-            "speech_hi": f"चेतावनी! आप कारखाने से {int(dist_meters)} मीटर बाहर हैं। हाजिरी दर्ज नहीं की जा सकती।",
-            "speech_en": f"Outside factory boundary ({int(dist_meters)}m away, limit {int(max_radius)}m). Move closer and try again."
+            "speech_hi": f"चेतावनी! आप कारखाने से {dist_txt_hi} बाहर हैं (सीमा {int(max_radius)} मीटर)। हाजिरी दर्ज नहीं की जा सकती।",
+            "speech_en": f"Outside factory boundary ({dist_txt} away, limit {int(max_radius)}m). Move closer and try again."
         }, status_code=400)
 
     record = store.record_punch(
@@ -321,6 +409,7 @@ async def record_worker_punch(
         "punch_type": punch_type.upper(),
         "time": time_str,
         "distance_meters": dist_meters,
+        "gps_available": has_coords,
         "speech_hi": f"नमस्ते {w_hi} जी! आपकी {action_hi} दर्ज हो गई है। समय: {time_str}।",
         "speech_en": f"{w_en}, {action_en} recorded at {time_str}."
     })

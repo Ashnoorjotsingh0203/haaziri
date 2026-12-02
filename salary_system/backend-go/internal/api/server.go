@@ -692,6 +692,46 @@ func (s *Server) handleGetWorkerWorkspace(w http.ResponseWriter, r *http.Request
 	})
 }
 
+func validateGeofencePatch(patch map[string]any) error {
+	if len(patch) == 0 {
+		return nil
+	}
+	if v, exists := patch["enabled"]; exists {
+		if _, ok := v.(bool); !ok {
+			return fmt.Errorf("geofence.enabled must be a boolean")
+		}
+	}
+	var hasLat, hasLng bool
+	var latVal, lngVal float64
+	if v, exists := patch["latitude"]; exists {
+		f, ok := v.(float64)
+		if !ok || math.IsNaN(f) || math.IsInf(f, 0) || f < -90 || f > 90 {
+			return fmt.Errorf("geofence.latitude must be a valid number between -90 and 90")
+		}
+		hasLat = true
+		latVal = f
+	}
+	if v, exists := patch["longitude"]; exists {
+		f, ok := v.(float64)
+		if !ok || math.IsNaN(f) || math.IsInf(f, 0) || f < -180 || f > 180 {
+			return fmt.Errorf("geofence.longitude must be a valid number between -180 and 180")
+		}
+		hasLng = true
+		lngVal = f
+	}
+	if hasLat && hasLng && latVal == 0 && lngVal == 0 {
+		return fmt.Errorf("factory coordinates cannot be (0, 0)")
+	}
+	if v, exists := patch["radius_meters"]; exists {
+		f, ok := v.(float64)
+		if !ok || math.IsNaN(f) || math.IsInf(f, 0) || f < 10 || f > 50000 {
+			return fmt.Errorf("geofence.radius_meters must be between 10 and 50000 meters")
+		}
+		patch["radius_meters"] = int(math.Round(f))
+	}
+	return nil
+}
+
 func (s *Server) handleUpdateRules(w http.ResponseWriter, r *http.Request) {
 	code := r.PathValue("code")
 	if _, _, ok := s.loadAuthorizedWorkspace(w, r, code); !ok {
@@ -700,6 +740,10 @@ func (s *Server) handleUpdateRules(w http.ResponseWriter, r *http.Request) {
 	var payload store.UpdateWorkspacePayload
 	if err := json.NewDecoder(io.LimitReader(r.Body, 2<<20)).Decode(&payload); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "Invalid JSON payload."})
+		return
+	}
+	if err := validateGeofencePatch(payload.Geofence); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 		return
 	}
 	ws, err := s.getStore().UpdateWorkspaceConfig(r.Context(), code, payload)
@@ -857,8 +901,118 @@ func haversineMeters(lat1, lng1, lat2, lng2 float64) float64 {
 	dPhi := (lat2 - lat1) * math.Pi / 180.0
 	dLam := (lng2 - lng1) * math.Pi / 180.0
 	a := math.Sin(dPhi/2)*math.Sin(dPhi/2) + math.Cos(phi1)*math.Cos(phi2)*math.Sin(dLam/2)*math.Sin(dLam/2)
+	if a < 0 {
+		a = 0
+	} else if a > 1 {
+		a = 1
+	}
 	c := 2 * math.Atan2(math.Sqrt(a), math.Sqrt(1-a))
 	return math.Round(rEarth*c*10) / 10
+}
+
+// geodesicMeters computes the WGS-84 ellipsoidal distance in meters using Vincenty's inverse formula,
+// falling back to spherical haversine only for near-antipodal non-convergence.
+func geodesicMeters(lat1, lng1, lat2, lng2 float64) float64 {
+	if lat1 == lat2 && lng1 == lng2 {
+		return 0
+	}
+	const (
+		a = 6378137.0
+		f = 1.0 / 298.257223563
+		b = (1.0 - f) * a
+	)
+	phi1 := lat1 * math.Pi / 180.0
+	phi2 := lat2 * math.Pi / 180.0
+	L := (lng2 - lng1) * math.Pi / 180.0
+	for L > math.Pi {
+		L -= 2 * math.Pi
+	}
+	for L < -math.Pi {
+		L += 2 * math.Pi
+	}
+
+	u1 := math.Atan((1.0 - f) * math.Tan(phi1))
+	u2 := math.Atan((1.0 - f) * math.Tan(phi2))
+	sinU1, cosU1 := math.Sin(u1), math.Cos(u1)
+	sinU2, cosU2 := math.Sin(u2), math.Cos(u2)
+
+	lambda := L
+	var sinLambda, cosLambda, sinSigma, cosSigma, sigma, sinAlpha, cosSqAlpha, cos2SigmaM float64
+	converged := false
+	for i := 0; i < 200; i++ {
+		sinLambda = math.Sin(lambda)
+		cosLambda = math.Cos(lambda)
+		t1 := cosU2 * sinLambda
+		t2 := cosU1*sinU2 - sinU1*cosU2*cosLambda
+		sinSigma = math.Sqrt(t1*t1 + t2*t2)
+		if sinSigma == 0 {
+			return 0
+		}
+		cosSigma = sinU1*sinU2 + cosU1*cosU2*cosLambda
+		sigma = math.Atan2(sinSigma, cosSigma)
+		sinAlpha = cosU1 * cosU2 * sinLambda / sinSigma
+		cosSqAlpha = 1.0 - sinAlpha*sinAlpha
+		if cosSqAlpha != 0 {
+			cos2SigmaM = cosSigma - 2.0*sinU1*sinU2/cosSqAlpha
+		} else {
+			cos2SigmaM = 0
+		}
+		cCoeff := (f / 16.0) * cosSqAlpha * (4.0 + f*(4.0-3.0*cosSqAlpha))
+		prevLambda := lambda
+		lambda = L + (1.0-cCoeff)*f*sinAlpha*(sigma+cCoeff*sinSigma*(cos2SigmaM+cCoeff*cosSigma*(-1.0+2.0*cos2SigmaM*cos2SigmaM)))
+		if math.Abs(lambda-prevLambda) <= 1e-12 {
+			converged = true
+			break
+		}
+	}
+	if !converged {
+		return haversineMeters(lat1, lng1, lat2, lng2)
+	}
+	uSq := cosSqAlpha * (a*a - b*b) / (b * b)
+	bigA := 1.0 + (uSq/16384.0)*(4096.0+uSq*(-768.0+uSq*(320.0-175.0*uSq)))
+	bigB := (uSq / 1024.0) * (256.0 + uSq*(-128.0+uSq*(74.0-47.0*uSq)))
+	deltaSigma := bigB * sinSigma * (cos2SigmaM + (bigB/4.0)*(cosSigma*(-1.0+2.0*cos2SigmaM*cos2SigmaM)-(bigB/6.0)*cos2SigmaM*(-3.0+4.0*sinSigma*sinSigma)*(-3.0+4.0*cos2SigmaM*cos2SigmaM)))
+	meters := b * bigA * (sigma - deltaSigma)
+	return math.Round(meters*10.0) / 10.0
+}
+
+func parseCoordinateFormValue(raw string, minVal, maxVal float64) (val float64, provided bool, valid bool) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return 0, false, false
+	}
+	v, err := strconv.ParseFloat(trimmed, 64)
+	if err != nil || math.IsNaN(v) || math.IsInf(v, 0) || v < minVal || v > maxVal {
+		return 0, true, false
+	}
+	return v, true, true
+}
+
+func formatDistanceLabel(distMeters float64, hindi bool) string {
+	if distMeters < 0 || math.IsNaN(distMeters) {
+		if hindi {
+			return "जीपीएस अनुपलब्ध"
+		}
+		return "GPS unavailable"
+	}
+	if distMeters >= 1000 {
+		km := distMeters / 1000.0
+		if hindi {
+			return fmt.Sprintf("%.2f किमी", km)
+		}
+		return fmt.Sprintf("%.2f km", km)
+	}
+	rounded := math.Round(distMeters*10.0) / 10.0
+	if math.Abs(rounded-math.Round(rounded)) < 0.05 {
+		if hindi {
+			return fmt.Sprintf("%d मीटर", int(math.Round(rounded)))
+		}
+		return fmt.Sprintf("%dm", int(math.Round(rounded)))
+	}
+	if hindi {
+		return fmt.Sprintf("%.1f मीटर", rounded)
+	}
+	return fmt.Sprintf("%.1fm", rounded)
 }
 
 func (s *Server) handleWorkerHistoryForbidden(w http.ResponseWriter, r *http.Request) {
@@ -886,14 +1040,18 @@ func (s *Server) handleWorkerPunch(w http.ResponseWriter, r *http.Request) {
 	}
 	pin := r.FormValue("pin")
 
-	lat := 28.5355
-	if v, err := strconv.ParseFloat(r.FormValue("latitude"), 64); err == nil {
-		lat = v
+	lat, latProvided, latValid := parseCoordinateFormValue(r.FormValue("latitude"), -90, 90)
+	lng, lngProvided, lngValid := parseCoordinateFormValue(r.FormValue("longitude"), -180, 180)
+	if (latProvided != lngProvided) || (latProvided && !latValid) || (lngProvided && !lngValid) {
+		writeJSON(w, http.StatusBadRequest, map[string]any{
+			"success":   false,
+			"error":     "INVALID_COORDINATES",
+			"speech_hi": "अमान्य जीपीएस निर्देशांक प्राप्त हुए। कृपया लोकेशन ताज़ा करें और पुनः प्रयास करें।",
+			"speech_en": "Invalid GPS coordinates received. Please refresh location and try again.",
+		})
+		return
 	}
-	lng := 77.2732
-	if v, err := strconv.ParseFloat(r.FormValue("longitude"), 64); err == nil {
-		lng = v
-	}
+	hasCoords := latProvided && lngProvided
 
 	st := s.getStore()
 	ws, err := st.GetWorkspace(r.Context(), code)
@@ -927,7 +1085,22 @@ func (s *Server) handleWorkerPunch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	distMeters := haversineMeters(ws.Geofence.Latitude, ws.Geofence.Longitude, lat, lng)
+	if ws.Geofence.Enabled && !hasCoords {
+		writeJSON(w, http.StatusBadRequest, map[string]any{
+			"success":   false,
+			"error":     "GPS_REQUIRED",
+			"speech_hi": "हाज़िरी लगाने के लिए लाइव जीपीएस स्थान आवश्यक है। कृपया लोकेशन चालू करें।",
+			"speech_en": "Live GPS coordinates are required to punch in or out.",
+		})
+		return
+	}
+
+	distMeters := -1.0
+	punchSource := "qr_no_gps"
+	if hasCoords {
+		distMeters = geodesicMeters(ws.Geofence.Latitude, ws.Geofence.Longitude, lat, lng)
+		punchSource = "qr_gps"
+	}
 	maxRadius := float64(ws.Geofence.RadiusMeters)
 	if ws.Geofence.Enabled && distMeters > maxRadius {
 		writeJSON(w, http.StatusBadRequest, map[string]any{
@@ -935,8 +1108,8 @@ func (s *Server) handleWorkerPunch(w http.ResponseWriter, r *http.Request) {
 			"error":           "OUTSIDE_GEOFENCE",
 			"distance_meters": distMeters,
 			"max_radius":      maxRadius,
-			"speech_hi":       fmt.Sprintf("चेतावनी! आप कारखाने से %d मीटर बाहर हैं। हाजिरी दर्ज नहीं की जा सकती।", int(distMeters)),
-			"speech_en":       fmt.Sprintf("Outside factory boundary (%dm away, limit %dm). Move closer and try again.", int(distMeters), int(maxRadius)),
+			"speech_hi":       fmt.Sprintf("चेतावनी! आप कारखाने से %s बाहर हैं (सीमा %d मीटर)। हाजिरी दर्ज नहीं की जा सकती।", formatDistanceLabel(distMeters, true), int(maxRadius)),
+			"speech_en":       fmt.Sprintf("Outside factory boundary (%s away, limit %dm). Move closer and try again.", formatDistanceLabel(distMeters, false), int(maxRadius)),
 		})
 		return
 	}
@@ -945,7 +1118,7 @@ func (s *Server) handleWorkerPunch(w http.ResponseWriter, r *http.Request) {
 	dateStr := now.Format("2006-01-02")
 	timeStr := now.Format("15:04")
 
-	rec, err := st.RecordPunch(r.Context(), ws.CompanyID, workerID, punchType, dateStr, timeStr, distMeters, "qr_gps")
+	rec, err := st.RecordPunch(r.Context(), ws.CompanyID, workerID, punchType, dateStr, timeStr, distMeters, punchSource)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]any{"success": false, "error": err.Error()})
 		return
@@ -969,6 +1142,7 @@ func (s *Server) handleWorkerPunch(w http.ResponseWriter, r *http.Request) {
 		"punch_type":        punchType,
 		"time":              timeStr,
 		"distance_meters":   distMeters,
+		"gps_available":     hasCoords,
 		"notification_sent": notifSent,
 		"speech_hi":         fmt.Sprintf("नमस्ते %s जी! आपकी %s दर्ज हो गई है। समय: %s।", rec.WorkerHindi, actionHi, timeStr),
 		"speech_en":         fmt.Sprintf("%s, %s recorded at %s.", rec.WorkerName, actionEn, timeStr),
@@ -1050,6 +1224,10 @@ func (s *Server) notifyOwnerOnPunch(ctx context.Context, ws *models.Workspace, r
 	if rec.PunchType == "OUT" {
 		actionLabel = "Punch Out"
 	}
+	distDesc := "GPS unavailable"
+	if rec.DistanceMeters >= 0 {
+		distDesc = formatDistanceLabel(rec.DistanceMeters, false) + " from gate"
+	}
 	n := models.OwnerNotification{
 		CompanyID:      ws.CompanyID,
 		PunchID:        rec.ID,
@@ -1061,7 +1239,7 @@ func (s *Server) notifyOwnerOnPunch(ctx context.Context, ws *models.Workspace, r
 		TimeStr:        rec.TimeStr,
 		DistanceMeters: rec.DistanceMeters,
 		Title:          fmt.Sprintf("%s — %s", actionLabel, rec.WorkerName),
-		Message:        fmt.Sprintf("%s (ID %s) punched %s at %s IST • %s (%dm from gate)", rec.WorkerName, rec.WorkerID, rec.PunchType, rec.TimeStr, ws.CompanyName, int(math.Round(rec.DistanceMeters))),
+		Message:        fmt.Sprintf("%s (ID %s) punched %s at %s IST • %s (%s)", rec.WorkerName, rec.WorkerID, rec.PunchType, rec.TimeStr, ws.CompanyName, distDesc),
 	}
 
 	saved, err := s.getStore().CreateNotification(ctx, n)

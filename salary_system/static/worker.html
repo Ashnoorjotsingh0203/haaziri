@@ -675,8 +675,9 @@
         </div>
         <div class="geo-links">
           <span id="lbl-geo-radius">सीमा: —</span>
-          <button type="button" class="geo-refresh-btn" id="lbl-geo-dist" onclick="initGps()" title="Refresh GPS">दूरी: —</button>
+          <button type="button" class="geo-refresh-btn" id="lbl-geo-dist" onclick="initGps(true)" title="Refresh GPS">दूरी: —</button>
         </div>
+        <div id="lbl-geo-acc" style="font-size:12.5px; font-weight:600; color:var(--ink-muted); display:none;"></div>
       </div>
 
       <div class="last-punch-strip hidden" id="last-punch-strip"></div>
@@ -810,9 +811,11 @@
     let activePunchMode = 'IN';
     let lastSpokenMessage = '';
     let factoryCoords = { lat: 28.5355, lng: 77.2732, radius: 150, enabled: true };
+    let workspaceLoaded = false;
     let liveCoords = null;
     let geoWatchId = null;
     let geoStatus = 'pending';
+    let geoForceFresh = false;
 
     function updateClock() {
       const now = new Date();
@@ -891,32 +894,41 @@
             selectedWorkerId = '';
           }
           const g = workspace.geofence || {};
+          const latVal = Number(g.latitude);
+          const lngVal = Number(g.longitude);
+          const radVal = Number(g.radius_meters);
           factoryCoords = {
-            lat: g.latitude != null ? Number(g.latitude) : 28.5355,
-            lng: g.longitude != null ? Number(g.longitude) : 77.2732,
-            radius: g.radius_meters != null ? Number(g.radius_meters) : 150,
+            lat: Number.isFinite(latVal) ? latVal : 28.5355,
+            lng: Number.isFinite(lngVal) ? lngVal : 77.2732,
+            radius: Number.isFinite(radVal) && radVal > 0 ? radVal : 150,
             enabled: Boolean(g.enabled ?? true)
           };
+          workspaceLoaded = true;
           updateGeoUI();
           renderWorkers();
           updatePinUI();
           setPunchMode(getRecommendedModeForWorker(selectedWorkerId));
         } else {
           workspace = null;
+          workspaceLoaded = false;
           workers = [];
           selectedWorkerId = '';
           document.getElementById('comp-title-display').textContent = lang === 'hi' ? 'कंपनी कोड नहीं मिला · Workspace not found' : 'Workspace not found';
+          updateGeoUI();
           renderWorkers();
           updatePinUI();
         }
       } catch (e) {
+        workspaceLoaded = false;
         if (!hasExplicitCode && !workers.length) {
           workers = [
             { worker_id: '101', name: 'Ramesh Kumar', hindi_name: 'रमेश कुमार', has_pin: false },
             { worker_id: '102', name: 'Suresh Verma', hindi_name: 'सुरेश वर्मा', has_pin: false }
           ];
           selectedWorkerId = '101';
+          workspaceLoaded = true;
         }
+        updateGeoUI();
         renderWorkers();
         updatePinUI();
         setPunchMode(getRecommendedModeForWorker(selectedWorkerId));
@@ -1035,92 +1047,183 @@
           clearLastPunchStrip();
         }
         companyCode = next;
-        initGps();
+        initGps(true);
         loadWorkspaceData();
       }
       closeCodeModal();
     }
 
-    function initGps() {
+    function isValidGeoCoord(lat, lng) {
+      return Number.isFinite(lat) && Number.isFinite(lng) &&
+        lat >= -90 && lat <= 90 &&
+        lng >= -180 && lng <= 180 &&
+        !(lat === 0 && lng === 0);
+    }
+
+    function shouldAcceptGeoPosition(pos) {
+      if (!pos || !pos.coords) return false;
+      const lat = pos.coords.latitude;
+      const lng = pos.coords.longitude;
+      if (!isValidGeoCoord(lat, lng)) return false;
+
+      const acc = Number.isFinite(pos.coords.accuracy) && pos.coords.accuracy > 0 ? pos.coords.accuracy : 9999;
+      const ts = typeof pos.timestamp === 'number' && pos.timestamp > 0 ? pos.timestamp : Date.now();
+      const now = Date.now();
+
+      if (geoForceFresh || !liveCoords) {
+        geoForceFresh = false;
+        return true;
+      }
+      if (ts < liveCoords.timestamp - 1000) {
+        return false;
+      }
+      const ageMs = now - liveCoords.receivedAt;
+      if (acc <= liveCoords.accuracy) {
+        return true;
+      }
+      if (acc <= 50) {
+        return ageMs >= 8000 || acc <= liveCoords.accuracy * 2;
+      }
+      if (ageMs > 25000 && acc <= Math.max(liveCoords.accuracy * 3, 200)) {
+        return true;
+      }
+      return ageMs > 60000;
+    }
+
+    function handleGeoSuccess(pos) {
+      if (!shouldAcceptGeoPosition(pos)) return;
+      liveCoords = {
+        lat: pos.coords.latitude,
+        lng: pos.coords.longitude,
+        accuracy: Number.isFinite(pos.coords.accuracy) && pos.coords.accuracy > 0 ? pos.coords.accuracy : 9999,
+        timestamp: typeof pos.timestamp === 'number' && pos.timestamp > 0 ? pos.timestamp : Date.now(),
+        receivedAt: Date.now()
+      };
+      geoStatus = 'ok';
+      updateGeoUI();
+    }
+
+    function handleGeoError(err) {
+      console.warn('GPS location error:', err);
+      geoForceFresh = false;
+      if (!liveCoords) {
+        geoStatus = err && err.code === 1 ? 'denied' : 'error';
+      }
+      updateGeoUI();
+    }
+
+    function initGps(forceFresh = false) {
       if (!navigator.geolocation) {
         geoStatus = 'unsupported';
         updateGeoUI();
         return;
       }
 
-      if (!liveCoords) {
+      if (forceFresh) {
+        geoForceFresh = true;
+        const distEl = document.getElementById('lbl-geo-dist');
+        if (distEl) {
+          distEl.textContent = lang === 'hi' ? 'ताज़ा जीपीएस खोज रहे हैं...' : 'Refreshing GPS...';
+        }
+      } else if (!liveCoords) {
         geoStatus = 'pending';
         updateGeoUI();
       }
 
       const geoOptions = {
         enableHighAccuracy: true,
-        timeout: 15000,
-        maximumAge: 5000
+        timeout: 20000,
+        maximumAge: 0
       };
 
-      navigator.geolocation.getCurrentPosition(
-        pos => {
-          liveCoords = {
-            lat: pos.coords.latitude,
-            lng: pos.coords.longitude,
-            accuracy: pos.coords.accuracy
-          };
-          geoStatus = 'ok';
-          updateGeoUI();
-        },
-        err => {
-          console.warn('GPS location error:', err);
-          if (!liveCoords) {
-            geoStatus = err.code === 1 ? 'denied' : 'error';
-            updateGeoUI();
-          }
-        },
-        geoOptions
-      );
+      try {
+        navigator.geolocation.getCurrentPosition(handleGeoSuccess, handleGeoError, geoOptions);
+      } catch (e) {
+        console.warn('getCurrentPosition failed:', e);
+      }
 
       if (geoWatchId !== null) {
-        navigator.geolocation.clearWatch(geoWatchId);
+        try { navigator.geolocation.clearWatch(geoWatchId); } catch (e) {}
       }
       try {
-        geoWatchId = navigator.geolocation.watchPosition(
-          pos => {
-            liveCoords = {
-              lat: pos.coords.latitude,
-              lng: pos.coords.longitude,
-              accuracy: pos.coords.accuracy
-            };
-            geoStatus = 'ok';
-            updateGeoUI();
-          },
-          err => {
-            console.warn('GPS watch error:', err);
-            if (!liveCoords) {
-              geoStatus = err.code === 1 ? 'denied' : 'error';
-              updateGeoUI();
-            }
-          },
-          geoOptions
-        );
+        geoWatchId = navigator.geolocation.watchPosition(handleGeoSuccess, handleGeoError, geoOptions);
       } catch (e) {
         console.warn('watchPosition failed:', e);
       }
     }
 
     function haversine(lat1, lon1, lat2, lon2) {
-      const R = 6371e3;
-      const p1 = lat1 * Math.PI / 180, p2 = lat2 * Math.PI / 180;
-      const dp = (lat2 - lat1) * Math.PI / 180, dl = (lon2 - lon1) * Math.PI / 180;
-      const a = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
-      return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+      const R = 6371000.0;
+      const p1 = lat1 * Math.PI / 180;
+      const p2 = lat2 * Math.PI / 180;
+      const dp = (lat2 - lat1) * Math.PI / 180;
+      const dl = (lon2 - lon1) * Math.PI / 180;
+      let a = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+      a = Math.min(1, Math.max(0, a));
+      return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)) * 10) / 10;
+    }
+
+    // WGS-84 Vincenty inverse geodesic distance in meters (0.1m precision), matching Go backend.
+    function geodesicMeters(lat1, lon1, lat2, lon2) {
+      if (lat1 === lat2 && lon1 === lon2) return 0;
+      const a = 6378137.0;
+      const f = 1.0 / 298.257223563;
+      const b = (1.0 - f) * a;
+      const phi1 = lat1 * Math.PI / 180;
+      const phi2 = lat2 * Math.PI / 180;
+      let L = (lon2 - lon1) * Math.PI / 180;
+      while (L > Math.PI) L -= 2 * Math.PI;
+      while (L < -Math.PI) L += 2 * Math.PI;
+
+      const U1 = Math.atan((1 - f) * Math.tan(phi1));
+      const U2 = Math.atan((1 - f) * Math.tan(phi2));
+      const sinU1 = Math.sin(U1), cosU1 = Math.cos(U1);
+      const sinU2 = Math.sin(U2), cosU2 = Math.cos(U2);
+
+      let lambda = L;
+      let sinLambda, cosLambda, sinSigma, cosSigma, sigma, sinAlpha, cosSqAlpha, cos2SigmaM;
+      let converged = false;
+      for (let i = 0; i < 200; i++) {
+        sinLambda = Math.sin(lambda);
+        cosLambda = Math.cos(lambda);
+        const t1 = cosU2 * sinLambda;
+        const t2 = cosU1 * sinU2 - sinU1 * cosU2 * cosLambda;
+        sinSigma = Math.sqrt(t1 * t1 + t2 * t2);
+        if (sinSigma === 0) return 0;
+        cosSigma = sinU1 * sinU2 + cosU1 * cosU2 * cosLambda;
+        sigma = Math.atan2(sinSigma, cosSigma);
+        sinAlpha = cosU1 * cosU2 * sinLambda / sinSigma;
+        cosSqAlpha = 1 - sinAlpha * sinAlpha;
+        cos2SigmaM = cosSqAlpha !== 0 ? (cosSigma - 2 * sinU1 * sinU2 / cosSqAlpha) : 0;
+        const C = f / 16 * cosSqAlpha * (4 + f * (4 - 3 * cosSqAlpha));
+        const prevLambda = lambda;
+        lambda = L + (1 - C) * f * sinAlpha * (sigma + C * sinSigma * (cos2SigmaM + C * cosSigma * (-1 + 2 * cos2SigmaM * cos2SigmaM)));
+        if (Math.abs(lambda - prevLambda) <= 1e-12) {
+          converged = true;
+          break;
+        }
+      }
+      if (!converged) {
+        return haversine(lat1, lon1, lat2, lon2);
+      }
+      const uSq = cosSqAlpha * (a * a - b * b) / (b * b);
+      const A = 1 + uSq / 16384 * (4096 + uSq * (-768 + uSq * (320 - 175 * uSq)));
+      const B = uSq / 1024 * (256 + uSq * (-128 + uSq * (74 - 47 * uSq)));
+      const deltaSigma = B * sinSigma * (cos2SigmaM + B / 4 * (cosSigma * (-1 + 2 * cos2SigmaM * cos2SigmaM) - B / 6 * cos2SigmaM * (-3 + 4 * sinSigma * sinSigma) * (-3 + 4 * cos2SigmaM * cos2SigmaM)));
+      const meters = b * A * (sigma - deltaSigma);
+      return Math.round(meters * 10) / 10;
     }
 
     function formatDist(meters, l) {
-      if (meters === null || meters === undefined || isNaN(meters)) return '—';
+      if (meters === null || meters === undefined || isNaN(meters) || meters < 0) return '—';
       if (meters < 1000) {
-        return l === 'hi' ? `${meters} मी` : `${meters}m`;
+        const rounded = Math.round(meters * 10) / 10;
+        const numStr = Math.abs(rounded - Math.round(rounded)) < 0.05
+          ? String(Math.round(rounded))
+          : rounded.toFixed(1);
+        return l === 'hi' ? `${numStr} मी` : `${numStr}m`;
       }
-      const km = (meters / 1000).toFixed(1);
+      const km = (meters / 1000).toFixed(2);
       return l === 'hi' ? `${km} किमी` : `${km} km`;
     }
 
@@ -1128,8 +1231,41 @@
       const panel = document.getElementById('geo-panel');
       const radiusEl = document.getElementById('lbl-geo-radius');
       const distEl = document.getElementById('lbl-geo-dist');
+      const accEl = document.getElementById('lbl-geo-acc');
       const badge = document.getElementById('geo-badge');
       const txt = document.getElementById('geo-badge-txt');
+
+      const updateAccBanner = () => {
+        if (!accEl) return;
+        if (!liveCoords || !Number.isFinite(liveCoords.accuracy) || liveCoords.accuracy >= 9000) {
+          accEl.style.display = 'none';
+          accEl.textContent = '';
+          return;
+        }
+        const acc = Math.round(liveCoords.accuracy);
+        accEl.style.display = 'block';
+        if (acc > 100) {
+          accEl.style.color = '#9A3412';
+          accEl.textContent = lang === 'hi'
+            ? `जीपीएस सटीकता: ±${acc} मी (कमज़ोर सिग्नल — सटीक दूरी के लिए बाहर आकर दूरी बटन दबाएं)`
+            : `GPS accuracy: ±${acc}m (Weak signal — move outdoors & tap distance to refresh)`;
+        } else {
+          accEl.style.color = 'var(--ink-muted)';
+          accEl.textContent = lang === 'hi'
+            ? `जीपीएस सटीकता: ±${acc} मी`
+            : `GPS accuracy: ±${acc}m`;
+        }
+      };
+
+      if (!workspaceLoaded) {
+        if (panel) panel.setAttribute('data-geo-state', 'pending');
+        if (radiusEl) radiusEl.textContent = lang === 'hi' ? 'सीमा: —' : 'Radius limit: —';
+        if (badge) badge.className = 'status-badge status-warn';
+        if (txt) txt.textContent = lang === 'hi' ? 'कार्यस्थल जांच...' : 'Checking gate...';
+        if (distEl) distEl.textContent = lang === 'hi' ? 'दूरी: —' : 'Distance: —';
+        updateAccBanner();
+        return;
+      }
 
       if (!factoryCoords.enabled) {
         if (panel) panel.setAttribute('data-geo-state', 'ok');
@@ -1138,12 +1274,13 @@
         if (txt) txt.textContent = lang === 'hi' ? 'जीपीएस आवश्यक नहीं' : 'Geofence off';
         if (distEl) {
           if (liveCoords) {
-            const d = haversine(factoryCoords.lat, factoryCoords.lng, liveCoords.lat, liveCoords.lng);
+            const d = geodesicMeters(factoryCoords.lat, factoryCoords.lng, liveCoords.lat, liveCoords.lng);
             distEl.textContent = (lang === 'hi' ? 'दूरी: ' : 'Distance: ') + formatDist(d, lang);
           } else {
             distEl.textContent = lang === 'hi' ? 'दूरी: —' : 'Distance: —';
           }
         }
+        updateAccBanner();
         return;
       }
 
@@ -1154,7 +1291,7 @@
       }
 
       if (liveCoords) {
-        const dist = haversine(factoryCoords.lat, factoryCoords.lng, liveCoords.lat, liveCoords.lng);
+        const dist = geodesicMeters(factoryCoords.lat, factoryCoords.lng, liveCoords.lat, liveCoords.lng);
         const inside = dist <= factoryCoords.radius;
         const dStr = formatDist(dist, lang);
 
@@ -1168,27 +1305,63 @@
         if (distEl) {
           distEl.textContent = (lang === 'hi' ? 'दूरी: ' : 'Distance: ') + dStr;
         }
+        updateAccBanner();
       } else if (geoStatus === 'denied') {
         if (panel) panel.setAttribute('data-geo-state', 'denied');
         if (badge) badge.className = 'status-badge status-bad';
         if (txt) txt.textContent = lang === 'hi' ? 'जीपीएस अनुमति दें' : 'GPS permission needed';
         if (distEl) distEl.textContent = lang === 'hi' ? 'जीपीएस बंद है (टैप करें)' : 'GPS off (Tap to retry)';
+        updateAccBanner();
       } else if (geoStatus === 'unsupported') {
         if (panel) panel.setAttribute('data-geo-state', 'error');
         if (badge) badge.className = 'status-badge status-bad';
         if (txt) txt.textContent = lang === 'hi' ? 'जीपीएस अनुपलब्ध' : 'No GPS support';
         if (distEl) distEl.textContent = lang === 'hi' ? 'दूरी: —' : 'Distance: —';
+        updateAccBanner();
       } else if (geoStatus === 'error') {
         if (panel) panel.setAttribute('data-geo-state', 'error');
         if (badge) badge.className = 'status-badge status-bad';
         if (txt) txt.textContent = lang === 'hi' ? 'जीपीएस त्रुटि' : 'GPS error';
         if (distEl) distEl.textContent = lang === 'hi' ? 'पुनः प्रयास करें' : 'Retry GPS';
+        updateAccBanner();
       } else {
         if (panel) panel.setAttribute('data-geo-state', 'pending');
         if (badge) badge.className = 'status-badge status-warn';
         if (txt) txt.textContent = lang === 'hi' ? 'जीपीएस खोज रहे हैं...' : 'Acquiring GPS...';
         if (distEl) distEl.textContent = lang === 'hi' ? 'स्थान जांच जारी...' : 'Locating...';
+        updateAccBanner();
       }
+    }
+
+    function refreshStaleGpsIfNeeded() {
+      if (!navigator.geolocation || !liveCoords) return Promise.resolve();
+      if (Date.now() - liveCoords.receivedAt < 45000) return Promise.resolve();
+      return new Promise(resolve => {
+        let done = false;
+        const timer = setTimeout(() => {
+          if (!done) { done = true; resolve(); }
+        }, 3500);
+        try {
+          navigator.geolocation.getCurrentPosition(
+            pos => {
+              if (!done) {
+                done = true;
+                clearTimeout(timer);
+                geoForceFresh = true;
+                handleGeoSuccess(pos);
+                resolve();
+              }
+            },
+            () => {
+              if (!done) { done = true; clearTimeout(timer); resolve(); }
+            },
+            { enableHighAccuracy: true, timeout: 3500, maximumAge: 0 }
+          );
+        } catch (e) {
+          clearTimeout(timer);
+          resolve();
+        }
+      });
     }
 
     async function submitPunch(punchType) {
@@ -1226,19 +1399,22 @@
           geoStatus === 'denied' ? 'GPS permission denied' : 'Locating GPS...',
           'NO GPS'
         );
-        initGps();
+        initGps(true);
         return;
       }
 
-      const lat = liveCoords ? liveCoords.lat : factoryCoords.lat;
-      const lng = liveCoords ? liveCoords.lng : factoryCoords.lng;
+      if (factoryCoords.enabled && liveCoords) {
+        await refreshStaleGpsIfNeeded();
+      }
 
       const fd = new FormData();
       fd.append('company_code', companyCode);
       fd.append('worker_id', selectedWorkerId);
       fd.append('punch_type', pType);
-      fd.append('latitude', String(lat));
-      fd.append('longitude', String(lng));
+      if (liveCoords && isValidGeoCoord(liveCoords.lat, liveCoords.lng)) {
+        fd.append('latitude', String(liveCoords.lat));
+        fd.append('longitude', String(liveCoords.lng));
+      }
       if (pinVal) fd.append('pin', pinVal);
 
       try {
@@ -1257,6 +1433,10 @@
 
           const spoken = lang === 'hi' ? data.speech_hi : data.speech_en;
           speak(spoken);
+          const distValid = data.gps_available !== false && data.distance_meters != null && Number(data.distance_meters) >= 0;
+          const distLabel = distValid
+            ? formatDist(Number(data.distance_meters), lang)
+            : (lang === 'hi' ? 'जीपीएस अनुपलब्ध' : 'GPS unavailable');
           showResultModal(
             true,
             lang === 'hi'
@@ -1264,19 +1444,30 @@
               : (pType === 'IN' ? 'Punch in recorded' : 'Punch out recorded'),
             spoken,
             lang === 'hi'
-              ? `समय: ${data.time} | दूरी: ${data.distance_meters} मीटर`
-              : `Time: ${data.time} | Distance: ${data.distance_meters}m`,
+              ? `समय: ${data.time} | दूरी: ${distLabel}`
+              : `Time: ${data.time} | Distance: ${distLabel}`,
             pType === 'IN' ? (lang === 'hi' ? 'आगमन दर्ज (IN)' : 'PRESENT (IN)') : (lang === 'hi' ? 'प्रस्थान दर्ज (OUT)' : 'EXITED (OUT)')
           );
           setPunchMode(pType === 'IN' ? 'OUT' : 'IN');
         } else {
           const spoken = lang === 'hi' ? data.speech_hi : data.speech_en;
           speak(spoken);
-          const geoMeta = data.error === 'INVALID_PIN'
-            ? (lang === 'hi' ? 'पिन सत्यापन विफल' : 'PIN verification failed')
-            : (lang === 'hi'
-              ? `दूरी: ${data.distance_meters} मी (सीमा: ${data.max_radius} मी)`
-              : `Distance: ${data.distance_meters}m (Limit: ${data.max_radius}m)`);
+          let geoMeta = '';
+          if (data.error === 'INVALID_PIN') {
+            geoMeta = lang === 'hi' ? 'पिन सत्यापन विफल' : 'PIN verification failed';
+          } else if (data.error === 'GPS_REQUIRED' || data.error === 'INVALID_COORDINATES') {
+            geoMeta = lang === 'hi' ? 'सही जीपीएस लोकेशन आवश्यक है' : 'Valid live GPS required';
+          } else if (data.distance_meters != null && data.max_radius != null) {
+            const dFormatted = formatDist(Number(data.distance_meters), lang);
+            const accHint = (liveCoords && liveCoords.accuracy > 100 && liveCoords.accuracy < 9000)
+              ? ` • ±${Math.round(liveCoords.accuracy)}m`
+              : '';
+            geoMeta = lang === 'hi'
+              ? `दूरी: ${dFormatted} (सीमा: ${data.max_radius} मी)${accHint}`
+              : `Distance: ${dFormatted} (Limit: ${data.max_radius}m)${accHint}`;
+          } else {
+            geoMeta = data.error || 'ERROR';
+          }
           showResultModal(
             false,
             lang === 'hi' ? 'हाज़िरी अस्वीकृत' : 'Punch denied',

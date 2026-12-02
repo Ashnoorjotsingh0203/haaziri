@@ -1638,22 +1638,28 @@
                   <div class="form-grid" style="margin-top:10px;">
                     <div class="field">
                       <label for="cfg-geo-lat" id="g-lbl-lat">Factory latitude</label>
-                      <input type="text" id="cfg-geo-lat" value="28.5355" class="mono">
+                      <input type="text" id="cfg-geo-lat" value="28.5355" class="mono" oninput="onGeoInputChanged(this)" placeholder="e.g. 28.535512">
                     </div>
                     <div class="field">
                       <label for="cfg-geo-lng" id="g-lbl-lng">Factory longitude</label>
-                      <input type="text" id="cfg-geo-lng" value="77.2732" class="mono">
+                      <input type="text" id="cfg-geo-lng" value="77.2732" class="mono" oninput="onGeoInputChanged(this)" placeholder="e.g. 77.273245">
                     </div>
                     <div class="field">
                       <label for="cfg-geo-radius" id="g-lbl-rad">Allowed radius (meters)</label>
-                      <input type="number" id="cfg-geo-radius" value="150" min="25" max="2000" step="25" class="mono">
+                      <input type="number" id="cfg-geo-radius" value="150" min="10" max="50000" step="1" class="mono">
                     </div>
                     <div style="display:flex; align-items:flex-end;">
-                      <button class="btn btn-secondary" onclick="detectFactoryGps()" style="width:100%;">
+                      <button type="button" class="btn btn-secondary" id="btn-detect-gps-btn" onclick="detectFactoryGps()" style="width:100%;">
                         <i data-lucide="crosshair" width="14" height="14"></i>
                         <span id="btn-detect-gps">Use current location</span>
                       </button>
                     </div>
+                  </div>
+                  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:10px; font-size:12px; color:var(--ink-muted);">
+                    <span id="geo-setup-hint">Tip: You can paste "lat, lng" or a Google Maps link into Latitude.</span>
+                    <a id="geo-map-link" href="https://maps.google.com/?q=28.5355,77.2732" target="_blank" rel="noopener noreferrer" style="color:var(--ink-navy); font-weight:700; text-decoration:underline;">
+                      <span id="txt-verify-map">Verify pin on Google Maps ↗</span>
+                    </a>
                   </div>
                 </div>
               </div>
@@ -2586,6 +2592,13 @@
       document.getElementById('cfg-geo-lat').value = g.latitude ?? 28.5355;
       document.getElementById('cfg-geo-lng').value = g.longitude ?? 77.2732;
       document.getElementById('cfg-geo-radius').value = g.radius_meters ?? 150;
+      updateGeoMapPreview();
+      setGeoSetupHint(
+        lang === 'hi'
+          ? 'सुझाव: आप अक्षांश में "lat, lng" या Google Maps लिंक भी पेस्ट कर सकते हैं।'
+          : 'Tip: You can paste "lat, lng" or a Google Maps link into Latitude.',
+        'muted'
+      );
 
       document.getElementById('qr-comp-label').textContent = ws.company_name;
       document.getElementById('qr-code-value').textContent = ws.company_id;
@@ -2707,8 +2720,50 @@
       renderHolidays(workspaceData.rules.marked_holidays);
     }
 
+    function parseGeoCoordsFromInputs() {
+      const latRaw = String(document.getElementById('cfg-geo-lat').value || '').trim();
+      const lngRaw = String(document.getElementById('cfg-geo-lng').value || '').trim();
+      const radRaw = String(document.getElementById('cfg-geo-radius').value || '').trim();
+      const enabled = document.getElementById('cfg-geo-enabled').checked;
+
+      const lat = latRaw === '' ? NaN : Number(latRaw);
+      const lng = lngRaw === '' ? NaN : Number(lngRaw);
+      const rad = radRaw === '' ? NaN : Number(radRaw);
+
+      if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
+        return { ok: false, error: lang === 'hi' ? 'कृपया सही अक्षांश (-90 से 90) दर्ज करें।' : 'Enter a valid factory latitude (-90 to 90).' };
+      }
+      if (!Number.isFinite(lng) || lng < -180 || lng > 180) {
+        return { ok: false, error: lang === 'hi' ? 'कृपया सही देशांतर (-180 से 180) दर्ज करें।' : 'Enter a valid factory longitude (-180 to 180).' };
+      }
+      if (lat === 0 && lng === 0) {
+        return { ok: false, error: lang === 'hi' ? 'कारखाने के निर्देशांक (0, 0) नहीं हो सकते।' : 'Factory coordinates cannot be (0, 0).' };
+      }
+      if (!Number.isFinite(rad) || rad < 10 || rad > 50000) {
+        return { ok: false, error: lang === 'hi' ? 'दूरी सीमा 10 से 50,000 मीटर के बीच होनी चाहिए।' : 'Allowed radius must be between 10 and 50,000 meters.' };
+      }
+      return {
+        ok: true,
+        geofence: {
+          enabled,
+          latitude: Number(lat.toFixed(6)),
+          longitude: Number(lng.toFixed(6)),
+          radius_meters: Math.round(rad)
+        }
+      };
+    }
+
     async function saveWorkspaceRules(silent = false) {
       if (!workspaceData) return;
+      const geoParsed = parseGeoCoordsFromInputs();
+      if (!geoParsed.ok && !silent) {
+        showToast(geoParsed.error);
+        return;
+      }
+      const geofencePayload = geoParsed.ok
+        ? geoParsed.geofence
+        : (workspaceData.geofence || { enabled: true, latitude: 28.5355, longitude: 77.2732, radius_meters: 150 });
+
       const payload = {
         company_name: document.getElementById('cfg-comp-name').value.trim(),
         company_subtext: document.getElementById('cfg-comp-sub').value.trim(),
@@ -2724,12 +2779,7 @@
           sunday_is_full_ot: document.getElementById('cfg-sun-ot').checked,
           marked_holidays: workspaceData.rules.marked_holidays || []
         },
-        geofence: {
-          enabled: document.getElementById('cfg-geo-enabled').checked,
-          latitude: Number(document.getElementById('cfg-geo-lat').value),
-          longitude: Number(document.getElementById('cfg-geo-lng').value),
-          radius_meters: Number(document.getElementById('cfg-geo-radius').value)
-        },
+        geofence: geofencePayload,
         salary_config: {
           wage_type: document.getElementById('quick-wage-type').value,
           base_rate: Number(document.getElementById('quick-base-rate').value),
@@ -2764,10 +2814,13 @@
         await loadWorkspacesList();
         if (!silent) {
           await runCalculation();
-          showToast(lang === 'hi' ? 'नियम सहेजे गए' : 'Rules and branding saved');
+          showToast(lang === 'hi' ? 'नियम और जीपीएस सहेजे गए' : 'Rules and GPS settings saved');
         } else {
           showToast(lang === 'hi' ? 'सूचना सेटिंग्स सहेजी गईं' : 'Alert settings saved');
         }
+      } else {
+        const errData = await res.json().catch(() => ({}));
+        showToast(errData.error || (lang === 'hi' ? 'सेटिंग्स सहेजने में त्रुटि' : 'Failed to save settings'));
       }
     }
 
@@ -3161,13 +3214,151 @@ Name: Suresh Verma
       await saveWorkspaceRules(true);
     }
 
+    let geoDetectCancel = null;
+
+    function setGeoSetupHint(text, tone = 'muted') {
+      const el = document.getElementById('geo-setup-hint');
+      if (!el) return;
+      el.textContent = text;
+      if (tone === 'warn') {
+        el.style.color = '#9A3412';
+      } else if (tone === 'ok') {
+        el.style.color = 'var(--punch-green)';
+      } else {
+        el.style.color = 'var(--ink-muted)';
+      }
+    }
+
+    function updateGeoMapPreview() {
+      const lat = Number(String(document.getElementById('cfg-geo-lat')?.value || '').trim());
+      const lng = Number(String(document.getElementById('cfg-geo-lng')?.value || '').trim());
+      const link = document.getElementById('geo-map-link');
+      if (!link) return;
+      if (Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+        link.href = `https://maps.google.com/?q=${lat.toFixed(6)},${lng.toFixed(6)}`;
+        link.style.opacity = '1';
+        link.style.pointerEvents = 'auto';
+      } else {
+        link.style.opacity = '0.45';
+        link.style.pointerEvents = 'none';
+      }
+    }
+
+    function onGeoInputChanged(el) {
+      if (el && el.id === 'cfg-geo-lat') {
+        const raw = String(el.value || '').trim();
+        const urlMatch = raw.match(/(?:@|[?&](?:q|ll)=)(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/);
+        const pairMatch = urlMatch || raw.match(/^(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)$/);
+        if (pairMatch) {
+          const latNum = Number(pairMatch[1]);
+          const lngNum = Number(pairMatch[2]);
+          if (Number.isFinite(latNum) && Number.isFinite(lngNum) && latNum >= -90 && latNum <= 90 && lngNum >= -180 && lngNum <= 180) {
+            document.getElementById('cfg-geo-lat').value = latNum.toFixed(6);
+            document.getElementById('cfg-geo-lng').value = lngNum.toFixed(6);
+            setGeoSetupHint(
+              lang === 'hi' ? 'निर्देशांक भर दिए गए — लागू करने के लिए "जीपीएस सहेजें" दबाएं।' : 'Coordinates parsed — click Save GPS to apply.',
+              'ok'
+            );
+          }
+        }
+      }
+      updateGeoMapPreview();
+    }
+
     function detectFactoryGps() {
-      if (!navigator.geolocation) return;
-      navigator.geolocation.getCurrentPosition(pos => {
-        document.getElementById('cfg-geo-lat').value = pos.coords.latitude.toFixed(4);
-        document.getElementById('cfg-geo-lng').value = pos.coords.longitude.toFixed(4);
-        showToast(lang === 'hi' ? 'जीपीएस स्थान प्राप्त हुआ' : 'Current GPS coordinates loaded');
-      });
+      if (!navigator.geolocation) {
+        const msg = lang === 'hi' ? 'यह ब्राउज़र जीपीएस लोकेशन का समर्थन नहीं करता।' : 'Geolocation is not supported in this browser.';
+        setGeoSetupHint(msg, 'warn');
+        showToast(msg);
+        return;
+      }
+      if (geoDetectCancel) {
+        geoDetectCancel();
+        geoDetectCancel = null;
+      }
+      const btn = document.getElementById('btn-detect-gps-btn');
+      const btnLbl = document.getElementById('btn-detect-gps');
+      if (btn) btn.disabled = true;
+      if (btnLbl) btnLbl.textContent = lang === 'hi' ? 'सटीक स्थान खोज रहे हैं...' : 'Acquiring accurate GPS...';
+      setGeoSetupHint(
+        lang === 'hi' ? 'सटीक उपग्रह/जीपीएस सिग्नल की प्रतीक्षा हो रही है...' : 'Waiting for best high-accuracy GPS fix...',
+        'muted'
+      );
+
+      let bestPos = null;
+      let finished = false;
+      let watchId = null;
+      let timerId = null;
+
+      const finish = (errMsg = '') => {
+        if (finished) return;
+        finished = true;
+        if (watchId !== null) {
+          try { navigator.geolocation.clearWatch(watchId); } catch (e) {}
+        }
+        if (timerId !== null) clearTimeout(timerId);
+        geoDetectCancel = null;
+        if (btn) btn.disabled = false;
+        if (btnLbl) btnLbl.textContent = lang === 'hi' ? 'मेरा वर्तमान स्थान लें' : 'Use current location';
+
+        if (bestPos) {
+          const lat = bestPos.coords.latitude;
+          const lng = bestPos.coords.longitude;
+          const acc = Math.round(bestPos.coords.accuracy || 0);
+          document.getElementById('cfg-geo-lat').value = lat.toFixed(6);
+          document.getElementById('cfg-geo-lng').value = lng.toFixed(6);
+          updateGeoMapPreview();
+
+          if (acc > 100) {
+            const msg = lang === 'hi'
+              ? `कमज़ोर अनुमानित स्थान (±${acc} मी) — पीसी/वाई-फाई के कारण अशुद्ध हो सकता है। सटीक स्थान के लिए Google Maps निर्देशांक पेस्ट करें या फोन से सेट करें, फिर "जीपीएस सहेजें" दबाएं।`
+              : `Coarse fix (±${acc}m — likely Wi-Fi/IP). Verify on Map or paste exact Google Maps coordinates, then click Save GPS.`;
+            setGeoSetupHint(msg, 'warn');
+            showToast(lang === 'hi' ? `अनुमानित स्थान मिला (±${acc} मी) — सहेजने से पहले जांचें` : `Coarse location loaded (±${acc}m) — verify on map`);
+          } else {
+            const msg = lang === 'hi'
+              ? `सटीक जीपीएस प्राप्त हुआ (±${acc} मी) — लागू करने के लिए "जीपीएस सहेजें" दबाएं।`
+              : `High-accuracy GPS loaded (±${acc}m) — click Save GPS to apply.`;
+            setGeoSetupHint(msg, 'ok');
+            showToast(lang === 'hi' ? `सटीक जीपीएस प्राप्त हुआ (±${acc} मी)` : `GPS coordinates loaded (±${acc}m)`);
+          }
+        } else if (errMsg) {
+          setGeoSetupHint(errMsg, 'warn');
+          showToast(errMsg);
+        }
+      };
+
+      geoDetectCancel = () => finish('');
+
+      try {
+        watchId = navigator.geolocation.watchPosition(
+          pos => {
+            const acc = Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : 99999;
+            if (!bestPos || acc < (bestPos.coords.accuracy || 99999)) {
+              bestPos = pos;
+            }
+            if (acc <= 20) {
+              finish();
+            }
+          },
+          err => {
+            const msg = err && err.code === 1
+              ? (lang === 'hi' ? 'लोकेशन अनुमति अस्वीकृत है। ब्राउज़र सेटिंग्स में Location चालू करें।' : 'Location permission denied. Enable location access and retry.')
+              : (lang === 'hi' ? 'जीपीएस स्थान प्राप्त नहीं हो सका। कृपया पुनः प्रयास करें।' : 'Could not acquire GPS location. Please try again.');
+            finish(msg);
+          },
+          { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+        );
+        timerId = setTimeout(() => {
+          if (bestPos) {
+            finish();
+          } else {
+            finish(lang === 'hi' ? 'जीपीएस समय समाप्त। कृपया बाहर या फोन से पुनः प्रयास करें।' : 'GPS timed out. Please retry or paste coordinates from Google Maps.');
+          }
+        }, 4500);
+      } catch (e) {
+        finish(lang === 'hi' ? 'जीपीएस त्रुटि हुई।' : 'Failed to start GPS lookup.');
+      }
     }
 
     function onWorkerPayTypeChange() {
@@ -3298,7 +3489,20 @@ Name: Suresh Verma
         const wname = p.worker_name || 'Worker ' + wid;
         const ptype = p.punch_type || 'IN';
         const typeColor = ptype === 'IN' ? 'var(--punch-green)' : 'var(--stamp-red)';
-        const dist = p.distance_meters != null ? `${p.distance_meters}m` : '';
+        const distMeters = p.distance_meters;
+        let dist = '';
+        if (distMeters != null && !Number.isNaN(Number(distMeters))) {
+          const dNum = Number(distMeters);
+          if (dNum < 0) {
+            dist = lang === 'hi' ? 'जीपीएस अनुपलब्ध' : 'GPS N/A';
+          } else if (dNum >= 1000) {
+            dist = `${(dNum / 1000).toFixed(2)} km`;
+          } else {
+            const rounded = Math.round(dNum * 10) / 10;
+            dist = `${rounded}m`;
+          }
+        }
+        const distBadge = dist ? ` (${dist})` : '';
         const pid = p.id || '';
 
         row.innerHTML = `
@@ -3309,7 +3513,7 @@ Name: Suresh Verma
             </span>
           </div>
           <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
-            <span class="mono" style="font-size:12px; color:var(--ink-muted);">${p.date_str || ''} ${p.time_str || ''} (${dist})</span>
+            <span class="mono" style="font-size:12px; color:var(--ink-muted);">${p.date_str || ''} ${p.time_str || ''}${distBadge}</span>
             <button type="button" class="btn-icon-subtle" onclick="deleteSinglePunch('${pid}')" title="${lang === 'hi' ? 'यह हाज़िरी हटाएं' : 'Delete this punch'}" style="color:var(--ink-muted); background:none; border:none; cursor:pointer; padding:3px; border-radius:2px;">
               <i data-lucide="trash-2" width="13" height="13"></i>
             </button>
@@ -4104,6 +4308,7 @@ Name: Suresh Verma
         'g-lbl-lng': 'Factory longitude',
         'g-lbl-rad': 'Allowed radius (meters)',
         'btn-detect-gps': 'Use current location',
+        'txt-verify-map': 'Verify pin on Google Maps ↗',
         'g-workers-title': 'Workers and live gate punches',
         'txt-refresh-punches': 'Refresh',
         'w-th-id': 'ID',
@@ -4255,6 +4460,7 @@ Name: Suresh Verma
         'g-lbl-lng': 'कारखाना देशांतर (Longitude)',
         'g-lbl-rad': 'स्वीकृत दूरी सीमा (मीटर)',
         'btn-detect-gps': 'मेरा वर्तमान स्थान लें',
+        'txt-verify-map': 'Google Maps पर पिन जांचें ↗',
         'g-workers-title': 'कर्मचारी सूची और लाइव गेट पंच',
         'txt-refresh-punches': 'ताज़ा करें',
         'w-th-id': 'आईडी',

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -986,5 +987,139 @@ func TestWorkerPayTypesAndMonthlySalary(t *testing.T) {
 	sal3 := calcOut.Employees[2].Salary
 	if sal3.WageType != "hourly" || sal3.BasePay != 800.0 || sal3.OTPay <= 0 {
 		t.Fatalf("unexpected salary for Worker Three: %+v", sal3)
+	}
+}
+
+func TestGPSDistanceAccuracyAndValidation(t *testing.T) {
+	h := newTestHandler(t)
+
+	// 1. Geodesic accuracy checks (WGS-84)
+	if d := geodesicMeters(28.5355, 77.2732, 28.5355, 77.2732); d != 0 {
+		t.Fatalf("expected 0m for identical points, got %.1f", d)
+	}
+	// ~10 km north along meridian at 28.5355N (0.09 deg lat) -> ~9974.6m (WGS-84 vs ~10007.5m spherical)
+	dNorth := geodesicMeters(28.5355, 77.2732, 28.6255, 77.2732)
+	if math.Abs(dNorth-9974.6) > 2.0 {
+		t.Fatalf("unexpected WGS-84 distance along meridian: got %.1fm", dNorth)
+	}
+	// Known long-distance check: Okhla Delhi (28.5355, 77.2732) -> Pune (18.5204, 73.8567) = 1162571.2m (WGS-84)
+	dLong := geodesicMeters(28.5355, 77.2732, 18.5204, 73.8567)
+	if math.Abs(dLong-1162571.2) > 1.0 {
+		t.Fatalf("unexpected WGS-84 long-range distance Delhi->Pune: got %.1fm", dLong)
+	}
+	// Antimeridian wrap check (-179.999 to +179.999 at equator is ~222.6m)
+	dWrap := geodesicMeters(0.0, -179.999, 0.0, 179.999)
+	if math.Abs(dWrap-222.6) > 1.0 {
+		t.Fatalf("unexpected antimeridian distance: got %.1fm", dWrap)
+	}
+
+	// 2. Create workspace & worker
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/workspaces", strings.NewReader(`{"company_name":"Geo Precision Co","company_subtext":"Delhi"}`)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("create workspace failed: %s", rec.Body.String())
+	}
+	var created struct {
+		Workspace struct {
+			CompanyID string `json:"company_id"`
+		} `json:"workspace"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &created)
+	code := created.Workspace.CompanyID
+
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/workspaces/"+code+"/workers", strings.NewReader(`{"worker_id":"101","name":"Raju","daily_wage":700}`)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("add worker failed: %s", rec.Body.String())
+	}
+
+	// 3. Reject invalid geofence updates (NaN/null, out-of-range, (0,0), bad radius)
+	for _, badBody := range []string{
+		`{"geofence":{"latitude":null,"longitude":77.2732}}`,
+		`{"geofence":{"latitude":95.0,"longitude":77.2732}}`,
+		`{"geofence":{"latitude":28.5,"longitude":185.0}}`,
+		`{"geofence":{"latitude":0,"longitude":0}}`,
+		`{"geofence":{"radius_meters":2}}`,
+	} {
+		rec = httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodPut, "/api/workspaces/"+code+"/rules", strings.NewReader(badBody)))
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("expected 400 for invalid geofence payload %s, got %d: %s", badBody, rec.Code, rec.Body.String())
+		}
+	}
+
+	// Valid fractional radius should round cleanly & high-precision 6-decimal coords should persist
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPut, "/api/workspaces/"+code+"/rules", strings.NewReader(`{"geofence":{"enabled":true,"latitude":28.535512,"longitude":77.273245,"radius_meters":150.0}}`)))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "28.535512") {
+		t.Fatalf("expected valid geofence update to persist 6-decimal coords, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// 4. Missing GPS while geofence enabled must fail with GPS_REQUIRED (NOT fall back to 28.5355, 77.2732!)
+	missingForm := url.Values{
+		"company_code": {code},
+		"worker_id":    {"101"},
+		"punch_type":   {"IN"},
+	}
+	req := httptest.NewRequest(http.MethodPost, "/api/worker/punch", strings.NewReader(missingForm.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "GPS_REQUIRED") {
+		t.Fatalf("expected GPS_REQUIRED when coordinates missing, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// 5. NaN / Inf / partial / out-of-range coordinates must fail with INVALID_COORDINATES
+	for _, badVals := range []url.Values{
+		{"company_code": {code}, "worker_id": {"101"}, "latitude": {"NaN"}, "longitude": {"77.273245"}},
+		{"company_code": {code}, "worker_id": {"101"}, "latitude": {"91.5"}, "longitude": {"77.273245"}},
+		{"company_code": {code}, "worker_id": {"101"}, "latitude": {"28.535512"}},
+	} {
+		badReq := httptest.NewRequest(http.MethodPost, "/api/worker/punch", strings.NewReader(badVals.Encode()))
+		badReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		rec = httptest.NewRecorder()
+		h.ServeHTTP(rec, badReq)
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "INVALID_COORDINATES") {
+			t.Fatalf("expected INVALID_COORDINATES for %v, got %d: %s", badVals, rec.Code, rec.Body.String())
+		}
+	}
+
+	// 6. Sub-meter boundary check: ~150.4m north of (28.535512, 77.273245) should fail and report fractional distance (not "150m away, limit 150m")
+	boundaryLat := 28.535512 + (150.4 / 110828.0) // ~150.4m at 28.5N
+	bForm := url.Values{
+		"company_code": {code},
+		"worker_id":    {"101"},
+		"punch_type":   {"IN"},
+		"latitude":     {fmt.Sprintf("%.7f", boundaryLat)},
+		"longitude":    {"77.273245"},
+	}
+	bReq := httptest.NewRequest(http.MethodPost, "/api/worker/punch", strings.NewReader(bForm.Encode()))
+	bReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, bReq)
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "OUTSIDE_GEOFENCE") {
+		t.Fatalf("expected OUTSIDE_GEOFENCE at 150.4m, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if strings.Contains(rec.Body.String(), "(150m away, limit 150m)") {
+		t.Fatalf("speech_en should show exact fractional distance instead of confusing '150m away, limit 150m': %s", rec.Body.String())
+	}
+
+	// 7. Geofence disabled without GPS records -1 (GPS unavailable) and notification avoids "-1m" / "0m"
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPut, "/api/workspaces/"+code+"/rules", strings.NewReader(`{"geofence":{"enabled":false}}`)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("disable geofence failed: %d %s", rec.Code, rec.Body.String())
+	}
+	noGeoReq := httptest.NewRequest(http.MethodPost, "/api/worker/punch", strings.NewReader(missingForm.Encode()))
+	noGeoReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, noGeoReq)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"distance_meters":-1`) || !strings.Contains(rec.Body.String(), `"gps_available":false`) {
+		t.Fatalf("expected distance_meters:-1 and gps_available:false when geofence off and GPS missing, got %d: %s", rec.Code, rec.Body.String())
+	}
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/workspaces/"+code+"/notifications", nil))
+	if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "-1m") || !strings.Contains(rec.Body.String(), "GPS unavailable") {
+		t.Fatalf("unexpected notification distance message when GPS unavailable: %s", rec.Body.String())
 	}
 }
