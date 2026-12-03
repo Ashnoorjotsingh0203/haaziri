@@ -139,6 +139,19 @@ func TestEndToEndGoAPI(t *testing.T) {
 	if rec.Code != http.StatusOK || !bytes.HasPrefix(rec.Body.Bytes(), []byte("%PDF-")) {
 		t.Fatalf("generate-pdf failed: %d len=%d", rec.Code, rec.Body.Len())
 	}
+
+	// 8. Static face-scanner vendor script & service worker CDN model cache configuration
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/vendor/face-scanner.js", nil))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "HaaziriFace") {
+		t.Fatalf("GET /vendor/face-scanner.js failed: %d", rec.Code)
+	}
+
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/sw.js", nil))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "haaziri-face-models-v1") {
+		t.Fatalf("GET /sw.js missing haaziri-face-models-v1: %d", rec.Code)
+	}
 }
 
 func TestAuthRequiredBlocksAnonymousDashboard(t *testing.T) {
@@ -195,6 +208,7 @@ func TestEmbeddedFSModeForVercel(t *testing.T) {
 		"/sw.js",
 		"/manifest.webmanifest",
 		"/vendor/lucide.min.js",
+		"/vendor/face-scanner.js",
 		"/assets/company_logo.png",
 		"/assets/favicon.svg",
 		"/assets/favicon-32x32.png",
