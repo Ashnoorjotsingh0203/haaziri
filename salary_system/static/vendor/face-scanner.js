@@ -463,13 +463,7 @@
    * Returns a clean reset state for the next worker on a shared gate phone.
    */
   function resetSharedPhoneState(state) {
-    const count = resolveEnrolledFaceCount(state);
-    return {
-      mode: count > 0 ? 'face' : 'manual',
-      selectedWorkerId: '',
-      verifiedFaceEmbedding: null,
-      pinValue: ''
-    };
+    return buildInitialScannerState(state);
   }
 
   return {

@@ -229,12 +229,14 @@ test('cropFaceThumbDataURL returns padded square JPEG data URL when canvas is av
 test('buildInitialScannerState and resetSharedPhoneState manage shared-phone mode and cleanup', () => {
   const initFace = buildInitialScannerState(2);
   assert.equal(initFace.mode, 'face');
+  assert.equal(initFace.enrolledFaceCount, 2);
   assert.equal(initFace.selectedWorkerId, '');
   assert.equal(initFace.verifiedFaceEmbedding, null);
   assert.equal(initFace.pinValue, '');
 
   const initManual = buildInitialScannerState(0);
   assert.equal(initManual.mode, 'manual');
+  assert.equal(initManual.enrolledFaceCount, 0);
 
   const dirty = {
     mode: 'manual',
@@ -245,6 +247,7 @@ test('buildInitialScannerState and resetSharedPhoneState manage shared-phone mod
   };
   assert.deepEqual(resetSharedPhoneState(dirty), {
     mode: 'face',
+    enrolledFaceCount: 3,
     selectedWorkerId: '',
     verifiedFaceEmbedding: null,
     pinValue: ''
@@ -253,10 +256,31 @@ test('buildInitialScannerState and resetSharedPhoneState manage shared-phone mod
   assert.equal(dirty.selectedWorkerId, '201');
   assert.deepEqual(resetSharedPhoneState(0), {
     mode: 'manual',
+    enrolledFaceCount: 0,
     selectedWorkerId: '',
     verifiedFaceEmbedding: null,
     pinValue: ''
   });
+
+  // Repeated shared-phone resets in a loop must preserve enrolledFaceCount and stay in face mode
+  let loopState = buildInitialScannerState(2);
+  for (let i = 0; i < 2; i++) {
+    loopState = {
+      ...loopState,
+      mode: 'manual',
+      selectedWorkerId: `worker-${i}`,
+      verifiedFaceEmbedding: [0.5, 0.5],
+      pinValue: '1234'
+    };
+    loopState = resetSharedPhoneState(loopState);
+    assert.deepEqual(loopState, {
+      mode: 'face',
+      enrolledFaceCount: 2,
+      selectedWorkerId: '',
+      verifiedFaceEmbedding: null,
+      pinValue: ''
+    });
+  }
 });
 
 test('classic browser script evaluation attaches globalThis.HaaziriFace without CommonJS module', () => {
