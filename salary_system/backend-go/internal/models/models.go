@@ -73,14 +73,27 @@ type VAPIDKeys struct {
 
 // WorkerProfile represents an employee enrolled in a company workspace.
 type WorkerProfile struct {
-	WorkerID      string  `json:"worker_id"`
-	Name          string  `json:"name"`
-	HindiName     string  `json:"hindi_name"`
-	Role          string  `json:"role"`
-	DailyWage     float64 `json:"daily_wage"`
-	MonthlySalary float64 `json:"monthly_salary"`
-	PayType       string  `json:"pay_type"` // "monthly_ot", "monthly_no_ot", "hourly"
-	HasPIN        bool    `json:"has_pin,omitempty"`
+	WorkerID       string  `json:"worker_id"`
+	Name           string  `json:"name"`
+	HindiName      string  `json:"hindi_name"`
+	Role           string  `json:"role"`
+	DailyWage      float64 `json:"daily_wage"`
+	MonthlySalary  float64 `json:"monthly_salary"`
+	PayType        string  `json:"pay_type"` // "monthly_ot", "monthly_no_ot", "hourly"
+	HasPIN         bool    `json:"has_pin,omitempty"`
+	HasFace        bool    `json:"has_face,omitempty"`
+	FaceEnrolledAt string  `json:"face_enrolled_at,omitempty"`
+	FaceThumb      string  `json:"-"`
+}
+
+// WorkerFaceRecord holds server-side biometric enrollment data for matching a worker.
+type WorkerFaceRecord struct {
+	WorkerID      string    `json:"worker_id"`
+	Name          string    `json:"name"`
+	HindiName     string    `json:"hindi_name"`
+	HasPIN        bool      `json:"has_pin"`
+	FaceEmbedding []float64 `json:"face_embedding"`
+	FaceThumb     string    `json:"face_thumb,omitempty"`
 }
 
 // RulesConfig stores attendance, break, grace, and overtime policy settings.
