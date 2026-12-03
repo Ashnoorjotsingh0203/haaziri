@@ -15,6 +15,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Tiro+Devanagari+Hindi:ital@0;1&display=swap" rel="stylesheet">
   <script src="vendor/lucide.min.js"></script>
+  <script src="vendor/face-scanner.js"></script>
   <link rel="stylesheet" href="haaziri.css">
   <style>
     /* ========================================================================
@@ -852,6 +853,156 @@
       max-width: 450px;
     }
 
+    /* Face Status Badge & Enrollment Modal */
+    .face-status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: var(--radius-xs);
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .face-status-badge.ready {
+      border: 1px solid var(--punch-green);
+      background: var(--punch-green-soft);
+      color: var(--punch-green);
+    }
+    .face-status-badge.missing {
+      border: 1px solid var(--rule);
+      background: var(--paper);
+      color: var(--ink-subtle);
+      font-weight: 600;
+    }
+    #face-enroll-modal .modal-card {
+      max-width: 540px;
+      max-height: calc(100vh - 32px);
+      overflow-y: auto;
+    }
+    .fe-worker-summary {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px;
+      background: var(--paper);
+      border: 1.5px solid var(--ink-navy);
+      border-radius: var(--radius-xs);
+      margin-bottom: 14px;
+    }
+    .fe-thumb-box {
+      width: 96px;
+      height: 96px;
+      border: 1.5px solid var(--ink-navy);
+      border-radius: var(--radius-xs);
+      background: var(--print-sheet);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      overflow: hidden;
+      flex-shrink: 0;
+      text-align: center;
+      color: var(--ink-subtle);
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .fe-thumb-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .fe-camera-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      max-height: 270px;
+      background: #0E1B2E;
+      border: 2px solid var(--ink-navy);
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+    .fe-camera-stage video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transform: scaleX(-1);
+    }
+    .fe-oval-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+    .fe-oval-guide {
+      width: 50%;
+      height: 76%;
+      border: 2.5px dashed rgba(250, 246, 238, 0.85);
+      border-radius: 50%;
+      box-shadow: 0 0 0 9999px rgba(14, 27, 46, 0.34);
+      transition: border-color 140ms ease, border-style 140ms ease;
+    }
+    .fe-oval-guide.ready {
+      border-color: #22C55E;
+      border-style: solid;
+    }
+    .fe-oval-guide.warn {
+      border-color: #F59E0B;
+    }
+    .fe-status-bar {
+      background: var(--paper);
+      border: 1.5px solid var(--ink-navy);
+      border-radius: var(--radius-xs);
+      padding: 8px 11px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink);
+      margin-bottom: 10px;
+    }
+    .fe-status-bar[data-tone="ready"] {
+      background: var(--punch-green-soft);
+      border-color: var(--punch-green);
+      color: var(--punch-green);
+    }
+    .fe-status-bar[data-tone="warn"] {
+      background: var(--ochre-soft);
+      border-color: var(--ochre);
+      color: #7D5206;
+    }
+    .fe-status-bar[data-tone="error"] {
+      background: var(--stamp-red-soft);
+      border-color: var(--stamp-red);
+      color: var(--stamp-red-hover);
+    }
+    .fe-upload-drop {
+      border: 2px dashed var(--ink-navy);
+      border-radius: var(--radius-xs);
+      padding: 18px 14px;
+      background: var(--paper);
+      text-align: center;
+      margin-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    .fe-error-box {
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 9px 11px;
+      border-radius: var(--radius-xs);
+      border: 1.5px solid var(--stamp-red);
+      background: var(--stamp-red-soft);
+      color: var(--stamp-red-hover);
+      margin-bottom: 12px;
+    }
+
     .toast {
       position: fixed;
       bottom: 22px;
@@ -1685,6 +1836,7 @@
                           <th id="w-th-hi">Hindi name</th>
                           <th id="w-th-wage">Monthly salary / Type</th>
                           <th id="w-th-pin">Gate PIN</th>
+                          <th id="w-th-face">Face</th>
                           <th></th>
                         </tr>
                       </thead>
@@ -1993,6 +2145,104 @@
     </div>
   </div>
 
+  <!-- MODAL: WORKER FACE ENROLLMENT -->
+  <div class="modal-backdrop hidden" id="face-enroll-modal" role="dialog" aria-modal="true" aria-labelledby="fe-modal-title">
+    <div class="modal-card">
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
+        <h3 style="font-size:18px; font-weight:700; display:flex; align-items:center; gap:8px;" id="fe-modal-title-wrap">
+          <i data-lucide="scan-face" width="19" height="19" style="color:var(--stamp-red);"></i>
+          <span id="fe-modal-title">Enroll worker face</span>
+        </h3>
+        <button type="button" class="btn btn-danger-ghost" onclick="closeFaceEnrollModal()" aria-label="Close" id="fe-btn-close">
+          <i data-lucide="x" width="16" height="16"></i>
+        </button>
+      </div>
+
+      <div class="fe-worker-summary">
+        <div class="fe-thumb-box" id="fe-thumb-box">
+          <i data-lucide="scan-face" width="26" height="26"></i>
+          <span>No photo</span>
+        </div>
+        <div style="flex:1; min-width:0;">
+          <div style="font-size:15px; font-weight:700; color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" id="fe-worker-name">—</div>
+          <div class="mono" style="font-size:12px; color:var(--ink-muted); margin-top:2px;" id="fe-worker-id">—</div>
+          <div style="font-size:12px; font-weight:600; margin-top:4px;" id="fe-worker-status">—</div>
+          <div style="margin-top:8px;">
+            <button type="button" class="btn btn-danger-ghost btn-sm hidden" id="fe-btn-remove" onclick="removeEnrolledFace()" style="border:1px solid var(--stamp-red); padding:4px 10px;">
+              <i data-lucide="trash-2" width="13" height="13"></i>
+              <span id="fe-txt-remove">Remove face</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex; gap:6px; margin-bottom:12px;">
+        <button type="button" class="btn btn-primary btn-sm" id="fe-tab-camera" onclick="switchFaceEnrollMode('camera')" style="flex:1;">
+          <i data-lucide="camera" width="14" height="14"></i>
+          <span id="fe-txt-tab-camera">Live camera</span>
+        </button>
+        <button type="button" class="btn btn-secondary btn-sm" id="fe-tab-upload" onclick="switchFaceEnrollMode('upload')" style="flex:1;">
+          <i data-lucide="upload" width="14" height="14"></i>
+          <span id="fe-txt-tab-upload">Upload photo</span>
+        </button>
+      </div>
+
+      <div id="fe-camera-pane">
+        <div class="fe-camera-stage">
+          <video id="fe-video" autoplay playsinline muted></video>
+          <div class="fe-oval-overlay">
+            <div class="fe-oval-guide" id="fe-oval-guide"></div>
+          </div>
+        </div>
+        <div class="fe-status-bar" id="fe-camera-status" data-tone="idle">
+          Click Start Camera to preview live face
+        </div>
+        <div style="display:flex; gap:8px; margin-bottom:14px;">
+          <button type="button" class="btn btn-secondary" id="fe-btn-start-cam" onclick="startEnrollCamera()" style="flex:1;">
+            <i data-lucide="video" width="14" height="14"></i>
+            <span id="fe-txt-start-cam">Start camera</span>
+          </button>
+          <button type="button" class="btn btn-primary" id="fe-btn-capture" onclick="captureEnrollFace()" disabled style="flex:1;">
+            <i data-lucide="camera" width="14" height="14"></i>
+            <span id="fe-txt-capture">Capture face</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="fe-upload-pane" class="hidden">
+        <div class="fe-upload-drop">
+          <div style="font-size:13px; color:var(--ink-muted);" id="fe-upload-hint">
+            Choose a clear front-facing photo of this single worker.
+          </div>
+          <label class="btn btn-secondary" style="cursor:pointer;">
+            <i data-lucide="image" width="14" height="14"></i>
+            <span id="fe-txt-choose-photo">Choose photo</span>
+            <input type="file" id="fe-photo-input" accept="image/*" style="display:none;" onchange="handleFacePhotoUpload(event)">
+          </label>
+        </div>
+        <div class="fe-status-bar" id="fe-upload-status" data-tone="idle" style="margin-bottom:14px;">
+          No photo selected yet
+        </div>
+      </div>
+
+      <div class="field" style="margin-bottom:14px;">
+        <label for="fe-backup-pin" id="fe-lbl-pin">4–6 digit Backup PIN (required)</label>
+        <input type="password" id="fe-backup-pin" maxlength="6" inputmode="numeric" autocomplete="new-password" placeholder="e.g. 1234" class="mono">
+        <div id="fe-pin-hint" style="font-size:12px; color:var(--ink-muted); margin-top:4px;"></div>
+      </div>
+
+      <div id="fe-error-msg" class="fe-error-box hidden" role="alert"></div>
+
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button type="button" class="btn btn-secondary" onclick="closeFaceEnrollModal()" id="fe-btn-cancel">Cancel</button>
+        <button type="button" class="btn btn-primary" onclick="saveFaceEnrollment()" id="fe-btn-save">
+          <i data-lucide="check-circle-2" width="14" height="14"></i>
+          <span id="fe-txt-save">Save face</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <div class="live-alert-stack" id="live-alert-stack" aria-live="assertive"></div>
 
   <div class="toast" id="toast">
@@ -2167,6 +2417,9 @@
     }
 
     function clearWorkspaceUI() {
+      if (typeof closeFaceEnrollModal === 'function') {
+        closeFaceEnrollModal();
+      }
       workspaceData = null;
       calcResult = null;
       activeEmpIdx = 0;
@@ -2397,6 +2650,7 @@
       document.getElementById('auth-password').value = '';
       isPeriodCustomized = false;
       currentCode = '';
+      Object.keys(enrolledFaceThumbs).forEach(k => delete enrolledFaceThumbs[k]);
       clearWorkspaceUI();
       updateAuthUI();
       document.getElementById('modal-owner-auth').classList.add('hidden');
@@ -2504,6 +2758,9 @@
     }
 
     async function switchWorkspace(code) {
+      if (typeof closeFaceEnrollModal === 'function') {
+        closeFaceEnrollModal();
+      }
       if (!code) {
         clearWorkspaceUI();
         return;
@@ -3189,6 +3446,10 @@ Name: Suresh Verma
         if (res.ok) {
           closeDeleteWorkspaceModal();
           showToast(lang === 'hi' ? `कंपनी ${targetCode} हटा दी गई।` : `Company ${targetCode} deleted successfully.`);
+          const thumbPrefix = `${String(targetCode || '').trim().toUpperCase()}:`;
+          Object.keys(enrolledFaceThumbs).forEach(k => {
+            if (k.startsWith(thumbPrefix)) delete enrolledFaceThumbs[k];
+          });
           currentCode = '';
           workspaceData = null;
           await loadWorkspacesList();
@@ -3406,7 +3667,7 @@ Name: Suresh Verma
       tbody.innerHTML = '';
       if (!workers.length) {
         const tr = document.createElement('tr');
-        tr.innerHTML = `<td colspan="6" style="text-align:center; color:var(--ink-muted); padding:14px;">${
+        tr.innerHTML = `<td colspan="7" style="text-align:center; color:var(--ink-muted); padding:14px;">${
           lang === 'hi'
             ? 'अभी कोई कर्मचारी नहीं जोड़ा गया है। नीचे से अपना पहला कर्मचारी जोड़ें।'
             : 'No workers added yet. Add your first worker below.'
@@ -3418,6 +3679,10 @@ Name: Suresh Verma
           const pinBadge = w.has_pin
             ? `<span style="display:inline-block;padding:2px 8px;border:1px solid var(--punch-green);border-radius:2px;font-size:11px;font-weight:700;background:var(--punch-green-soft);color:var(--punch-green);white-space:nowrap;">${lang === 'hi' ? 'पिन सेट' : 'PIN set'}</span>`
             : `<span style="font-size:11.5px;color:var(--ink-subtle);white-space:nowrap;">${lang === 'hi' ? 'कोई पिन नहीं' : 'No PIN'}</span>`;
+
+          const faceBadge = w.has_face
+            ? `<span class="face-status-badge ready">${lang === 'hi' ? 'चेहरा सेट' : 'Face ready'}</span>`
+            : `<span class="face-status-badge missing">${lang === 'hi' ? 'सेट नहीं' : 'No face'}</span>`;
 
           const payType = w.pay_type || 'monthly_ot';
           let payTypeLabel = '';
@@ -3444,17 +3709,28 @@ Name: Suresh Verma
               : 'background:var(--punch-green-soft);color:var(--punch-green);border:1px solid var(--punch-green);');
 
           const typeBadge = `<div style="margin-top:3px;"><span style="display:inline-block;padding:2px 7px;border-radius:2px;font-size:10.5px;font-weight:700;${badgeStyle}white-space:nowrap;">${payTypeLabel}</span></div>`;
+          const safeWidArg = escapeHtml(JSON.stringify(String(w.worker_id || '')));
+          const faceBtnLabel = w.has_face
+            ? (lang === 'hi' ? 'चेहरा अपडेट' : 'Update Face')
+            : (lang === 'hi' ? 'चेहरा पंजीकृत' : 'Enroll Face');
 
           tr.innerHTML = `
-            <td class="mono" style="white-space:nowrap;font-weight:600;">${w.worker_id}</td>
-            <td style="font-weight:600;">${w.name}</td>
-            <td>${w.hindi_name || w.name}</td>
+            <td class="mono" style="white-space:nowrap;font-weight:600;">${escapeHtml(w.worker_id)}</td>
+            <td style="font-weight:600;">${escapeHtml(w.name)}</td>
+            <td>${escapeHtml(w.hindi_name || w.name)}</td>
             <td class="mono">${salaryDisplay} ${typeBadge}</td>
             <td style="white-space:nowrap;">${pinBadge}</td>
+            <td style="white-space:nowrap;">${faceBadge}</td>
             <td style="text-align:right;white-space:nowrap;">
-              <button type="button" class="btn btn-secondary btn-sm" onclick="editWorkerRow('${String(w.worker_id).replace(/'/g, "\\'")}')">
-                ${lang === 'hi' ? 'पिन / संपादित' : 'Edit / PIN'}
-              </button>
+              <div style="display:inline-flex; gap:6px; align-items:center; justify-content:flex-end;">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="openFaceEnrollModal(${safeWidArg})">
+                  <i data-lucide="scan-face" width="13" height="13"></i>
+                  ${faceBtnLabel}
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="editWorkerRow(${safeWidArg})">
+                  ${lang === 'hi' ? 'पिन / संपादित' : 'Edit / PIN'}
+                </button>
+              </div>
             </td>
           `;
           tbody.appendChild(tr);
@@ -3476,6 +3752,7 @@ Name: Suresh Verma
           : 'No mobile punches recorded yet.';
         if (clearBtn) clearBtn.classList.add('hidden');
         if (selAllLbl) selAllLbl.classList.add('hidden');
+        lucide.createIcons();
         return;
       }
       if (clearBtn) clearBtn.classList.remove('hidden');
@@ -3664,6 +3941,881 @@ Name: Suresh Verma
         showToast(lang === 'hi' ? 'कर्मचारी सहेजा गया' : 'Worker saved to workspace');
       }
     }
+
+    const FACE_UPLOAD_MAX_DIM = 960;
+    const FACE_ENROLL_DETECT_INTERVAL_MS = 120;
+    const enrolledFaceThumbs = {};
+    let faceEnrollState = {
+      workerId: '',
+      mode: 'camera',
+      stream: null,
+      rafId: 0,
+      detectInFlight: false,
+      lastDetectAt: 0,
+      sessionSeq: 0,
+      lastReadyEval: null,
+      draftEmbedding: null,
+      draftThumb: '',
+      saving: false,
+      cameraState: 'idle',
+      cameraEvalStatus: 'none',
+      cameraErrorMsg: null,
+      uploadState: 'idle',
+      uploadErrorMsg: null,
+      formErrorMsg: null
+    };
+
+    function faceThumbCacheKey(code, wid) {
+      return `${String(code || '').trim().toUpperCase()}:${String(wid || '').trim()}`;
+    }
+
+    function getEnrollTargetWorker() {
+      if (!workspaceData || !Array.isArray(workspaceData.workers) || !faceEnrollState.workerId) {
+        return null;
+      }
+      return workspaceData.workers.find(w => w.worker_id === faceEnrollState.workerId) || null;
+    }
+
+    function resolveFaceBox(face, frameWidth, frameHeight) {
+      if (!face || typeof face !== 'object') return null;
+      if (Array.isArray(face.box) && face.box.length >= 4 && face.box[2] > 0 && face.box[3] > 0) {
+        return face.box;
+      }
+      if (Array.isArray(face.boxRaw) && face.boxRaw.length >= 4 && frameWidth > 0 && frameHeight > 0) {
+        const w = Number(face.boxRaw[2]) * frameWidth;
+        const h = Number(face.boxRaw[3]) * frameHeight;
+        if (w > 0 && h > 0) {
+          return [Number(face.boxRaw[0]) * frameWidth, Number(face.boxRaw[1]) * frameHeight, w, h];
+        }
+      }
+      return null;
+    }
+
+    function resolveFaceEnrollText(desc, fallbackHi, fallbackEn) {
+      if (!desc) return lang === 'hi' ? fallbackHi : fallbackEn;
+      if (typeof desc === 'string') return desc;
+      if (desc.key) return enrollmentErrorText(desc.key, lang === 'hi' ? desc.hi : desc.en);
+      return lang === 'hi'
+        ? (desc.hi || desc.en || fallbackHi)
+        : (desc.en || desc.hi || fallbackEn);
+    }
+
+    function renderFaceEnrollFormError() {
+      const box = document.getElementById('fe-error-msg');
+      if (!box) return;
+      const desc = faceEnrollState.formErrorMsg;
+      if (!desc) {
+        box.textContent = '';
+        box.classList.add('hidden');
+        return;
+      }
+      const msg = resolveFaceEnrollText(desc, '', '');
+      if (msg) {
+        box.textContent = msg;
+        box.classList.remove('hidden');
+      } else {
+        box.textContent = '';
+        box.classList.add('hidden');
+      }
+    }
+
+    function setFaceEnrollError(errDesc) {
+      if (!errDesc) {
+        faceEnrollState.formErrorMsg = null;
+      } else if (typeof errDesc === 'string') {
+        faceEnrollState.formErrorMsg = { hi: errDesc, en: errDesc };
+      } else {
+        faceEnrollState.formErrorMsg = errDesc;
+      }
+      renderFaceEnrollFormError();
+      return faceEnrollState.formErrorMsg ? resolveFaceEnrollText(faceEnrollState.formErrorMsg, '', '') : '';
+    }
+
+    function renderFaceEnrollPreview() {
+      const box = document.getElementById('fe-thumb-box');
+      const removeBtn = document.getElementById('fe-btn-remove');
+      const w = getEnrollTargetWorker();
+      if (removeBtn) {
+        removeBtn.classList.toggle('hidden', !(w && w.has_face));
+      }
+      if (!box) return;
+
+      const cachedThumb = w ? (enrolledFaceThumbs[faceThumbCacheKey(currentCode, w.worker_id)] || '') : '';
+      const thumbUrl = faceEnrollState.draftThumb || cachedThumb;
+      if (thumbUrl && thumbUrl.startsWith('data:image/jpeg;base64,')) {
+        const img = document.createElement('img');
+        img.src = thumbUrl;
+        img.alt = w ? (w.name || w.worker_id) : 'Worker face preview';
+        box.innerHTML = '';
+        box.appendChild(img);
+        return;
+      }
+
+      if (w && w.has_face) {
+        box.innerHTML = `<i data-lucide="user-check" width="26" height="26" style="color:var(--punch-green);"></i><span style="color:var(--punch-green);">${lang === 'hi' ? 'चेहरा सेट' : 'Saved'}</span>`;
+      } else {
+        box.innerHTML = `<i data-lucide="scan-face" width="26" height="26"></i><span>${lang === 'hi' ? 'फोटो नहीं' : 'No photo'}</span>`;
+      }
+      lucide.createIcons();
+    }
+
+    function updateFaceEnrollDynamicText() {
+      const w = getEnrollTargetWorker();
+      const modalTitleEl = document.getElementById('fe-modal-title');
+      const nameEl = document.getElementById('fe-worker-name');
+      const idEl = document.getElementById('fe-worker-id');
+      const statusEl = document.getElementById('fe-worker-status');
+      const pinLbl = document.getElementById('fe-lbl-pin');
+      const pinHint = document.getElementById('fe-pin-hint');
+      const pinInput = document.getElementById('fe-backup-pin');
+      const startTxt = document.getElementById('fe-txt-start-cam');
+      const camStatus = document.getElementById('fe-camera-status');
+      const upStatus = document.getElementById('fe-upload-status');
+      const saveTxt = document.getElementById('fe-txt-save');
+
+      if (w) {
+        if (modalTitleEl) {
+          modalTitleEl.textContent = w.has_face
+            ? (lang === 'hi' ? 'कर्मचारी का चेहरा अपडेट करें' : 'Update worker face')
+            : (lang === 'hi' ? 'कर्मचारी का चेहरा पंजीकृत करें' : 'Enroll worker face');
+        }
+        if (nameEl) {
+          const displayName = (w.hindi_name && w.hindi_name !== w.name)
+            ? `${w.name} (${w.hindi_name})`
+            : (w.name || w.worker_id);
+          nameEl.textContent = displayName;
+        }
+        if (idEl) {
+          idEl.textContent = `ID: ${w.worker_id}`;
+        }
+        if (statusEl) {
+          if (w.has_face) {
+            statusEl.style.color = 'var(--punch-green)';
+            statusEl.textContent = lang === 'hi' ? 'स्थिति: चेहरा पहले से पंजीकृत है' : 'Status: Face already enrolled';
+          } else {
+            statusEl.style.color = 'var(--ink-muted)';
+            statusEl.textContent = lang === 'hi' ? 'स्थिति: अभी चेहरा पंजीकृत नहीं है' : 'Status: Face not enrolled yet';
+          }
+        }
+        const hasPin = Boolean(w.has_pin);
+        if (pinInput) {
+          pinInput.required = !hasPin;
+        }
+        if (pinLbl) {
+          pinLbl.textContent = hasPin
+            ? (lang === 'hi' ? '4–6 अंकों का बैकअप पिन (वैकल्पिक)' : '4–6 digit Backup PIN (optional)')
+            : (lang === 'hi' ? '4–6 अंकों का बैकअप पिन (आवश्यक)' : '4–6 digit Backup PIN (required)');
+        }
+        if (pinHint) {
+          pinHint.textContent = hasPin
+            ? (lang === 'hi'
+                ? 'पिन पहले से सेट है — पुराना पिन रखने के लिए खाली छोड़ें, या बदलने के लिए नया पिन डालें।'
+                : 'Backup PIN already set — leave blank to keep existing PIN, or enter a new 4–6 digit PIN to change it.')
+            : (lang === 'hi'
+                ? 'इस कर्मचारी का कोई पिन नहीं है — कैमरा न चलने पर बैकअप पिन जरूरी है।'
+                : 'Required because this worker has no existing PIN — ensures fallback if the camera fails.');
+        }
+        if (saveTxt) {
+          saveTxt.textContent = w.has_face
+            ? (lang === 'hi' ? 'चेहरा अपडेट करें' : 'Update face')
+            : (lang === 'hi' ? 'चेहरा सहेजें' : 'Save face');
+        }
+      }
+
+      if (startTxt) {
+        startTxt.textContent = faceEnrollState.cameraState === 'active'
+          ? (lang === 'hi' ? 'कैमरा पुनः चालू करें' : 'Restart camera')
+          : (lang === 'hi' ? 'कैमरा चालू करें' : 'Start camera');
+      }
+
+      if (camStatus) {
+        let tone = 'idle';
+        let msg = lang === 'hi'
+          ? 'लाइव चेहरा देखने के लिए "कैमरा चालू करें" दबाएं।'
+          : 'Click Start Camera to preview live face.';
+        if (faceEnrollState.cameraState === 'loading') {
+          tone = 'idle';
+          msg = lang === 'hi'
+            ? 'चेहरा AI मॉडल और कैमरा शुरू हो रहे हैं...'
+            : 'Loading face AI models and camera...';
+        } else if (faceEnrollState.cameraState === 'captured') {
+          tone = 'ready';
+          msg = lang === 'hi'
+            ? 'चेहरा कैप्चर हो गया! नीचे पिन जांचकर सहेजें।'
+            : 'Face captured! Review Backup PIN below and save.';
+        } else if (faceEnrollState.cameraState === 'error') {
+          tone = 'error';
+          msg = resolveFaceEnrollText(faceEnrollState.cameraErrorMsg, 'कैमरा शुरू नहीं हो सका।', 'Could not start camera.');
+        } else if (faceEnrollState.cameraState === 'active') {
+          const ev = faceEnrollState.cameraEvalStatus;
+          if (ev === 'ready') {
+            tone = 'ready';
+            msg = lang === 'hi'
+              ? 'चेहरा साफ और बीच में है — अब "चेहरा कैप्चर करें" दबाएं।'
+              : 'Face clear and centered — ready to capture.';
+          } else if (ev === 'multiple_faces') {
+            tone = 'warn';
+            msg = lang === 'hi'
+              ? 'एक से अधिक चेहरे दिखे — कैमरे के सामने केवल 1 व्यक्ति रहें।'
+              : 'Multiple faces detected — only 1 person in frame.';
+          } else if (ev === 'poor_quality') {
+            tone = 'warn';
+            msg = lang === 'hi'
+              ? 'अच्छी रोशनी में कैमरे के थोड़ा पास आएं।'
+              : 'Move closer in good lighting for a clear face.';
+          } else {
+            tone = 'idle';
+            msg = lang === 'hi'
+              ? 'कोई चेहरा नहीं दिखा — अंडाकार घेरे के बीच देखें।'
+              : 'No face detected — center face inside the oval guide.';
+          }
+        }
+        camStatus.setAttribute('data-tone', tone);
+        camStatus.textContent = msg;
+      }
+
+      if (upStatus) {
+        let tone = 'idle';
+        let msg = lang === 'hi'
+          ? 'अभी कोई फोटो नहीं चुनी गई है।'
+          : 'No photo selected yet.';
+        if (faceEnrollState.uploadState === 'processing') {
+          tone = 'idle';
+          msg = lang === 'hi'
+            ? 'फोटो से चेहरा जांचा जा रहा है...'
+            : 'Checking face in selected photo...';
+        } else if (faceEnrollState.uploadState === 'ready') {
+          tone = 'ready';
+          msg = lang === 'hi'
+            ? 'फोटो से चेहरा तैयार है! नीचे पिन जांचकर सहेजें।'
+            : 'Face extracted from photo! Review Backup PIN below and save.';
+        } else if (faceEnrollState.uploadState === 'error') {
+          tone = 'error';
+          msg = resolveFaceEnrollText(faceEnrollState.uploadErrorMsg, 'फोटो मान्य नहीं है।', 'Photo could not be used.');
+        }
+        upStatus.setAttribute('data-tone', tone);
+        upStatus.textContent = msg;
+      }
+      renderFaceEnrollFormError();
+    }
+
+    function stopEnrollCamera() {
+      faceEnrollState.sessionSeq += 1;
+      if (faceEnrollState.rafId) {
+        cancelAnimationFrame(faceEnrollState.rafId);
+        faceEnrollState.rafId = 0;
+      }
+      if (faceEnrollState.stream) {
+        try {
+          faceEnrollState.stream.getTracks().forEach(t => {
+            try { t.stop(); } catch (e) {}
+          });
+        } catch (e) {}
+        faceEnrollState.stream = null;
+      }
+      const video = document.getElementById('fe-video');
+      if (video) {
+        try { video.pause(); } catch (e) {}
+        video.srcObject = null;
+      }
+      faceEnrollState.detectInFlight = false;
+      faceEnrollState.lastReadyEval = null;
+      const capBtn = document.getElementById('fe-btn-capture');
+      if (capBtn) capBtn.disabled = true;
+      const startBtn = document.getElementById('fe-btn-start-cam');
+      if (startBtn) startBtn.disabled = false;
+      const guide = document.getElementById('fe-oval-guide');
+      if (guide) guide.classList.remove('ready', 'warn');
+      if (faceEnrollState.cameraState === 'active' || faceEnrollState.cameraState === 'loading') {
+        faceEnrollState.cameraState = 'idle';
+        faceEnrollState.cameraEvalStatus = 'none';
+      }
+    }
+
+    function switchFaceEnrollMode(mode) {
+      const nextMode = mode === 'upload' ? 'upload' : 'camera';
+      faceEnrollState.mode = nextMode;
+      if (nextMode !== 'camera') {
+        stopEnrollCamera();
+      } else {
+        faceEnrollState.sessionSeq += 1;
+      }
+      const tabCam = document.getElementById('fe-tab-camera');
+      const tabUp = document.getElementById('fe-tab-upload');
+      const camPane = document.getElementById('fe-camera-pane');
+      const upPane = document.getElementById('fe-upload-pane');
+      if (tabCam) tabCam.className = 'btn btn-sm ' + (nextMode === 'camera' ? 'btn-primary' : 'btn-secondary');
+      if (tabUp) tabUp.className = 'btn btn-sm ' + (nextMode === 'upload' ? 'btn-primary' : 'btn-secondary');
+      if (camPane) camPane.classList.toggle('hidden', nextMode !== 'camera');
+      if (upPane) upPane.classList.toggle('hidden', nextMode !== 'upload');
+      setFaceEnrollError(null);
+      updateFaceEnrollDynamicText();
+    }
+
+    function openFaceEnrollModal(wid) {
+      if (!currentCode || !workspaceData) return;
+      const w = (workspaceData.workers || []).find(x => x.worker_id === wid);
+      if (!w) return;
+      stopEnrollCamera();
+      faceEnrollState.workerId = w.worker_id;
+      faceEnrollState.draftEmbedding = null;
+      faceEnrollState.draftThumb = '';
+      faceEnrollState.saving = false;
+      faceEnrollState.cameraState = 'idle';
+      faceEnrollState.cameraEvalStatus = 'none';
+      faceEnrollState.cameraErrorMsg = null;
+      faceEnrollState.uploadState = 'idle';
+      faceEnrollState.uploadErrorMsg = null;
+
+      const pinInput = document.getElementById('fe-backup-pin');
+      if (pinInput) pinInput.value = '';
+      const photoInput = document.getElementById('fe-photo-input');
+      if (photoInput) photoInput.value = '';
+      const saveBtn = document.getElementById('fe-btn-save');
+      if (saveBtn) saveBtn.disabled = false;
+      const removeBtn = document.getElementById('fe-btn-remove');
+      if (removeBtn) removeBtn.disabled = false;
+
+      setFaceEnrollError(null);
+      switchFaceEnrollMode('camera');
+      renderFaceEnrollPreview();
+      updateFaceEnrollDynamicText();
+
+      const modal = document.getElementById('face-enroll-modal');
+      if (modal) modal.classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeFaceEnrollModal() {
+      stopEnrollCamera();
+      faceEnrollState.workerId = '';
+      faceEnrollState.draftEmbedding = null;
+      faceEnrollState.draftThumb = '';
+      faceEnrollState.saving = false;
+      faceEnrollState.cameraState = 'idle';
+      faceEnrollState.cameraEvalStatus = 'none';
+      faceEnrollState.cameraErrorMsg = null;
+      faceEnrollState.uploadState = 'idle';
+      faceEnrollState.uploadErrorMsg = null;
+      setFaceEnrollError(null);
+      const modal = document.getElementById('face-enroll-modal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    async function startEnrollCamera() {
+      if (!window.HaaziriFace) {
+        const errDesc = {
+          hi: 'फेस स्कैनर मॉड्यूल लोड नहीं हो सका।',
+          en: 'Face scanner module failed to load.'
+        };
+        faceEnrollState.cameraState = 'error';
+        faceEnrollState.cameraErrorMsg = errDesc;
+        setFaceEnrollError(errDesc);
+        updateFaceEnrollDynamicText();
+        return;
+      }
+      if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+        const errDesc = {
+          hi: 'इस ब्राउज़र में कैमरा उपलब्ध नहीं है — "फोटो अपलोड करें" विकल्प चुनें।',
+          en: 'Camera is unavailable in this browser — switch to Upload Photo.'
+        };
+        faceEnrollState.cameraState = 'error';
+        faceEnrollState.cameraErrorMsg = errDesc;
+        setFaceEnrollError(errDesc);
+        updateFaceEnrollDynamicText();
+        return;
+      }
+
+      stopEnrollCamera();
+      const seq = ++faceEnrollState.sessionSeq;
+      setFaceEnrollError(null);
+      faceEnrollState.cameraState = 'loading';
+      faceEnrollState.cameraEvalStatus = 'none';
+      faceEnrollState.cameraErrorMsg = null;
+      const startBtn = document.getElementById('fe-btn-start-cam');
+      if (startBtn) startBtn.disabled = true;
+      updateFaceEnrollDynamicText();
+
+      let obtainedStream = null;
+      try {
+        obtainedStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+          audio: false
+        });
+        if (seq !== faceEnrollState.sessionSeq || faceEnrollState.mode !== 'camera') {
+          obtainedStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
+          return;
+        }
+        faceEnrollState.stream = obtainedStream;
+        const video = document.getElementById('fe-video');
+        if (video) {
+          video.srcObject = obtainedStream;
+          await video.play().catch(() => {});
+        }
+        const human = await window.HaaziriFace.createHumanInstance();
+        if (seq !== faceEnrollState.sessionSeq || faceEnrollState.mode !== 'camera') {
+          stopEnrollCamera();
+          return;
+        }
+        faceEnrollState.cameraState = 'active';
+        faceEnrollState.lastDetectAt = 0;
+        if (startBtn) startBtn.disabled = false;
+        updateFaceEnrollDynamicText();
+        runEnrollDetectLoop(human, seq);
+      } catch (err) {
+        if (obtainedStream) {
+          try { obtainedStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+        }
+        if (seq !== faceEnrollState.sessionSeq) return;
+        stopEnrollCamera();
+        const isDenied = err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError');
+        const errDesc = isDenied
+          ? {
+              hi: 'कैमरा अनुमति अस्वीकृत है। ब्राउज़र में कैमरा चालू करें या फोटो अपलोड करें।',
+              en: 'Camera permission denied. Allow camera access or use Upload Photo.'
+            }
+          : {
+              hi: 'कैमरा या फेस AI मॉडल शुरू नहीं हो सका — कृपया फोटो अपलोड करें।',
+              en: 'Could not initialize camera or face AI models — please try Upload Photo.'
+            };
+        faceEnrollState.cameraState = 'error';
+        faceEnrollState.cameraErrorMsg = errDesc;
+        setFaceEnrollError(errDesc);
+        updateFaceEnrollDynamicText();
+      }
+    }
+
+    async function runEnrollDetectLoop(human, seq) {
+      if (seq !== faceEnrollState.sessionSeq || !faceEnrollState.stream || faceEnrollState.mode !== 'camera') {
+        return;
+      }
+      const video = document.getElementById('fe-video');
+      const now = performance.now();
+      if (
+        video &&
+        video.readyState >= 2 &&
+        video.videoWidth > 0 &&
+        video.videoHeight > 0 &&
+        !faceEnrollState.detectInFlight &&
+        (now - faceEnrollState.lastDetectAt >= FACE_ENROLL_DETECT_INTERVAL_MS)
+      ) {
+        faceEnrollState.detectInFlight = true;
+        faceEnrollState.lastDetectAt = now;
+        try {
+          const result = await human.detect(video);
+          if (seq !== faceEnrollState.sessionSeq || !faceEnrollState.stream || faceEnrollState.mode !== 'camera') {
+            return;
+          }
+          const evalRes = window.HaaziriFace.evaluateFaceFrame(result, video.videoWidth, video.videoHeight);
+          const box = evalRes.face ? resolveFaceBox(evalRes.face, video.videoWidth, video.videoHeight) : null;
+          const hasVec = Boolean(evalRes.face && evalRes.face.embedding && evalRes.face.embedding.length >= 128);
+          const isReady = evalRes.status === 'ready' && Boolean(box) && hasVec;
+
+          faceEnrollState.lastReadyEval = isReady ? { face: evalRes.face, box } : null;
+          faceEnrollState.cameraEvalStatus = isReady
+            ? 'ready'
+            : (evalRes.status === 'ready' ? 'poor_quality' : evalRes.status);
+
+          const capBtn = document.getElementById('fe-btn-capture');
+          if (capBtn) capBtn.disabled = !isReady;
+          const guide = document.getElementById('fe-oval-guide');
+          if (guide) {
+            guide.classList.toggle('ready', isReady);
+            guide.classList.toggle('warn', !isReady && (faceEnrollState.cameraEvalStatus === 'multiple_faces' || faceEnrollState.cameraEvalStatus === 'poor_quality'));
+          }
+          updateFaceEnrollDynamicText();
+        } catch (err) {
+          if (seq === faceEnrollState.sessionSeq) {
+            faceEnrollState.lastReadyEval = null;
+            const capBtn = document.getElementById('fe-btn-capture');
+            if (capBtn) capBtn.disabled = true;
+          }
+        } finally {
+          if (seq === faceEnrollState.sessionSeq) {
+            faceEnrollState.detectInFlight = false;
+          }
+        }
+      }
+
+      if (seq === faceEnrollState.sessionSeq && faceEnrollState.stream && faceEnrollState.mode === 'camera') {
+        faceEnrollState.rafId = requestAnimationFrame(() => runEnrollDetectLoop(human, seq));
+      }
+    }
+
+    function captureEnrollFace() {
+      const ready = faceEnrollState.lastReadyEval;
+      const video = document.getElementById('fe-video');
+      if (!ready || !ready.face || !ready.box || !video || !video.videoWidth || !window.HaaziriFace) {
+        return;
+      }
+      const embedding = window.HaaziriFace.averageEmbeddings([ready.face.embedding]);
+      const thumb = window.HaaziriFace.cropFaceThumbDataURL(video, ready.box, 96, 0.78);
+      if (!embedding.length || !thumb) {
+        const errDesc = {
+          hi: 'चेहरा कैप्चर नहीं हो सका — कृपया दोबारा प्रयास करें।',
+          en: 'Could not capture face — please try again.'
+        };
+        const msg = setFaceEnrollError(errDesc);
+        showToast(msg);
+        return;
+      }
+
+      faceEnrollState.draftEmbedding = embedding;
+      faceEnrollState.draftThumb = thumb;
+      faceEnrollState.cameraState = 'captured';
+      faceEnrollState.cameraEvalStatus = 'ready';
+      faceEnrollState.cameraErrorMsg = null;
+      setFaceEnrollError(null);
+      stopEnrollCamera();
+      renderFaceEnrollPreview();
+      updateFaceEnrollDynamicText();
+      showToast(lang === 'hi' ? 'चेहरा कैप्चर हो गया' : 'Face captured');
+    }
+
+    function loadImageElementFromFile(file) {
+      return new Promise((resolve, reject) => {
+        const objUrl = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          URL.revokeObjectURL(objUrl);
+          resolve(img);
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(objUrl);
+          reject(new Error('Invalid image file'));
+        };
+        img.src = objUrl;
+      });
+    }
+
+    async function handleFacePhotoUpload(event) {
+      const inputEl = event && event.target ? event.target : document.getElementById('fe-photo-input');
+      const file = inputEl && inputEl.files ? inputEl.files[0] : null;
+      if (!file) return;
+
+      stopEnrollCamera();
+      const seq = ++faceEnrollState.sessionSeq;
+      faceEnrollState.draftEmbedding = null;
+      faceEnrollState.draftThumb = '';
+      faceEnrollState.cameraState = 'idle';
+      faceEnrollState.cameraEvalStatus = 'none';
+      faceEnrollState.cameraErrorMsg = null;
+      faceEnrollState.uploadErrorMsg = null;
+      setFaceEnrollError(null);
+      renderFaceEnrollPreview();
+
+      if (!window.HaaziriFace) {
+        const errDesc = {
+          hi: 'फेस स्कैनर मॉड्यूल उपलब्ध नहीं है।',
+          en: 'Face scanner module unavailable.'
+        };
+        faceEnrollState.uploadState = 'error';
+        faceEnrollState.uploadErrorMsg = errDesc;
+        const msg = setFaceEnrollError(errDesc);
+        showToast(msg);
+        updateFaceEnrollDynamicText();
+        if (inputEl) inputEl.value = '';
+        return;
+      }
+      if (file.type && !file.type.startsWith('image/')) {
+        const errDesc = {
+          hi: 'कृपया केवल PNG या JPG फोटो चुनें।',
+          en: 'Please choose a valid image file.'
+        };
+        faceEnrollState.uploadState = 'error';
+        faceEnrollState.uploadErrorMsg = errDesc;
+        const msg = setFaceEnrollError(errDesc);
+        showToast(msg);
+        renderFaceEnrollPreview();
+        updateFaceEnrollDynamicText();
+        if (inputEl) inputEl.value = '';
+        return;
+      }
+
+      faceEnrollState.uploadState = 'processing';
+      updateFaceEnrollDynamicText();
+
+      try {
+        const img = await loadImageElementFromFile(file);
+        if (seq !== faceEnrollState.sessionSeq || faceEnrollState.mode !== 'upload') return;
+
+        const srcW = Number(img.naturalWidth || img.width || 0);
+        const srcH = Number(img.naturalHeight || img.height || 0);
+        if (!(srcW > 0 && srcH > 0)) {
+          throw new Error('Empty image dimensions');
+        }
+
+        const scale = Math.min(1, FACE_UPLOAD_MAX_DIM / Math.max(srcW, srcH));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(srcW * scale));
+        canvas.height = Math.max(1, Math.round(srcH * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('Canvas context unavailable');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+        const human = await window.HaaziriFace.createHumanInstance();
+        if (seq !== faceEnrollState.sessionSeq || faceEnrollState.mode !== 'upload') return;
+
+        const result = await human.detect(canvas);
+        if (seq !== faceEnrollState.sessionSeq || faceEnrollState.mode !== 'upload') return;
+
+        const rawFaces = result && Array.isArray(result.face) ? result.face : [];
+        const evalRes = window.HaaziriFace.evaluateFaceFrame(result, canvas.width, canvas.height);
+        const credibleFaces = rawFaces.filter(f => (typeof f?.boxScore === 'number' ? f.boxScore : 0) >= 0.55);
+
+        if (evalRes.status === 'no_face' || rawFaces.length === 0) {
+          const errDesc = {
+            hi: 'फोटो में कोई चेहरा नहीं मिला — कृपया साफ फ्रंट फोटो चुनें।',
+            en: 'No face found in photo — please choose a clear front-facing photo.'
+          };
+          faceEnrollState.draftEmbedding = null;
+          faceEnrollState.draftThumb = '';
+          faceEnrollState.uploadState = 'error';
+          faceEnrollState.uploadErrorMsg = errDesc;
+          const msg = setFaceEnrollError(errDesc);
+          showToast(msg);
+          renderFaceEnrollPreview();
+          updateFaceEnrollDynamicText();
+          return;
+        }
+
+        if (evalRes.status === 'multiple_faces' || credibleFaces.length > 1) {
+          const errDesc = {
+            hi: 'फोटो में एक से अधिक चेहरे मिले — केवल 1 व्यक्ति की फोटो चुनें।',
+            en: 'Multiple faces found in photo — please choose a photo with only 1 person.'
+          };
+          faceEnrollState.draftEmbedding = null;
+          faceEnrollState.draftThumb = '';
+          faceEnrollState.uploadState = 'error';
+          faceEnrollState.uploadErrorMsg = errDesc;
+          const msg = setFaceEnrollError(errDesc);
+          showToast(msg);
+          renderFaceEnrollPreview();
+          updateFaceEnrollDynamicText();
+          return;
+        }
+
+        const face = evalRes.face || credibleFaces[0] || rawFaces[0];
+        const box = resolveFaceBox(face, canvas.width, canvas.height);
+        const emb = face && face.embedding ? window.HaaziriFace.averageEmbeddings([face.embedding]) : [];
+        const boxScore = face && typeof face.boxScore === 'number' ? face.boxScore : 0;
+        const boxRatio = box ? (box[2] / canvas.width) : 0;
+
+        if (!box || emb.length < 128 || boxScore < 0.60 || boxRatio < 0.08) {
+          const errDesc = {
+            hi: 'फोटो में चेहरा स्पष्ट नहीं है — कृपया साफ और रोशनी वाली फोटो चुनें।',
+            en: 'Face in photo is too blurry or small — please choose a clearer photo.'
+          };
+          faceEnrollState.draftEmbedding = null;
+          faceEnrollState.draftThumb = '';
+          faceEnrollState.uploadState = 'error';
+          faceEnrollState.uploadErrorMsg = errDesc;
+          const msg = setFaceEnrollError(errDesc);
+          showToast(msg);
+          renderFaceEnrollPreview();
+          updateFaceEnrollDynamicText();
+          return;
+        }
+
+        const thumb = window.HaaziriFace.cropFaceThumbDataURL(canvas, box, 96, 0.78);
+        if (!thumb) {
+          throw new Error('Failed to crop face thumbnail');
+        }
+
+        faceEnrollState.draftEmbedding = emb;
+        faceEnrollState.draftThumb = thumb;
+        faceEnrollState.uploadState = 'ready';
+        faceEnrollState.uploadErrorMsg = null;
+        renderFaceEnrollPreview();
+        updateFaceEnrollDynamicText();
+        showToast(lang === 'hi' ? 'फोटो से चेहरा तैयार है' : 'Face ready from photo');
+      } catch (err) {
+        if (seq !== faceEnrollState.sessionSeq || faceEnrollState.mode !== 'upload') return;
+        const errDesc = {
+          hi: 'फोटो प्रोसेस नहीं हो सकी — कृपया दूसरी फोटो या कैमरा आज़माएं।',
+          en: 'Could not process photo — please try another photo or live camera.'
+        };
+        faceEnrollState.draftEmbedding = null;
+        faceEnrollState.draftThumb = '';
+        faceEnrollState.uploadState = 'error';
+        faceEnrollState.uploadErrorMsg = errDesc;
+        const msg = setFaceEnrollError(errDesc);
+        showToast(msg);
+        renderFaceEnrollPreview();
+        updateFaceEnrollDynamicText();
+      } finally {
+        if (inputEl) inputEl.value = '';
+      }
+    }
+
+    function enrollmentErrorText(code, fallbackMsg) {
+      switch (code) {
+        case 'NO_FACE_CAPTURED':
+          return lang === 'hi'
+            ? 'कृपया पहले कैमरे से चेहरा कैप्चर करें या फोटो अपलोड करें।'
+            : 'Please capture a face or upload a photo first.';
+        case 'BACKUP_PIN_REQUIRED':
+          return lang === 'hi'
+            ? '4–6 अंकों का बैकअप पिन आवश्यक है क्योंकि इस कर्मचारी का कोई पिन सेट नहीं है।'
+            : 'A 4–6 digit backup PIN is required for workers without an existing PIN.';
+        case 'INVALID_BACKUP_PIN':
+          return lang === 'hi'
+            ? 'बैकअप पिन केवल 4 से 6 अंकों (0–9) का होना चाहिए।'
+            : 'Backup PIN must be 4 to 6 numeric digits.';
+        case 'INVALID_FACE_PAYLOAD':
+          return lang === 'hi'
+            ? 'चेहरा डेटा अमान्य है — कृपया दोबारा कैप्चर करें।'
+            : 'Invalid face data — please capture or upload again.';
+        default:
+          return fallbackMsg || (lang === 'hi' ? 'चेहरा सहेजने में त्रुटि हुई।' : 'Failed to save worker face.');
+      }
+    }
+
+    async function saveFaceEnrollment() {
+      const w = getEnrollTargetWorker();
+      if (!currentCode || !w || faceEnrollState.saving) return;
+      if (!window.HaaziriFace) {
+        setFaceEnrollError({
+          hi: 'फेस स्कैनर मॉड्यूल लोड नहीं हुआ।',
+          en: 'Face scanner module not loaded.'
+        });
+        return;
+      }
+
+      const pinEl = document.getElementById('fe-backup-pin');
+      const pinVal = pinEl ? pinEl.value : '';
+      const validation = window.HaaziriFace.validateEnrollmentDraft({
+        hasExistingPin: Boolean(w.has_pin),
+        backupPin: pinVal,
+        hasEmbedding: Array.isArray(faceEnrollState.draftEmbedding) && faceEnrollState.draftEmbedding.length >= 128
+      });
+
+      if (!validation.ok) {
+        const msg = setFaceEnrollError({ key: validation.errorKey });
+        showToast(msg);
+        if ((validation.errorKey === 'BACKUP_PIN_REQUIRED' || validation.errorKey === 'INVALID_BACKUP_PIN') && pinEl) {
+          pinEl.focus();
+        }
+        return;
+      }
+
+      setFaceEnrollError(null);
+      faceEnrollState.saving = true;
+      const saveBtn = document.getElementById('fe-btn-save');
+      if (saveBtn) saveBtn.disabled = true;
+
+      try {
+        const res = await apiFetch(`/api/workspaces/${encodeURIComponent(currentCode)}/workers/${encodeURIComponent(w.worker_id)}/face`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            embedding: faceEnrollState.draftEmbedding,
+            face_thumb: faceEnrollState.draftThumb || '',
+            backup_pin: pinVal.trim()
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const msg = setFaceEnrollError({
+            key: data.error,
+            hi: data.message || data.error || 'चेहरा सहेजने में त्रुटि हुई।',
+            en: data.message || data.error || 'Failed to save worker face.'
+          });
+          showToast(msg);
+          return;
+        }
+
+        const savedThumb = data.face_thumb || faceEnrollState.draftThumb || '';
+        if (savedThumb) {
+          enrolledFaceThumbs[faceThumbCacheKey(currentCode, w.worker_id)] = savedThumb;
+        }
+        if (data.workspace) {
+          workspaceData = data.workspace;
+        } else if (data.worker && workspaceData && Array.isArray(workspaceData.workers)) {
+          workspaceData.workers = workspaceData.workers.map(item => item.worker_id === w.worker_id ? data.worker : item);
+        }
+        renderWorkersAndPunches((workspaceData && workspaceData.workers) || [], (workspaceData && workspaceData.live_punches) || []);
+        closeFaceEnrollModal();
+        showToast(lang === 'hi' ? 'कर्मचारी का चेहरा सहेजा गया' : 'Worker face saved');
+      } catch (err) {
+        const msg = setFaceEnrollError({
+          hi: 'चेहरा सहेजने में नेटवर्क त्रुटि हुई।',
+          en: 'Network error while saving face.'
+        });
+        showToast(msg);
+      } finally {
+        faceEnrollState.saving = false;
+        if (saveBtn) saveBtn.disabled = false;
+      }
+    }
+
+    async function removeEnrolledFace() {
+      const w = getEnrollTargetWorker();
+      if (!currentCode || !w || !w.has_face || faceEnrollState.saving) return;
+
+      const confirmMsg = lang === 'hi'
+        ? `क्या आप ${w.name} (${w.worker_id}) का पंजीकृत चेहरा हटाना चाहते हैं?`
+        : `Remove the enrolled face for ${w.name} (${w.worker_id})?`;
+      if (!confirm(confirmMsg)) return;
+
+      setFaceEnrollError(null);
+      faceEnrollState.saving = true;
+      const removeBtn = document.getElementById('fe-btn-remove');
+      const saveBtn = document.getElementById('fe-btn-save');
+      if (removeBtn) removeBtn.disabled = true;
+      if (saveBtn) saveBtn.disabled = true;
+
+      try {
+        const res = await apiFetch(`/api/workspaces/${encodeURIComponent(currentCode)}/workers/${encodeURIComponent(w.worker_id)}/face`, {
+          method: 'DELETE'
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const msg = setFaceEnrollError({
+            hi: data.message || data.error || 'चेहरा हटाया नहीं जा सका।',
+            en: data.message || data.error || 'Could not remove face.'
+          });
+          showToast(msg);
+          return;
+        }
+
+        delete enrolledFaceThumbs[faceThumbCacheKey(currentCode, w.worker_id)];
+        if (data.workspace) {
+          workspaceData = data.workspace;
+        } else if (data.worker && workspaceData && Array.isArray(workspaceData.workers)) {
+          workspaceData.workers = workspaceData.workers.map(item => item.worker_id === w.worker_id ? data.worker : item);
+        }
+        renderWorkersAndPunches((workspaceData && workspaceData.workers) || [], (workspaceData && workspaceData.live_punches) || []);
+        closeFaceEnrollModal();
+        showToast(lang === 'hi' ? 'कर्मचारी का चेहरा हटाया गया' : 'Enrolled face removed');
+      } catch (err) {
+        const msg = setFaceEnrollError({
+          hi: 'चेहरा हटाने में नेटवर्क त्रुटि हुई।',
+          en: 'Network error while removing face.'
+        });
+        showToast(msg);
+      } finally {
+        faceEnrollState.saving = false;
+        if (removeBtn) removeBtn.disabled = false;
+        if (saveBtn) saveBtn.disabled = false;
+      }
+    }
+
+    (function bindFaceEnrollModalDismiss() {
+      const modal = document.getElementById('face-enroll-modal');
+      if (modal) {
+        modal.addEventListener('click', (e) => {
+          if (e.target === modal) {
+            closeFaceEnrollModal();
+          }
+        });
+      }
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && modal && !modal.classList.contains('hidden')) {
+          closeFaceEnrollModal();
+        }
+      });
+    })();
 
     function printQrSignboard() {
       if (!currentCode || !workspaceData) return;
@@ -4316,6 +5468,7 @@ Name: Suresh Verma
         'w-th-hi': 'Hindi name',
         'w-th-wage': 'Monthly salary / Type',
         'w-th-pin': 'Gate PIN',
+        'w-th-face': 'Face',
         'w-lbl-id': 'Worker ID',
         'w-lbl-name': 'English name',
         'w-lbl-hi': 'Hindi name',
@@ -4375,7 +5528,17 @@ Name: Suresh Verma
         'n-tg-hint': 'Free setup: message @BotFather on Telegram with /newbot to get a token, message your new bot, and paste your Chat ID (via @userinfobot).',
         'n-chk-wh': 'Free ntfy.sh / Webhook URL (Slack, Discord, or free ntfy mobile app)',
         'n-lbl-wh-url': 'Webhook or ntfy.sh topic URL',
-        'n-wh-hint': 'Tip: install the free ntfy app on Android/iOS, subscribe to a private topic URL like https://ntfy.sh/haaziri-myplant-9182, and paste it above.'
+        'n-wh-hint': 'Tip: install the free ntfy app on Android/iOS, subscribe to a private topic URL like https://ntfy.sh/haaziri-myplant-9182, and paste it above.',
+        'fe-modal-title': 'Enroll worker face',
+        'fe-txt-remove': 'Remove face',
+        'fe-txt-tab-camera': 'Live camera',
+        'fe-txt-tab-upload': 'Upload photo',
+        'fe-txt-start-cam': 'Start camera',
+        'fe-txt-capture': 'Capture face',
+        'fe-upload-hint': 'Choose a clear front-facing photo of this single worker.',
+        'fe-txt-choose-photo': 'Choose photo',
+        'fe-btn-cancel': 'Cancel',
+        'fe-txt-save': 'Save face'
       },
       hi: {
         'txt-brand-name': 'हाज़िरी',
@@ -4468,6 +5631,7 @@ Name: Suresh Verma
         'w-th-hi': 'हिंदी नाम',
         'w-th-wage': 'मासिक वेतन / प्रकार',
         'w-th-pin': 'गेट पिन',
+        'w-th-face': 'चेहरा',
         'w-lbl-id': 'कर्मचारी आईडी',
         'w-lbl-name': 'अंग्रेजी नाम',
         'w-lbl-hi': 'हिंदी नाम',
@@ -4527,7 +5691,17 @@ Name: Suresh Verma
         'n-tg-hint': 'मुफ्त सेटअप: Telegram पर @BotFather को /newbot भेजकर टोकन लें, अपने बॉट को मैसेज करें और @userinfobot से अपनी Chat ID डालें।',
         'n-chk-wh': 'मुफ्त ntfy.sh / Webhook URL (ntfy मोबाइल ऐप, Slack या Discord)',
         'n-lbl-wh-url': 'Webhook या ntfy.sh टॉपिक URL',
-        'n-wh-hint': 'सुझाव: फोन पर मुफ्त ntfy ऐप इंस्टॉल करें, https://ntfy.sh/haaziri-myplant-9182 जैसा निजी टॉपिक जोड़ें और ऊपर पेस्ट करें।'
+        'n-wh-hint': 'सुझाव: फोन पर मुफ्त ntfy ऐप इंस्टॉल करें, https://ntfy.sh/haaziri-myplant-9182 जैसा निजी टॉपिक जोड़ें और ऊपर पेस्ट करें।',
+        'fe-modal-title': 'कर्मचारी का चेहरा पंजीकृत करें',
+        'fe-txt-remove': 'चेहरा हटाएं',
+        'fe-txt-tab-camera': 'लाइव कैमरा',
+        'fe-txt-tab-upload': 'फोटो अपलोड करें',
+        'fe-txt-start-cam': 'कैमरा चालू करें',
+        'fe-txt-capture': 'चेहरा कैप्चर करें',
+        'fe-upload-hint': 'इस एक कर्मचारी की साफ फ्रंट-फेसिंग फोटो चुनें।',
+        'fe-txt-choose-photo': 'फोटो चुनें',
+        'fe-btn-cancel': 'रद्द करें',
+        'fe-txt-save': 'चेहरा सहेजें'
       }
     };
 
@@ -4554,6 +5728,15 @@ Name: Suresh Verma
       if (workspaceData) {
         renderShiftsTable(workspaceData.shifts || []);
         renderWorkersAndPunches(workspaceData.workers || [], workspaceData.live_punches || []);
+      }
+      if (typeof updateFaceEnrollDynamicText === 'function' && (
+        faceEnrollState.workerId ||
+        faceEnrollState.formErrorMsg ||
+        faceEnrollState.uploadErrorMsg ||
+        faceEnrollState.cameraErrorMsg
+      )) {
+        renderFaceEnrollPreview();
+        updateFaceEnrollDynamicText();
       }
       renderNotificationCenter();
       syncPushDeviceStatus();

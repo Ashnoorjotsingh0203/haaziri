@@ -1,3 +1,6 @@
+const FACE_CACHE_NAME = 'haaziri-face-models-v1';
+const HUMAN_CDN_PREFIX = 'https://cdn.jsdelivr.net/npm/@vladmandic/human@3.3.6/';
+
 self.addEventListener('install', (event) => {
   self.skipWaiting();
 });
@@ -71,5 +74,28 @@ self.addEventListener('notificationclick', (event) => {
         return self.clients.openWindow(targetUrl);
       }
     })
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (!req || req.method !== 'GET' || !req.url || !req.url.startsWith(HUMAN_CDN_PREFIX)) {
+    return;
+  }
+
+  event.respondWith(
+    caches.open(FACE_CACHE_NAME).then((cache) =>
+      cache.match(req).then((cached) => {
+        if (cached) {
+          return cached;
+        }
+        return fetch(req).then((networkResponse) => {
+          if (networkResponse && networkResponse.ok) {
+            cache.put(req, networkResponse.clone()).catch(() => {});
+          }
+          return networkResponse;
+        });
+      })
+    )
   );
 });

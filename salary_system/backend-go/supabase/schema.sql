@@ -92,9 +92,17 @@ CREATE TABLE IF NOT EXISTS public.workers (
     monthly_salary DOUBLE PRECISION NOT NULL DEFAULT 0.0,
     pay_type TEXT NOT NULL DEFAULT 'monthly_ot',
     pin_hash TEXT,
+    face_embedding JSONB NULL,
+    face_thumb TEXT NULL,
+    face_enrolled_at TIMESTAMPTZ NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     UNIQUE (company_id, worker_id)
 );
+
+ALTER TABLE public.workers
+    ADD COLUMN IF NOT EXISTS face_embedding JSONB NULL,
+    ADD COLUMN IF NOT EXISTS face_thumb TEXT NULL,
+    ADD COLUMN IF NOT EXISTS face_enrolled_at TIMESTAMPTZ NULL;
 
 -- 4. Attendance Punches (Live QR/GPS punches + Manual/Imported logs)
 CREATE TABLE IF NOT EXISTS public.punches (

@@ -3,6 +3,10 @@
 .env.*
 !.env.example
 
+# Local worktrees and superpowers scratch
+.worktrees/
+.superpowers/
+
 # Generated local outputs & runtime caches
 salary_system/output/
 salary_system/attendance_sheet_*.pdf
