@@ -1315,3 +1315,374 @@ func buildMultipartAudioRequest(t *testing.T, companyCode, mode, lang string, au
 	_ = mw.Close()
 	return &buf, mw.FormDataContentType()
 }
+
+func unitBasis(dim, idx int) []float64 {
+	v := make([]float64, dim)
+	v[idx] = 1.0
+	return v
+}
+
+func TestFaceEnrollmentAndIdentifyAPI(t *testing.T) {
+	t.Setenv("FACE_MATCH_THRESHOLD", "")
+	t.Setenv("FACE_MATCH_MARGIN", "")
+
+	h := newTestHandler(t)
+
+	// 1. Create workspace (DefaultShifts includes overnight shift 7p-3:30a) and add workers 101 (no PIN) & 102 (PIN 5678)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/workspaces", strings.NewReader(`{"company_name":"Face Precision Works","company_subtext":"Okhla"}`)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("create workspace failed: %d %s", rec.Code, rec.Body.String())
+	}
+	var created struct {
+		Workspace struct {
+			CompanyID string                   `json:"company_id"`
+			Shifts    []models.ShiftDefinition `json:"shifts"`
+		} `json:"workspace"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
+		t.Fatal(err)
+	}
+	code := created.Workspace.CompanyID
+
+	for _, body := range []string{
+		`{"worker_id":"101","name":"Ramesh Kumar","hindi_name":"रमेश कुमार","daily_wage":700}`,
+		`{"worker_id":"102","name":"Suresh Verma","hindi_name":"सुरेश वर्मा","daily_wage":750,"pin":"5678"}`,
+	} {
+		rec = httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/workspaces/"+code+"/workers", strings.NewReader(body)))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("add worker failed: %d %s", rec.Code, rec.Body.String())
+		}
+	}
+
+	// Verify 0 enrolled faces returns NO_ENROLLED_FACES on identify-face
+	embZeroMatch, _ := json.Marshal(map[string]any{
+		"company_code": code,
+		"embedding":    unitBasis(128, 0),
+	})
+	rec = httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/api/worker/identify-face", bytes.NewReader(embZeroMatch))
+	req.Header.Set("Content-Type", "application/json")
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"matched":false`) || !strings.Contains(rec.Body.String(), `"NO_ENROLLED_FACES"`) {
+		t.Fatalf("expected 200 NO_ENROLLED_FACES before enrollment, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// 2. Enroll 101 without backup_pin -> 400 BACKUP_PIN_REQUIRED
+	noPinPayload, _ := json.Marshal(map[string]any{
+		"embedding":  unitBasis(128, 0),
+		"face_thumb": "data:image/jpeg;base64,/9j/4AAQ",
+	})
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/workspaces/"+code+"/workers/101/face", bytes.NewReader(noPinPayload)))
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "BACKUP_PIN_REQUIRED") {
+		t.Fatalf("expected 400 BACKUP_PIN_REQUIRED, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// Invalid backup_pin -> 400 INVALID_BACKUP_PIN
+	badPinPayload, _ := json.Marshal(map[string]any{
+		"embedding":  unitBasis(128, 0),
+		"face_thumb": "data:image/jpeg;base64,/9j/4AAQ",
+		"backup_pin": "12",
+	})
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/workspaces/"+code+"/workers/101/face", bytes.NewReader(badPinPayload)))
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "INVALID_BACKUP_PIN") {
+		t.Fatalf("expected 400 INVALID_BACKUP_PIN, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// 3. Invalid face payloads (non-JPEG thumb, oversized thumb, zero embedding, malformed JSON) -> 400
+	oversizedThumb := "data:image/jpeg;base64," + strings.Repeat("A", 33*1024)
+	for _, badBody := range [][]byte{
+		func() []byte {
+			b, _ := json.Marshal(map[string]any{"embedding": unitBasis(128, 0), "face_thumb": "data:image/png;base64,abc", "backup_pin": "1234"})
+			return b
+		}(),
+		func() []byte {
+			b, _ := json.Marshal(map[string]any{"embedding": unitBasis(128, 0), "face_thumb": oversizedThumb, "backup_pin": "1234"})
+			return b
+		}(),
+		func() []byte {
+			b, _ := json.Marshal(map[string]any{"embedding": make([]float64, 128), "face_thumb": "data:image/jpeg;base64,/9j/4AAQ", "backup_pin": "1234"})
+			return b
+		}(),
+		[]byte(`{not-json`),
+	} {
+		rec = httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/workspaces/"+code+"/workers/101/face", bytes.NewReader(badBody)))
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "INVALID_FACE_PAYLOAD") {
+			t.Fatalf("expected 400 INVALID_FACE_PAYLOAD, got %d: %s", rec.Code, rec.Body.String())
+		}
+	}
+
+	// Unknown worker -> 404
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/workspaces/"+code+"/workers/999/face", bytes.NewReader(noPinPayload)))
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 for unknown worker, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// 4. Enroll 101 with backup_pin "1234" and 102 without backup_pin (already has PIN "5678")
+	enroll101, _ := json.Marshal(map[string]any{
+		"embedding":  unitBasis(128, 0),
+		"face_thumb": "data:image/jpeg;base64,/9j/4AAQ",
+		"backup_pin": "1234",
+	})
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/workspaces/"+code+"/workers/101/face", bytes.NewReader(enroll101)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("enroll 101 failed: %d %s", rec.Code, rec.Body.String())
+	}
+	var enrollResp struct {
+		Worker    models.WorkerProfile `json:"worker"`
+		FaceThumb string               `json:"face_thumb"`
+		Workspace struct {
+			Workers []models.WorkerProfile `json:"workers"`
+		} `json:"workspace"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &enrollResp); err != nil {
+		t.Fatal(err)
+	}
+	if !enrollResp.Worker.HasFace || !enrollResp.Worker.HasPIN || enrollResp.FaceThumb != "data:image/jpeg;base64,/9j/4AAQ" {
+		t.Fatalf("unexpected enroll 101 response: %+v", enrollResp)
+	}
+
+	enroll102, _ := json.Marshal(map[string]any{
+		"embedding": unitBasis(128, 1),
+	})
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/workspaces/"+code+"/workers/102/face", bytes.NewReader(enroll102)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("enroll 102 failed: %d %s", rec.Code, rec.Body.String())
+	}
+
+	// 5. Public worker workspace lists has_face & enrolled_face_count without leaking embeddings or face_thumb
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/worker/workspace/"+code, nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /api/worker/workspace failed: %d %s", rec.Code, rec.Body.String())
+	}
+	pubBody := rec.Body.String()
+	if !strings.Contains(pubBody, `"has_face":true`) || !strings.Contains(pubBody, `"enrolled_face_count":2`) {
+		t.Fatalf("expected has_face:true and enrolled_face_count:2, got: %s", pubBody)
+	}
+	if strings.Contains(pubBody, "face_embedding") || strings.Contains(pubBody, "face_thumb") || strings.Contains(pubBody, "/9j/4AAQ") {
+		t.Fatalf("public worker workspace leaked biometric data: %s", pubBody)
+	}
+
+	// 6. Identify-face invalid payloads / unknown workspace
+	for _, badIdentify := range []string{
+		`{"company_code":"","embedding":[1,0]}`,
+		fmt.Sprintf(`{"company_code":%q,"embedding":[0,0,0]}`, code),
+		`{bad-json`,
+	} {
+		rec = httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/worker/identify-face", strings.NewReader(badIdentify)))
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("expected 400 for bad identify payload %s, got %d: %s", badIdentify, rec.Code, rec.Body.String())
+		}
+	}
+	unknownWSReq, _ := json.Marshal(map[string]any{"company_code": "NOPE-999", "embedding": unitBasis(128, 0)})
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/worker/identify-face", bytes.NewReader(unknownWSReq)))
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 for unknown workspace on identify-face, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// 7. Identify-face matches 101, rejects ambiguous & unknown vectors
+	qMatch := make([]float64, 128)
+	qMatch[0], qMatch[1] = 0.95, 0.2
+	matchBody, _ := json.Marshal(map[string]any{"company_code": code, "embedding": qMatch})
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/worker/identify-face", bytes.NewReader(matchBody)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("identify-face match failed: %d %s", rec.Code, rec.Body.String())
+	}
+	var idResp struct {
+		Matched            bool   `json:"matched"`
+		Reason             string `json:"reason"`
+		WorkerID           string `json:"worker_id"`
+		Name               string `json:"name"`
+		HindiName          string `json:"hindi_name"`
+		FaceThumb          string `json:"face_thumb"`
+		SuggestedPunchType string `json:"suggested_punch_type"`
+		HasPIN             bool   `json:"has_pin"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &idResp); err != nil {
+		t.Fatal(err)
+	}
+	if !idResp.Matched || idResp.WorkerID != "101" || idResp.SuggestedPunchType != "IN" || idResp.FaceThumb != "data:image/jpeg;base64,/9j/4AAQ" || !idResp.HasPIN {
+		t.Fatalf("unexpected identify-face match response: %+v", idResp)
+	}
+	if strings.Contains(rec.Body.String(), `"score"`) || strings.Contains(rec.Body.String(), "face_embedding") {
+		t.Fatalf("identify-face response leaked score or embedding: %s", rec.Body.String())
+	}
+
+	// After recording an IN punch today for 101, identify-face suggests OUT without leaking timestamps
+	form := url.Values{
+		"company_code": {code},
+		"worker_id":    {"101"},
+		"punch_type":   {"IN"},
+		"latitude":     {"28.5355"},
+		"longitude":    {"77.2732"},
+		"pin":          {"1234"},
+	}
+	pReq := httptest.NewRequest(http.MethodPost, "/api/worker/punch", strings.NewReader(form.Encode()))
+	pReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, pReq)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("punch IN failed: %d %s", rec.Code, rec.Body.String())
+	}
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/worker/identify-face", bytes.NewReader(matchBody)))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"suggested_punch_type":"OUT"`) {
+		t.Fatalf("expected suggested_punch_type OUT after IN punch, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if strings.Contains(rec.Body.String(), "recorded_at") || strings.Contains(rec.Body.String(), "date_str") || strings.Contains(rec.Body.String(), "time_str") {
+		t.Fatalf("identify-face leaked punch timestamp: %s", rec.Body.String())
+	}
+
+	// Ambiguous query -> AMBIGUOUS_MATCH
+	qAmb := make([]float64, 128)
+	qAmb[0], qAmb[1] = 0.72, 0.69
+	ambBody, _ := json.Marshal(map[string]any{"company_code": code, "embedding": qAmb})
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/worker/identify-face", bytes.NewReader(ambBody)))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"matched":false`) || !strings.Contains(rec.Body.String(), `"AMBIGUOUS_MATCH"`) {
+		t.Fatalf("expected AMBIGUOUS_MATCH, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// Unknown face vector -> NO_MATCH
+	noMatchBody, _ := json.Marshal(map[string]any{"company_code": code, "embedding": unitBasis(128, 2)})
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/worker/identify-face", bytes.NewReader(noMatchBody)))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"matched":false`) || !strings.Contains(rec.Body.String(), `"NO_MATCH"`) {
+		t.Fatalf("expected NO_MATCH, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// 8. Pure helper suggestPunchDirection overnight lookback assertions
+	ist := time.FixedZone("IST", 5*3600+30*60)
+	now0545 := time.Date(2026, 12, 3, 5, 45, 0, 0, ist)
+	now0830 := time.Date(2026, 12, 3, 8, 30, 0, 0, ist)
+	todayStr := "2026-12-03"
+	yesterdayStr := "2026-12-02"
+	shifts := created.Workspace.Shifts
+
+	if got := suggestPunchDirection(now0830, shifts, todayStr, "08:00", "IN"); got != "OUT" {
+		t.Fatalf("same-day IN should suggest OUT, got %s", got)
+	}
+	if got := suggestPunchDirection(now0830, shifts, todayStr, "17:00", "OUT"); got != "IN" {
+		t.Fatalf("same-day OUT should suggest IN, got %s", got)
+	}
+	if got := suggestPunchDirection(now0545, shifts, yesterdayStr, "20:00", "IN"); got != "OUT" {
+		t.Fatalf("yesterday 20:00 IN at 05:45 (overnight) should suggest OUT, got %s", got)
+	}
+	if got := suggestPunchDirection(now0830, shifts, yesterdayStr, "08:30", "IN"); got != "IN" {
+		t.Fatalf("yesterday 08:30 IN at 08:30 (forgotten day-shift exit) should suggest IN, got %s", got)
+	}
+	if got := suggestPunchDirection(now0545, shifts, yesterdayStr, "20:00", "OUT"); got != "IN" {
+		t.Fatalf("yesterday 20:00 OUT at 05:45 should suggest IN, got %s", got)
+	}
+
+	// 9. DELETE clears 102 face and decrements enrolled_face_count to 1; unknown worker returns 404
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodDelete, "/api/workspaces/"+code+"/workers/999/face", nil))
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 deleting unknown worker face, got %d: %s", rec.Code, rec.Body.String())
+	}
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodDelete, "/api/workspaces/"+code+"/workers/102/face", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("DELETE face failed: %d %s", rec.Code, rec.Body.String())
+	}
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/worker/workspace/"+code, nil))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"enrolled_face_count":1`) {
+		t.Fatalf("expected enrolled_face_count:1 after DELETE, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// Clearing 101 as well returns NO_ENROLLED_FACES on identify-face
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodDelete, "/api/workspaces/"+code+"/workers/101/face", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("DELETE face 101 failed: %d %s", rec.Code, rec.Body.String())
+	}
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/worker/identify-face", bytes.NewReader(matchBody)))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"NO_ENROLLED_FACES"`) {
+		t.Fatalf("expected NO_ENROLLED_FACES after clearing all faces, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// 10. AuthRequired=true rejects unauthenticated face enrollment/deletion with 401 and cross-owner with 403
+	mockSB := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/auth/v1/user" {
+			switch r.Header.Get("Authorization") {
+			case "Bearer owner-1":
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(`{"id":"11111111-1111-1111-1111-111111111111","email":"o1@example.com"}`))
+				return
+			case "Bearer owner-2":
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(`{"id":"22222222-2222-2222-2222-222222222222","email":"o2@example.com"}`))
+				return
+			}
+		}
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	defer mockSB.Close()
+
+	authSrv := NewServer(ServerConfig{
+		BaseDir:      filepath.Join("..", "..", ".."),
+		AuthRequired: true,
+	}, store.NewJSONFallbackStore(""), supabase.NewClient(mockSB.URL, "anon-key", ""))
+	authH := authSrv.Handler()
+	for _, ep := range []struct{ method, path string }{
+		{http.MethodPost, "/api/workspaces/APEX-882/workers/101/face"},
+		{http.MethodDelete, "/api/workspaces/APEX-882/workers/101/face"},
+	} {
+		rec = httptest.NewRecorder()
+		authH.ServeHTTP(rec, httptest.NewRequest(ep.method, ep.path, strings.NewReader(`{}`)))
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("expected 401 on %s %s when AuthRequired=true, got %d: %s", ep.method, ep.path, rec.Code, rec.Body.String())
+		}
+	}
+
+	// Owner 1 creates a private workspace and adds worker; Owner 2 gets 403 on face enrollment/deletion
+	cReq := httptest.NewRequest(http.MethodPost, "/api/workspaces", strings.NewReader(`{"company_name":"Owner1 Co"}`))
+	cReq.Header.Set("Authorization", "Bearer owner-1")
+	rec = httptest.NewRecorder()
+	authH.ServeHTTP(rec, cReq)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("owner-1 create workspace failed: %d %s", rec.Code, rec.Body.String())
+	}
+	var o1Created struct {
+		Workspace struct {
+			CompanyID string `json:"company_id"`
+		} `json:"workspace"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &o1Created)
+	o1Code := o1Created.Workspace.CompanyID
+
+	wReq := httptest.NewRequest(http.MethodPost, "/api/workspaces/"+o1Code+"/workers", strings.NewReader(`{"worker_id":"101","name":"Worker A"}`))
+	wReq.Header.Set("Authorization", "Bearer owner-1")
+	rec = httptest.NewRecorder()
+	authH.ServeHTTP(rec, wReq)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("owner-1 add worker failed: %d %s", rec.Code, rec.Body.String())
+	}
+
+	for _, ep := range []struct{ method, path string }{
+		{http.MethodPost, "/api/workspaces/" + o1Code + "/workers/101/face"},
+		{http.MethodDelete, "/api/workspaces/" + o1Code + "/workers/101/face"},
+	} {
+		req := httptest.NewRequest(ep.method, ep.path, bytes.NewReader(enroll101))
+		req.Header.Set("Authorization", "Bearer owner-2")
+		rec = httptest.NewRecorder()
+		authH.ServeHTTP(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("expected 403 for cross-owner %s %s, got %d: %s", ep.method, ep.path, rec.Code, rec.Body.String())
+		}
+	}
+}

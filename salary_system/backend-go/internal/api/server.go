@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"haaziri/salary_system/backend-go/internal/calculator"
+	"haaziri/salary_system/backend-go/internal/faceutil"
 	"haaziri/salary_system/backend-go/internal/models"
 	"haaziri/salary_system/backend-go/internal/notifier"
 	"haaziri/salary_system/backend-go/internal/parser"
@@ -143,6 +144,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/workspaces/{code}/punches", s.handleDeletePunches)
 	mux.HandleFunc("PUT /api/workspaces/{code}/rules", s.handleUpdateRules)
 	mux.HandleFunc("POST /api/workspaces/{code}/workers", s.handleAddWorker)
+	mux.HandleFunc("POST /api/workspaces/{code}/workers/{workerId}/face", s.handleEnrollWorkerFace)
+	mux.HandleFunc("DELETE /api/workspaces/{code}/workers/{workerId}/face", s.handleClearWorkerFace)
 	mux.HandleFunc("GET /api/workspaces/{code}/qr.svg", s.handleWorkspaceQR)
 	mux.HandleFunc("POST /api/upload-logo", s.handleUploadLogo)
 
@@ -155,6 +158,7 @@ func (s *Server) Handler() http.Handler {
 
 	// Worker Punch & Attendance Batch APIs
 	mux.HandleFunc("GET /api/worker/workspace/{code}", s.handleGetWorkerWorkspace)
+	mux.HandleFunc("POST /api/worker/identify-face", s.handleWorkerIdentifyFace)
 	mux.HandleFunc("POST /api/worker/voice-transcribe", s.handleWorkerVoiceTranscribe)
 	mux.HandleFunc("POST /api/worker/punch", s.handleWorkerPunch)
 	mux.HandleFunc("GET /api/worker/attendance", s.handleWorkerHistoryForbidden)
@@ -678,21 +682,27 @@ func (s *Server) handleGetWorkerWorkspace(w http.ResponseWriter, r *http.Request
 		return
 	}
 	publicWorkers := make([]map[string]any, 0, len(ws.Workers))
+	enrolledFaceCount := 0
 	for _, wk := range ws.Workers {
+		if wk.HasFace {
+			enrolledFaceCount++
+		}
 		publicWorkers = append(publicWorkers, map[string]any{
 			"worker_id":  wk.WorkerID,
 			"name":       wk.Name,
 			"hindi_name": wk.HindiName,
 			"has_pin":    wk.HasPIN,
+			"has_face":   wk.HasFace,
 		})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"workspace": map[string]any{
-			"company_id":        ws.CompanyID,
-			"company_name":      ws.CompanyName,
-			"geofence":          ws.Geofence,
-			"workers":           publicWorkers,
-			"voice_stt_enabled": voiceSTTProviderConfigured(),
+			"company_id":          ws.CompanyID,
+			"company_name":        ws.CompanyName,
+			"geofence":            ws.Geofence,
+			"workers":             publicWorkers,
+			"enrolled_face_count": enrolledFaceCount,
+			"voice_stt_enabled":   voiceSTTProviderConfigured(),
 		},
 	})
 }
@@ -788,6 +798,106 @@ func (s *Server) handleAddWorker(w http.ResponseWriter, r *http.Request) {
 	}
 	ws, _ := s.getStore().GetWorkspace(r.Context(), code)
 	writeJSON(w, http.StatusOK, map[string]any{"worker": worker, "workspace": sanitizeWorkspace(ws)})
+}
+
+func (s *Server) reloadSanitizedWorkspace(ctx context.Context, st store.Store, code string, fallback *models.Workspace) *models.Workspace {
+	updatedWS, err := st.GetWorkspace(ctx, code)
+	if err != nil || updatedWS == nil {
+		updatedWS = fallback
+	}
+	return sanitizeWorkspace(updatedWS)
+}
+
+func (s *Server) handleEnrollWorkerFace(w http.ResponseWriter, r *http.Request) {
+	code := r.PathValue("code")
+	workerID := r.PathValue("workerId")
+	ws, _, ok := s.loadAuthorizedWorkspace(w, r, code)
+	if !ok {
+		return
+	}
+	if r.Body == nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{
+			"error":   "INVALID_FACE_PAYLOAD",
+			"message": "Request body is required.",
+		})
+		return
+	}
+	var body struct {
+		Embedding []float64 `json:"embedding"`
+		FaceThumb string    `json:"face_thumb"`
+		BackupPIN string    `json:"backup_pin"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{
+			"error":   "INVALID_FACE_PAYLOAD",
+			"message": "Invalid JSON payload.",
+		})
+		return
+	}
+
+	st := s.getStore()
+	updatedProfile, err := st.SetWorkerFace(r.Context(), ws.CompanyID, workerID, body.Embedding, body.FaceThumb, body.BackupPIN)
+	if err != nil {
+		switch {
+		case errors.Is(err, store.ErrNotFound):
+			writeJSON(w, http.StatusNotFound, map[string]any{
+				"error":   "NOT_FOUND",
+				"message": fmt.Sprintf("Worker '%s' not found.", workerID),
+			})
+		case errors.Is(err, store.ErrBackupPINRequired):
+			writeJSON(w, http.StatusBadRequest, map[string]any{
+				"error":   "BACKUP_PIN_REQUIRED",
+				"message": "A 4-6 digit backup PIN is required for workers without an existing PIN.",
+			})
+		case errors.Is(err, store.ErrInvalidBackupPIN):
+			writeJSON(w, http.StatusBadRequest, map[string]any{
+				"error":   "INVALID_BACKUP_PIN",
+				"message": "Backup PIN must be 4 to 6 numeric digits.",
+			})
+		case errors.Is(err, store.ErrInvalidFacePayload):
+			writeJSON(w, http.StatusBadRequest, map[string]any{
+				"error":   "INVALID_FACE_PAYLOAD",
+				"message": err.Error(),
+			})
+		default:
+			writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+		}
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"worker":     updatedProfile,
+		"face_thumb": updatedProfile.FaceThumb,
+		"workspace":  s.reloadSanitizedWorkspace(r.Context(), st, ws.CompanyID, ws),
+	})
+}
+
+func (s *Server) handleClearWorkerFace(w http.ResponseWriter, r *http.Request) {
+	code := r.PathValue("code")
+	workerID := r.PathValue("workerId")
+	ws, _, ok := s.loadAuthorizedWorkspace(w, r, code)
+	if !ok {
+		return
+	}
+
+	st := s.getStore()
+	updatedProfile, err := st.ClearWorkerFace(r.Context(), ws.CompanyID, workerID)
+	if errors.Is(err, store.ErrNotFound) {
+		writeJSON(w, http.StatusNotFound, map[string]any{
+			"error":   "NOT_FOUND",
+			"message": fmt.Sprintf("Worker '%s' not found.", workerID),
+		})
+		return
+	}
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"worker":    updatedProfile,
+		"workspace": s.reloadSanitizedWorkspace(r.Context(), st, ws.CompanyID, ws),
+	})
 }
 
 func (s *Server) handleWorkspaceQR(w http.ResponseWriter, r *http.Request) {
@@ -1024,6 +1134,112 @@ func (s *Server) handleWorkerHistoryForbidden(w http.ResponseWriter, r *http.Req
 	writeJSON(w, http.StatusForbidden, map[string]any{
 		"error":   "FORBIDDEN",
 		"message": "Workers cannot view past attendance. Only the owner can view attendance records.",
+	})
+}
+
+func suggestPunchDirection(now time.Time, _ []models.ShiftDefinition, lastDate, lastTime, lastType string) string {
+	todayStr := now.Format("2006-01-02")
+	yesterdayStr := now.AddDate(0, 0, -1).Format("2006-01-02")
+	nowTime := now.Format("15:04")
+	lastTypeUpper := strings.ToUpper(strings.TrimSpace(lastType))
+	lt := strings.TrimSpace(lastTime)
+	if len(lt) == 4 && lt[1] == ':' {
+		lt = "0" + lt
+	}
+
+	if lastDate == todayStr {
+		if lastTypeUpper == "IN" {
+			return "OUT"
+		}
+		return "IN"
+	}
+	if lastDate == yesterdayStr && lastTypeUpper == "IN" && nowTime < "12:00" && lt >= "16:00" {
+		return "OUT"
+	}
+	return "IN"
+}
+
+func (s *Server) handleWorkerIdentifyFace(w http.ResponseWriter, r *http.Request) {
+	if r.Body == nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{
+			"error":   "INVALID_FACE_PAYLOAD",
+			"message": "Request body is required.",
+		})
+		return
+	}
+	var body struct {
+		CompanyCode string    `json:"company_code"`
+		Embedding   []float64 `json:"embedding"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{
+			"error":   "INVALID_FACE_PAYLOAD",
+			"message": "Invalid JSON payload.",
+		})
+		return
+	}
+
+	code := strings.TrimSpace(body.CompanyCode)
+	if code == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]any{
+			"error":   "COMPANY_CODE_REQUIRED",
+			"message": "Company workspace code is required.",
+		})
+		return
+	}
+
+	normEmb, err := faceutil.NormalizeEmbedding(body.Embedding)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{
+			"error":   "INVALID_FACE_PAYLOAD",
+			"message": err.Error(),
+		})
+		return
+	}
+
+	st := s.getStore()
+	records, err := st.GetWorkerFaceRecords(r.Context(), code)
+	if errors.Is(err, store.ErrNotFound) {
+		writeJSON(w, http.StatusNotFound, map[string]any{
+			"error":   "NOT_FOUND",
+			"message": fmt.Sprintf("Workspace '%s' not found.", code),
+		})
+		return
+	}
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+		return
+	}
+
+	threshold, margin := faceutil.MatchThresholdsFromEnv()
+	outcome := faceutil.MatchCandidates(normEmb, records, threshold, margin)
+	if !outcome.Matched || outcome.Record == nil {
+		writeJSON(w, http.StatusOK, map[string]any{
+			"matched": false,
+			"reason":  outcome.Reason,
+		})
+		return
+	}
+
+	rec := outcome.Record
+	now := istNow()
+	todayStr := now.Format("2006-01-02")
+	yesterdayStr := now.AddDate(0, 0, -1).Format("2006-01-02")
+	lastDate, lastTime, lastType, err := st.GetWorkerRecentPunch(r.Context(), code, rec.WorkerID, todayStr, yesterdayStr)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+		return
+	}
+	suggested := suggestPunchDirection(now, nil, lastDate, lastTime, lastType)
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"matched":              true,
+		"worker_id":            rec.WorkerID,
+		"name":                 rec.Name,
+		"hindi_name":           rec.HindiName,
+		"face_thumb":           rec.FaceThumb,
+		"suggested_punch_type": suggested,
+		"has_pin":              rec.HasPIN,
 	})
 }
 
