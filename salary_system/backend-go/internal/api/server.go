@@ -1243,26 +1243,131 @@ func (s *Server) handleWorkerIdentifyFace(w http.ResponseWriter, r *http.Request
 	})
 }
 
-func (s *Server) handleWorkerPunch(w http.ResponseWriter, r *http.Request) {
-	_ = r.ParseMultipartForm(2 << 20)
-	_ = r.ParseForm()
+type parsedWorkerPunchInput struct {
+	companyCode      string
+	workerID         string
+	punchType        string
+	pin              string
+	lat              float64
+	lng              float64
+	hasCoords        bool
+	hasFaceEmbedding bool
+	normEmbedding    []float64
+}
 
-	code := r.FormValue("company_code")
-	if code == "" {
-		code = "APEX-882"
+func parseCoordinateJSONValue(raw json.RawMessage, minVal, maxVal float64) (val float64, provided bool, valid bool) {
+	trimmed := strings.TrimSpace(string(raw))
+	if trimmed == "" || trimmed == "null" {
+		return 0, false, false
 	}
-	workerID := r.FormValue("worker_id")
-	if workerID == "" {
-		workerID = "101"
+	if strings.HasPrefix(trimmed, "\"") {
+		var s string
+		if err := json.Unmarshal(raw, &s); err != nil {
+			return 0, true, false
+		}
+		return parseCoordinateFormValue(s, minVal, maxVal)
 	}
-	punchType := strings.ToUpper(r.FormValue("punch_type"))
-	if punchType != "OUT" {
-		punchType = "IN"
+	var v float64
+	if err := json.Unmarshal(raw, &v); err != nil || math.IsNaN(v) || math.IsInf(v, 0) || v < minVal || v > maxVal {
+		return 0, true, false
 	}
-	pin := r.FormValue("pin")
+	return v, true, true
+}
 
-	lat, latProvided, latValid := parseCoordinateFormValue(r.FormValue("latitude"), -90, 90)
-	lng, lngProvided, lngValid := parseCoordinateFormValue(r.FormValue("longitude"), -180, 180)
+func parseAndNormalizeFaceEmbedding(raw []byte) ([]float64, error) {
+	var ptrs []*float64
+	if err := json.Unmarshal(raw, &ptrs); err != nil {
+		return nil, err
+	}
+	if ptrs == nil {
+		return nil, errors.New("face embedding cannot be null")
+	}
+	emb := make([]float64, len(ptrs))
+	for i, p := range ptrs {
+		if p == nil {
+			return nil, fmt.Errorf("face embedding element %d cannot be null", i)
+		}
+		emb[i] = *p
+	}
+	return faceutil.NormalizeEmbedding(emb)
+}
+
+func parseWorkerPunchInput(w http.ResponseWriter, r *http.Request) (parsedWorkerPunchInput, bool) {
+	var out parsedWorkerPunchInput
+	var (
+		latProvided, latValid bool
+		lngProvided, lngValid bool
+		faceRaw               []byte
+		faceSupplied          bool
+	)
+
+	ct := strings.ToLower(strings.TrimSpace(r.Header.Get("Content-Type")))
+	if strings.HasPrefix(ct, "application/json") {
+		if r.Body == nil {
+			writeJSON(w, http.StatusBadRequest, map[string]any{
+				"success":   false,
+				"error":     "INVALID_JSON",
+				"speech_hi": "अमान्य अनुरोध डेटा प्राप्त हुआ। कृपया पुनः प्रयास करें।",
+				"speech_en": "Invalid request payload received. Please try again.",
+			})
+			return out, false
+		}
+		var body struct {
+			CompanyCode   string          `json:"company_code"`
+			WorkerID      string          `json:"worker_id"`
+			PunchType     string          `json:"punch_type"`
+			PIN           string          `json:"pin"`
+			Latitude      json.RawMessage `json:"latitude"`
+			Longitude     json.RawMessage `json:"longitude"`
+			FaceEmbedding json.RawMessage `json:"face_embedding"`
+		}
+		if err := json.NewDecoder(io.LimitReader(r.Body, 2<<20)).Decode(&body); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]any{
+				"success":   false,
+				"error":     "INVALID_JSON",
+				"speech_hi": "अमान्य अनुरोध डेटा प्राप्त हुआ। कृपया पुनः प्रयास करें।",
+				"speech_en": "Invalid JSON payload received. Please try again.",
+			})
+			return out, false
+		}
+		out.companyCode = strings.TrimSpace(body.CompanyCode)
+		out.workerID = strings.TrimSpace(body.WorkerID)
+		out.punchType = strings.ToUpper(strings.TrimSpace(body.PunchType))
+		out.pin = body.PIN
+		out.lat, latProvided, latValid = parseCoordinateJSONValue(body.Latitude, -90, 90)
+		out.lng, lngProvided, lngValid = parseCoordinateJSONValue(body.Longitude, -180, 180)
+
+		trimmedFace := strings.TrimSpace(string(body.FaceEmbedding))
+		if trimmedFace != "" && trimmedFace != "null" {
+			faceSupplied = true
+			faceRaw = []byte(trimmedFace)
+		}
+	} else {
+		_ = r.ParseMultipartForm(2 << 20)
+		_ = r.ParseForm()
+		out.companyCode = strings.TrimSpace(r.FormValue("company_code"))
+		out.workerID = strings.TrimSpace(r.FormValue("worker_id"))
+		out.punchType = strings.ToUpper(strings.TrimSpace(r.FormValue("punch_type")))
+		out.pin = r.FormValue("pin")
+		out.lat, latProvided, latValid = parseCoordinateFormValue(r.FormValue("latitude"), -90, 90)
+		out.lng, lngProvided, lngValid = parseCoordinateFormValue(r.FormValue("longitude"), -180, 180)
+
+		if rawFaceStr := strings.TrimSpace(r.FormValue("face_embedding")); rawFaceStr != "" {
+			faceSupplied = true
+			faceRaw = []byte(rawFaceStr)
+		}
+	}
+
+	if out.companyCode == "" {
+		out.companyCode = "APEX-882"
+	}
+	if out.workerID == "" {
+		out.workerID = "101"
+	}
+	if out.punchType != "OUT" {
+		out.punchType = "IN"
+	}
+
 	if (latProvided != lngProvided) || (latProvided && !latValid) || (lngProvided && !lngValid) {
 		writeJSON(w, http.StatusBadRequest, map[string]any{
 			"success":   false,
@@ -1270,12 +1375,104 @@ func (s *Server) handleWorkerPunch(w http.ResponseWriter, r *http.Request) {
 			"speech_hi": "अमान्य जीपीएस निर्देशांक प्राप्त हुए। कृपया लोकेशन ताज़ा करें और पुनः प्रयास करें।",
 			"speech_en": "Invalid GPS coordinates received. Please refresh location and try again.",
 		})
+		return out, false
+	}
+	out.hasCoords = latProvided && lngProvided
+
+	if faceSupplied {
+		normEmb, err := parseAndNormalizeFaceEmbedding(faceRaw)
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]any{
+				"success":   false,
+				"error":     "INVALID_FACE_PAYLOAD",
+				"speech_hi": "अमान्य चेहरा डेटा प्राप्त हुआ। कृपया कैमरा स्कैन पुनः करें।",
+				"speech_en": "Invalid face scan payload received. Please try scanning again.",
+			})
+			return out, false
+		}
+		out.hasFaceEmbedding = true
+		out.normEmbedding = normEmb
+	}
+
+	return out, true
+}
+
+func verifyWorkerPunchAuth(ctx context.Context, w http.ResponseWriter, st store.Store, ws *models.Workspace, in parsedWorkerPunchInput) (usedFaceAuth bool, ok bool) {
+	var worker *models.WorkerProfile
+	for i := range ws.Workers {
+		if ws.Workers[i].WorkerID == in.workerID {
+			worker = &ws.Workers[i]
+			break
+		}
+	}
+
+	if in.hasFaceEmbedding {
+		records, err := st.GetWorkerFaceRecords(ctx, ws.CompanyID)
+		if err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]any{"success": false, "error": err.Error()})
+			return false, false
+		}
+		var enrolledEmb []float64
+		for _, rec := range records {
+			if rec.WorkerID == in.workerID && len(rec.FaceEmbedding) > 0 {
+				enrolledEmb = rec.FaceEmbedding
+				break
+			}
+		}
+		threshold, _ := faceutil.MatchThresholdsFromEnv()
+		matchedFace := false
+		if len(enrolledEmb) > 0 {
+			if score, err := faceutil.CosineSimilarity(in.normEmbedding, enrolledEmb); err == nil && score >= threshold {
+				matchedFace = true
+			}
+		}
+		if !matchedFace {
+			writeJSON(w, http.StatusUnauthorized, map[string]any{
+				"success":   false,
+				"error":     "INVALID_FACE",
+				"speech_hi": "चेहरे का मिलान नहीं हो सका। कृपया कैमरे के सामने स्पष्ट देखें या बैकअप पिन का उपयोग करें।",
+				"speech_en": "Face verification failed. Please look clearly at the camera or use your backup PIN.",
+			})
+			return false, false
+		}
+		return true, true
+	}
+
+	if worker != nil && worker.HasFace && (strings.TrimSpace(in.pin) == "" || !worker.HasPIN) {
+		writeJSON(w, http.StatusUnauthorized, map[string]any{
+			"success":   false,
+			"error":     "FACE_REQUIRED",
+			"speech_hi": "इस कर्मचारी के लिए फेस स्कैन या बैकअप पिन आवश्यक है।",
+			"speech_en": "Face scan or backup PIN is required for this worker.",
+		})
+		return false, false
+	}
+
+	okPIN, err := st.VerifyWorkerPIN(ctx, ws.CompanyID, in.workerID, in.pin)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"success": false, "error": err.Error()})
+		return false, false
+	}
+	if !okPIN {
+		writeJSON(w, http.StatusUnauthorized, map[string]any{
+			"success":   false,
+			"error":     "INVALID_PIN",
+			"speech_hi": "गलत पिन दर्ज किया गया है। कृपया सही पिन डालें।",
+			"speech_en": "Incorrect worker PIN. Please try again.",
+		})
+		return false, false
+	}
+	return false, true
+}
+
+func (s *Server) handleWorkerPunch(w http.ResponseWriter, r *http.Request) {
+	in, ok := parseWorkerPunchInput(w, r)
+	if !ok {
 		return
 	}
-	hasCoords := latProvided && lngProvided
 
 	st := s.getStore()
-	ws, err := st.GetWorkspace(r.Context(), code)
+	ws, err := st.GetWorkspace(r.Context(), in.companyCode)
 	if errors.Is(err, store.ErrNotFound) {
 		writeJSON(w, http.StatusNotFound, map[string]any{
 			"success":   false,
@@ -1290,23 +1487,12 @@ func (s *Server) handleWorkerPunch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Verify optional 4-digit worker PIN if configured for this worker
-	okPIN, err := st.VerifyWorkerPIN(r.Context(), ws.CompanyID, workerID, pin)
-	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]any{"success": false, "error": err.Error()})
-		return
-	}
-	if !okPIN {
-		writeJSON(w, http.StatusUnauthorized, map[string]any{
-			"success":   false,
-			"error":     "INVALID_PIN",
-			"speech_hi": "गलत पिन दर्ज किया गया है। कृपया सही पिन डालें।",
-			"speech_en": "Incorrect worker PIN. Please try again.",
-		})
+	usedFaceAuth, ok := verifyWorkerPunchAuth(r.Context(), w, st, ws, in)
+	if !ok {
 		return
 	}
 
-	if ws.Geofence.Enabled && !hasCoords {
+	if ws.Geofence.Enabled && !in.hasCoords {
 		writeJSON(w, http.StatusBadRequest, map[string]any{
 			"success":   false,
 			"error":     "GPS_REQUIRED",
@@ -1318,9 +1504,15 @@ func (s *Server) handleWorkerPunch(w http.ResponseWriter, r *http.Request) {
 
 	distMeters := -1.0
 	punchSource := "qr_no_gps"
-	if hasCoords {
-		distMeters = geodesicMeters(ws.Geofence.Latitude, ws.Geofence.Longitude, lat, lng)
-		punchSource = "qr_gps"
+	if in.hasCoords {
+		distMeters = geodesicMeters(ws.Geofence.Latitude, ws.Geofence.Longitude, in.lat, in.lng)
+		if usedFaceAuth {
+			punchSource = "face_gps"
+		} else {
+			punchSource = "qr_gps"
+		}
+	} else if usedFaceAuth {
+		punchSource = "face_no_gps"
 	}
 	maxRadius := float64(ws.Geofence.RadiusMeters)
 	if ws.Geofence.Enabled && distMeters > maxRadius {
@@ -1339,7 +1531,7 @@ func (s *Server) handleWorkerPunch(w http.ResponseWriter, r *http.Request) {
 	dateStr := now.Format("2006-01-02")
 	timeStr := now.Format("15:04")
 
-	rec, err := st.RecordPunch(r.Context(), ws.CompanyID, workerID, punchType, dateStr, timeStr, distMeters, punchSource)
+	rec, err := st.RecordPunch(r.Context(), ws.CompanyID, in.workerID, in.punchType, dateStr, timeStr, distMeters, punchSource)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]any{"success": false, "error": err.Error()})
 		return
@@ -1347,7 +1539,7 @@ func (s *Server) handleWorkerPunch(w http.ResponseWriter, r *http.Request) {
 
 	actionHi := "आगमन"
 	actionEn := "Punch in"
-	if punchType == "OUT" {
+	if in.punchType == "OUT" {
 		actionHi = "प्रस्थान"
 		actionEn = "Punch out"
 	}
@@ -1357,13 +1549,13 @@ func (s *Server) handleWorkerPunch(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"success":           true,
 		"record":            rec,
-		"worker_id":         workerID,
+		"worker_id":         in.workerID,
 		"worker_name_hi":    rec.WorkerHindi,
 		"worker_name_en":    rec.WorkerName,
-		"punch_type":        punchType,
+		"punch_type":        in.punchType,
 		"time":              timeStr,
 		"distance_meters":   distMeters,
-		"gps_available":     hasCoords,
+		"gps_available":     in.hasCoords,
 		"notification_sent": notifSent,
 		"speech_hi":         fmt.Sprintf("नमस्ते %s जी! आपकी %s दर्ज हो गई है। समय: %s।", rec.WorkerHindi, actionHi, timeStr),
 		"speech_en":         fmt.Sprintf("%s, %s recorded at %s.", rec.WorkerName, actionEn, timeStr),

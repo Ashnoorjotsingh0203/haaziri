@@ -1686,3 +1686,347 @@ func TestFaceEnrollmentAndIdentifyAPI(t *testing.T) {
 		}
 	}
 }
+
+func TestWorkerPunchFaceSecurity(t *testing.T) {
+	t.Setenv("FACE_MATCH_THRESHOLD", "")
+	t.Setenv("FACE_MATCH_MARGIN", "")
+
+	h := newTestHandler(t)
+
+	// 1. Create workspace, add face-enrolled worker 101 (with backup_pin "1234") and unenrolled worker 103
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/workspaces", strings.NewReader(`{"company_name":"Face Punch Gate","company_subtext":"Okhla"}`)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("create workspace failed: %d %s", rec.Code, rec.Body.String())
+	}
+	var created struct {
+		Workspace struct {
+			CompanyID string `json:"company_id"`
+		} `json:"workspace"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
+		t.Fatal(err)
+	}
+	code := created.Workspace.CompanyID
+
+	for _, body := range []string{
+		`{"worker_id":"101","name":"Ramesh Kumar","hindi_name":"रमेश कुमार","daily_wage":700}`,
+		`{"worker_id":"102","name":"Suresh Verma","hindi_name":"सुरेश वर्मा","daily_wage":750,"pin":"5678"}`,
+		`{"worker_id":"103","name":"Mohan Das","hindi_name":"मोहन दास","daily_wage":650}`,
+	} {
+		rec = httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/workspaces/"+code+"/workers", strings.NewReader(body)))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("add worker failed: %d %s", rec.Code, rec.Body.String())
+		}
+	}
+
+	enroll101, _ := json.Marshal(map[string]any{
+		"embedding":  unitBasis(128, 0),
+		"face_thumb": "data:image/jpeg;base64,/9j/4AAQ",
+		"backup_pin": "1234",
+	})
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/workspaces/"+code+"/workers/101/face", bytes.NewReader(enroll101)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("enroll 101 failed: %d %s", rec.Code, rec.Body.String())
+	}
+
+	enroll102, _ := json.Marshal(map[string]any{
+		"embedding": unitBasis(128, 1),
+	})
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/workspaces/"+code+"/workers/102/face", bytes.NewReader(enroll102)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("enroll 102 failed: %d %s", rec.Code, rec.Body.String())
+	}
+
+	postFormPunch := func(vals url.Values) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, "/api/worker/punch", strings.NewReader(vals.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		rr := httptest.NewRecorder()
+		h.ServeHTTP(rr, req)
+		return rr
+	}
+	postMultipartPunch := func(fields map[string]string) *httptest.ResponseRecorder {
+		var buf bytes.Buffer
+		mw := multipart.NewWriter(&buf)
+		for k, v := range fields {
+			_ = mw.WriteField(k, v)
+		}
+		_ = mw.Close()
+		req := httptest.NewRequest(http.MethodPost, "/api/worker/punch", &buf)
+		req.Header.Set("Content-Type", mw.FormDataContentType())
+		rr := httptest.NewRecorder()
+		h.ServeHTTP(rr, req)
+		return rr
+	}
+	postJSONPunch := func(rawBody []byte) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, "/api/worker/punch", bytes.NewReader(rawBody))
+		req.Header.Set("Content-Type", "application/json")
+		rr := httptest.NewRecorder()
+		h.ServeHTTP(rr, req)
+		return rr
+	}
+
+	// 2. Direct API bypass (no face_embedding and no/blank pin) on face-enrolled worker 101 -> 401 FACE_REQUIRED
+	for _, blankPIN := range []string{"", "   "} {
+		form := url.Values{
+			"company_code": {code},
+			"worker_id":    {"101"},
+			"punch_type":   {"IN"},
+			"latitude":     {"28.5355"},
+			"longitude":    {"77.2732"},
+		}
+		if blankPIN != "" {
+			form.Set("pin", blankPIN)
+		}
+		rec = postFormPunch(form)
+		if rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), `"error":"FACE_REQUIRED"`) {
+			t.Fatalf("expected 401 FACE_REQUIRED for pin=%q, got %d: %s", blankPIN, rec.Code, rec.Body.String())
+		}
+	}
+	nullEmbJSON, _ := json.Marshal(map[string]any{
+		"company_code":   code,
+		"worker_id":      "101",
+		"punch_type":     "IN",
+		"latitude":       28.5355,
+		"longitude":      77.2732,
+		"face_embedding": nil,
+	})
+	rec = postJSONPunch(nullEmbJSON)
+	if rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), `"error":"FACE_REQUIRED"`) {
+		t.Fatalf("expected 401 FACE_REQUIRED for JSON null face_embedding without PIN, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// 3. Wrong pin (no face_embedding) on 101 -> 401 INVALID_PIN
+	rec = postFormPunch(url.Values{
+		"company_code": {code},
+		"worker_id":    {"101"},
+		"punch_type":   {"IN"},
+		"latitude":     {"28.5355"},
+		"longitude":    {"77.2732"},
+		"pin":          {"9999"},
+	})
+	if rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), `"error":"INVALID_PIN"`) {
+		t.Fatalf("expected 401 INVALID_PIN, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// 4. Mismatched face_embedding (unitBasis(128, 1)) on 101 -> 401 INVALID_FACE
+	wrongEmbBytes, _ := json.Marshal(unitBasis(128, 1))
+	rec = postFormPunch(url.Values{
+		"company_code":   {code},
+		"worker_id":      {"101"},
+		"punch_type":     {"IN"},
+		"latitude":       {"28.5355"},
+		"longitude":      {"77.2732"},
+		"face_embedding": {string(wrongEmbBytes)},
+	})
+	if rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), `"error":"INVALID_FACE"`) {
+		t.Fatalf("expected 401 INVALID_FACE for mismatched form face_embedding, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// Valid face_embedding supplied for unenrolled worker 103 must also return 401 INVALID_FACE
+	validEmb := make([]float64, 128)
+	validEmb[0], validEmb[1] = 0.95, 0.2
+	unenrolledJSON, _ := json.Marshal(map[string]any{
+		"company_code":   code,
+		"worker_id":      "103",
+		"punch_type":     "IN",
+		"latitude":       28.5355,
+		"longitude":      77.2732,
+		"face_embedding": validEmb,
+	})
+	rec = postJSONPunch(unenrolledJSON)
+	if rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), `"error":"INVALID_FACE"`) {
+		t.Fatalf("expected 401 INVALID_FACE for unenrolled worker with face_embedding, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// 5. Malformed / wrong-dimension / NaN / zero-vector face_embedding -> 400 INVALID_FACE_PAYLOAD
+	zeroEmbBytes, _ := json.Marshal(make([]float64, 128))
+	for _, badFormEmb := range []string{
+		"not-json",
+		"[]",
+		"[1,0,0]",
+		"[NaN]",
+		"null",
+		string(zeroEmbBytes),
+	} {
+		rec = postFormPunch(url.Values{
+			"company_code":   {code},
+			"worker_id":      {"101"},
+			"punch_type":     {"IN"},
+			"latitude":       {"28.5355"},
+			"longitude":      {"77.2732"},
+			"face_embedding": {badFormEmb},
+		})
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), `"error":"INVALID_FACE_PAYLOAD"`) {
+			t.Fatalf("expected 400 INVALID_FACE_PAYLOAD for form face_embedding=%s, got %d: %s", badFormEmb, rec.Code, rec.Body.String())
+		}
+	}
+	for _, badJSONEmb := range []any{
+		"not-json",
+		[]float64{},
+		[]float64{1, 0, 0},
+		make([]float64, 128),
+		func() []*float64 {
+			v := make([]*float64, 128)
+			one := 1.0
+			v[0] = &one
+			return v
+		}(),
+	} {
+		payload, _ := json.Marshal(map[string]any{
+			"company_code":   code,
+			"worker_id":      "101",
+			"punch_type":     "IN",
+			"latitude":       28.5355,
+			"longitude":      77.2732,
+			"face_embedding": badJSONEmb,
+		})
+		rec = postJSONPunch(payload)
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), `"error":"INVALID_FACE_PAYLOAD"`) {
+			t.Fatalf("expected 400 INVALID_FACE_PAYLOAD for JSON face_embedding=%v, got %d: %s", badJSONEmb, rec.Code, rec.Body.String())
+		}
+	}
+	rec = postJSONPunch([]byte(`{bad-json`))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for malformed top-level JSON, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// 6. Valid face_embedding inside geofence on 101 (multipart FormData + application/json) -> 200, source == "face_gps"
+	validEmbBytes, _ := json.Marshal(validEmb)
+	rec = postMultipartPunch(map[string]string{
+		"company_code":   code,
+		"worker_id":      "101",
+		"punch_type":     "IN",
+		"latitude":       "28.5355",
+		"longitude":      "77.2732",
+		"face_embedding": string(validEmbBytes),
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("valid multipart face punch failed: %d %s", rec.Code, rec.Body.String())
+	}
+	var punchResp struct {
+		Success bool             `json:"success"`
+		Record  models.LivePunch `json:"record"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &punchResp); err != nil {
+		t.Fatal(err)
+	}
+	if !punchResp.Success || punchResp.Record.Source != "face_gps" {
+		t.Fatalf("expected success=true and record.source=face_gps for multipart face punch, got %+v", punchResp)
+	}
+
+	jsonFacePunch, _ := json.Marshal(map[string]any{
+		"company_code":   code,
+		"worker_id":      "101",
+		"punch_type":     "OUT",
+		"latitude":       "28.5355",
+		"longitude":      "77.2732",
+		"face_embedding": validEmb,
+	})
+	rec = postJSONPunch(jsonFacePunch)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("valid JSON face punch failed: %d %s", rec.Code, rec.Body.String())
+	}
+	punchResp = struct {
+		Success bool             `json:"success"`
+		Record  models.LivePunch `json:"record"`
+	}{}
+	if err := json.Unmarshal(rec.Body.Bytes(), &punchResp); err != nil {
+		t.Fatal(err)
+	}
+	if !punchResp.Success || punchResp.Record.Source != "face_gps" {
+		t.Fatalf("expected success=true and record.source=face_gps for JSON face punch, got %+v", punchResp)
+	}
+
+	// Valid face_embedding outside geofence still fails 400 OUTSIDE_GEOFENCE
+	outsideJSON, _ := json.Marshal(map[string]any{
+		"company_code":   code,
+		"worker_id":      "101",
+		"punch_type":     "IN",
+		"latitude":       28.5500,
+		"longitude":      77.2732,
+		"face_embedding": validEmb,
+	})
+	rec = postJSONPunch(outsideJSON)
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "OUTSIDE_GEOFENCE") {
+		t.Fatalf("expected 400 OUTSIDE_GEOFENCE for outside face punch, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// 7. Valid backup pin "1234" (without face_embedding) inside geofence on 101 -> 200, source == "qr_gps"
+	rec = postFormPunch(url.Values{
+		"company_code": {code},
+		"worker_id":    {"101"},
+		"punch_type":   {"IN"},
+		"latitude":     {"28.5355"},
+		"longitude":    {"77.2732"},
+		"pin":          {"1234"},
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("valid backup pin punch failed: %d %s", rec.Code, rec.Body.String())
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &punchResp); err != nil {
+		t.Fatal(err)
+	}
+	if !punchResp.Success || punchResp.Record.Source != "qr_gps" {
+		t.Fatalf("expected success=true and record.source=qr_gps for backup PIN punch, got %+v", punchResp)
+	}
+
+	// 8. Unenrolled worker 103 (no face, no PIN) still punches cleanly without PIN/face -> 200, source == "qr_gps"
+	rec = postFormPunch(url.Values{
+		"company_code": {code},
+		"worker_id":    {"103"},
+		"punch_type":   {"IN"},
+		"latitude":     {"28.5355"},
+		"longitude":    {"77.2732"},
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("unenrolled worker 103 punch failed: %d %s", rec.Code, rec.Body.String())
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &punchResp); err != nil {
+		t.Fatal(err)
+	}
+	if !punchResp.Success || punchResp.Record.Source != "qr_gps" {
+		t.Fatalf("expected success=true and record.source=qr_gps for unenrolled worker 103, got %+v", punchResp)
+	}
+
+	// 9. With geofence disabled and no GPS coordinates, face punch records "face_no_gps" and QR punch records "qr_no_gps"
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPut, "/api/workspaces/"+code+"/rules", strings.NewReader(`{"geofence":{"enabled":false}}`)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("disable geofence failed: %d %s", rec.Code, rec.Body.String())
+	}
+	noGpsFaceJSON, _ := json.Marshal(map[string]any{
+		"company_code":   code,
+		"worker_id":      "101",
+		"punch_type":     "OUT",
+		"face_embedding": validEmb,
+	})
+	rec = postJSONPunch(noGpsFaceJSON)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("face_no_gps punch failed: %d %s", rec.Code, rec.Body.String())
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &punchResp); err != nil {
+		t.Fatal(err)
+	}
+	if !punchResp.Success || punchResp.Record.Source != "face_no_gps" {
+		t.Fatalf("expected record.source=face_no_gps, got %+v", punchResp)
+	}
+
+	rec = postFormPunch(url.Values{
+		"company_code": {code},
+		"worker_id":    {"103"},
+		"punch_type":   {"OUT"},
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("qr_no_gps punch failed: %d %s", rec.Code, rec.Body.String())
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &punchResp); err != nil {
+		t.Fatal(err)
+	}
+	if !punchResp.Success || punchResp.Record.Source != "qr_no_gps" {
+		t.Fatalf("expected record.source=qr_no_gps, got %+v", punchResp)
+	}
+}
