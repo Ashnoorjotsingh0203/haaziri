@@ -331,16 +331,17 @@
       background: var(--stamp-red-soft);
       border-color: var(--stamp-red);
       color: var(--stamp-red);
+      box-shadow: 0 0 0 2px rgba(200, 65, 43, 0.22);
     }
 
     .search-box {
       position: relative;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }
     .search-box input {
       width: 100%;
       min-height: 56px;
-      padding: 12px 14px 12px 44px;
+      padding: 12px 48px 12px 44px;
       border: 2px solid var(--ink-navy);
       border-radius: 2px;
       font-family: var(--font-sans);
@@ -349,14 +350,78 @@
       color: var(--ink);
       background: var(--print-sheet);
     }
-    .search-box i,
-    .search-box svg {
+    .search-box .search-lead-icon {
       position: absolute;
       left: 14px;
       top: 50%;
       transform: translateY(-50%);
       color: var(--ink-navy);
       pointer-events: none;
+    }
+    .search-clear-btn {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 40px;
+      height: 40px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1.5px solid var(--rule);
+      border-radius: 2px;
+      background: var(--paper-bright);
+      color: var(--ink-navy);
+      cursor: pointer;
+      padding: 0;
+    }
+    .search-clear-btn:hover {
+      background: var(--paper-recessed);
+      border-color: var(--ink-navy);
+    }
+
+    .voice-status-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 12px;
+      margin-bottom: 10px;
+      border: 1.5px solid var(--ink-navy);
+      border-radius: 2px;
+      background: var(--paper-bright);
+      color: var(--ink);
+      font-size: 13.5px;
+      font-weight: 600;
+      line-height: 1.35;
+    }
+    .voice-status-strip[data-state="listening"] {
+      background: var(--ochre-soft);
+      border-color: var(--ochre);
+      color: #78350F;
+    }
+    .voice-status-strip[data-state="ok"] {
+      background: var(--punch-green-soft);
+      border-color: var(--punch-green);
+      color: var(--punch-green);
+    }
+    .voice-status-strip[data-state="error"],
+    .voice-status-strip[data-state="warn"] {
+      background: var(--stamp-red-soft);
+      border-color: var(--stamp-red);
+      color: var(--stamp-red);
+    }
+    .voice-status-reset {
+      border: 1.5px solid currentColor;
+      background: #FFFFFF;
+      color: inherit;
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 2px;
+      cursor: pointer;
+      flex-shrink: 0;
     }
 
     .worker-grid {
@@ -453,10 +518,21 @@
       font-weight: 700;
       color: var(--ink);
     }
+    .pin-input-row {
+      display: flex;
+      align-items: stretch;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .pin-field-wrap {
+      position: relative;
+      flex: 1 1 170px;
+      min-width: 0;
+    }
     .pin-strip input {
       width: 100%;
       min-height: 58px;
-      padding: 10px 14px;
+      padding: 10px 48px 10px 14px;
       font-family: var(--font-mono);
       font-size: 24px;
       font-weight: 700;
@@ -466,6 +542,40 @@
       border-radius: 2px;
       background: #FFFFFF;
       color: var(--ink);
+    }
+    .pin-toggle-btn {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 40px;
+      height: 40px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1.5px solid var(--rule);
+      border-radius: 2px;
+      background: var(--paper-bright);
+      color: var(--ink-navy);
+      cursor: pointer;
+      padding: 0;
+    }
+    .pin-toggle-btn:hover {
+      background: var(--paper-recessed);
+      border-color: var(--ink-navy);
+    }
+    .voice-pin-btn {
+      flex: 0 0 auto;
+      min-height: 58px;
+      white-space: nowrap;
+    }
+    .pin-strip .voice-status-strip {
+      margin-bottom: 0;
+    }
+    @media (max-width: 420px) {
+      .voice-pin-btn {
+        width: 100%;
+      }
     }
 
     /* Mode Selector Tabs (56px+ touch targets) */
@@ -697,16 +807,21 @@
             <div class="section-label" id="lbl-select-worker">अपना नाम चुनें</div>
             <div style="font-size:13.5px; font-weight:600; color:var(--ink-muted);" id="lbl-select-worker-sub">Select your name</div>
           </div>
-          <button type="button" class="voice-lookup-btn" id="btn-voice-search" onclick="startVoiceLookup()">
+          <button type="button" class="voice-lookup-btn" id="btn-voice-search" aria-pressed="false" onclick="startVoiceLookup()">
             <i data-lucide="mic" width="18" height="18"></i>
             <span id="txt-voice-search">बोलकर खोजें</span>
           </button>
         </div>
 
         <div class="search-box" id="worker-search-wrap">
-          <i data-lucide="search" width="18" height="18"></i>
-          <input type="text" id="worker-search-input" oninput="renderWorkers()" placeholder="नाम या आईडी से खोजें · Search name...">
+          <i data-lucide="search" width="18" height="18" class="search-lead-icon"></i>
+          <input type="text" id="worker-search-input" oninput="onSearchInputChange()" placeholder="नाम या आईडी से खोजें · Search name...">
+          <button type="button" class="search-clear-btn hidden" id="btn-clear-search" onclick="clearWorkerSearch()" aria-label="Clear search" title="Clear">
+            <i data-lucide="x" width="18" height="18"></i>
+          </button>
         </div>
+
+        <div class="voice-status-strip hidden" id="voice-search-status" role="status" aria-live="polite"></div>
 
         <div class="worker-grid" id="worker-grid"></div>
       </div>
@@ -717,7 +832,19 @@
           <label for="worker-pin-input" id="lbl-worker-pin">अपना 4-अंकीय पिन दर्ज करें (Enter PIN)</label>
           <div style="font-size:14px; font-weight:600; color:var(--ink-muted); margin-top:2px;" id="lbl-worker-pin-sub">पंच लगाने से पहले पिन आवश्यक है</div>
         </div>
-        <input type="password" id="worker-pin-input" maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="••••">
+        <div class="pin-input-row">
+          <div class="pin-field-wrap">
+            <input type="password" id="worker-pin-input" maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="••••" oninput="onPinInputChange()">
+            <button type="button" class="pin-toggle-btn" id="btn-toggle-pin" onclick="togglePinVisibility()" aria-label="Show PIN" title="Show PIN">
+              <i data-lucide="eye" width="18" height="18"></i>
+            </button>
+          </div>
+          <button type="button" class="voice-lookup-btn voice-pin-btn" id="btn-voice-pin" aria-pressed="false" onclick="startVoicePin()">
+            <i data-lucide="mic" width="18" height="18"></i>
+            <span id="txt-voice-pin">बोलकर पिन डालें</span>
+          </button>
+        </div>
+        <div class="voice-status-strip hidden" id="pin-voice-status" role="status" aria-live="polite"></div>
       </div>
 
       <!-- Mode Switch (IN vs OUT) + Single Dominant Punch Trigger -->
@@ -935,6 +1062,42 @@
       }
     }
 
+    function setPinVisibility(show) {
+      const inp = document.getElementById('worker-pin-input');
+      const btn = document.getElementById('btn-toggle-pin');
+      if (!inp) return;
+      const visible = Boolean(show);
+      inp.type = visible ? 'text' : 'password';
+      if (btn) {
+        const label = visible
+          ? (lang === 'hi' ? 'पिन छुपाएं' : 'Hide PIN')
+          : (lang === 'hi' ? 'पिन देखें' : 'Show PIN');
+        btn.setAttribute('aria-label', label);
+        btn.title = label;
+        btn.innerHTML = visible
+          ? '<i data-lucide="eye-off" width="18" height="18"></i>'
+          : '<i data-lucide="eye" width="18" height="18"></i>';
+        if (window.lucide && typeof lucide.createIcons === 'function') {
+          lucide.createIcons();
+        }
+      }
+    }
+
+    function togglePinVisibility() {
+      const inp = document.getElementById('worker-pin-input');
+      if (!inp) return;
+      setPinVisibility(inp.type === 'password');
+    }
+
+    function onPinInputChange() {
+      const inp = document.getElementById('worker-pin-input');
+      if (inp) {
+        const digitsOnly = inp.value.replace(/\D+/g, '').slice(0, 6);
+        if (inp.value !== digitsOnly) inp.value = digitsOnly;
+      }
+      setVoiceStatus('pin-voice-status', '', '');
+    }
+
     function updatePinUI() {
       const w = workers.find(x => x.worker_id === selectedWorkerId);
       const box = document.getElementById('pin-box');
@@ -944,24 +1107,46 @@
       } else {
         box.classList.add('hidden');
         if (inp) inp.value = '';
+        setPinVisibility(false);
+        setVoiceStatus('pin-voice-status', '', '');
       }
+    }
+
+    function onSearchInputChange() {
+      setVoiceStatus('voice-search-status', '', '');
+      renderWorkers();
+    }
+
+    function clearWorkerSearch() {
+      const searchInp = document.getElementById('worker-search-input');
+      if (searchInp) searchInp.value = '';
+      setVoiceStatus('voice-search-status', '', '');
+      renderWorkers();
     }
 
     function renderWorkers() {
       const grid = document.getElementById('worker-grid');
-      const q = (document.getElementById('worker-search-input')?.value || '').trim().toLowerCase();
+      const searchInp = document.getElementById('worker-search-input');
+      const rawQ = (searchInp ? searchInp.value : '').trim();
+      const clearBtn = document.getElementById('btn-clear-search');
+      if (clearBtn) {
+        clearBtn.classList.toggle('hidden', !rawQ);
+      }
       grid.innerHTML = '';
 
-      const filtered = workers.filter(w =>
-        !q ||
-        w.name.toLowerCase().includes(q) ||
-        (w.hindi_name && w.hindi_name.toLowerCase().includes(q)) ||
-        String(w.worker_id).toLowerCase().includes(q)
-      );
+      let filtered = workers;
+      if (rawQ) {
+        const scored = workers
+          .map((w, idx) => ({ w, idx, score: scoreWorkerMatch(w, rawQ) }))
+          .filter(item => item.score > 0)
+          .sort((a, b) => (b.score - a.score) || (a.idx - b.idx));
+        const hasStrong = scored.length > 0 && scored[0].score >= 70;
+        filtered = (hasStrong ? scored.filter(item => item.score >= 60) : scored).map(item => item.w);
+      }
 
       const searchWrap = document.getElementById('worker-search-wrap');
       if (searchWrap) {
-        searchWrap.classList.toggle('hidden', workers.length <= 4 && !q);
+        searchWrap.classList.toggle('hidden', workers.length === 0 && !rawQ);
       }
 
       if (!filtered.length) {
@@ -975,9 +1160,11 @@
       }
 
       filtered.forEach(w => {
-        const initials = (w.name || 'W').split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase();
+        const displaySource = String(w.name || w.hindi_name || 'W').trim();
+        const initials = (displaySource || 'W').split(/\s+/).filter(Boolean).map(p => p[0]).join('').slice(0, 2).toUpperCase() || 'W';
         const card = document.createElement('button');
         card.type = 'button';
+        card.dataset.workerId = String(w.worker_id || '');
         card.className = 'worker-card' + (w.worker_id === selectedWorkerId ? ' selected' : '');
         card.onclick = () => selectWorker(w.worker_id);
 
@@ -1012,21 +1199,43 @@
       }
     }
 
-    function selectWorker(id) {
-      if (selectedWorkerId !== id) {
+    function scrollSelectedWorkerIntoView() {
+      const grid = document.getElementById('worker-grid');
+      if (!grid) return;
+      const sel = grid.querySelector('.worker-card.selected');
+      if (sel && typeof sel.scrollIntoView === 'function') {
+        sel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+    }
+
+    function selectWorker(id, opts) {
+      const switched = selectedWorkerId !== id;
+      if (switched) {
+        if (activeSpeechSession && activeSpeechSession.mode === 'pin') {
+          stopSpeechCapture(true);
+        }
         clearLastPunchStrip();
+        const inp = document.getElementById('worker-pin-input');
+        if (inp) inp.value = '';
+        setPinVisibility(false);
+        setVoiceStatus('pin-voice-status', '', '');
       }
       selectedWorkerId = id;
-      const inp = document.getElementById('worker-pin-input');
-      if (inp) inp.value = '';
       renderWorkers();
+      scrollSelectedWorkerIntoView();
       updatePinUI();
       setPunchMode(getRecommendedModeForWorker(id));
       const w = workers.find(x => x.worker_id === id);
       if (w) {
+        if (opts && opts.fromVoice && w.has_pin) {
+          const pinBox = document.getElementById('pin-box');
+          if (pinBox && typeof pinBox.scrollIntoView === 'function') {
+            pinBox.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+          }
+        }
         const nm = lang === 'hi' ? (w.hindi_name || w.name) : w.name;
         const pinHint = w.has_pin
-          ? (lang === 'hi' ? ' कृपया अपना पिन डालें।' : ' Please enter your PIN.')
+          ? (lang === 'hi' ? ' कृपया अपना पिन डालें या माइक से पिन बोलें।' : ' Please enter or speak your PIN.')
           : '';
         speak((lang === 'hi' ? `${nm} चुना गया।` : `${nm} selected.`) + pinHint);
       }
@@ -1045,6 +1254,10 @@
       if (next) {
         if (next !== companyCode) {
           clearLastPunchStrip();
+          const searchInp = document.getElementById('worker-search-input');
+          if (searchInp) searchInp.value = '';
+          setVoiceStatus('voice-search-status', '', '');
+          setVoiceStatus('pin-voice-status', '', '');
         }
         companyCode = next;
         initGps(true);
@@ -1422,6 +1635,14 @@
         const data = await res.json();
         if (res.ok && data.success) {
           if (pinInp) pinInp.value = '';
+          setPinVisibility(false);
+          setVoiceStatus('pin-voice-status', '', '');
+          const searchInp = document.getElementById('worker-search-input');
+          if (searchInp && searchInp.value) {
+            searchInp.value = '';
+            setVoiceStatus('voice-search-status', '', '');
+            renderWorkers();
+          }
           try {
             localStorage.setItem(`haaziri_last_${companyCode}_${selectedWorkerId}_${todayKey()}`, pType);
           } catch (e) {}
@@ -1531,32 +1752,832 @@
         : 'Select your name, enter your PIN if required, choose Punch In or Punch Out, then tap the large punch button.');
     }
 
-    function startVoiceLookup() {
-      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) {
-        speak(lang === 'hi' ? 'इस ब्राउज़र में माइक्रोफ़ोन खोज उपलब्ध नहीं है।' : 'Voice recognition is not supported in this browser.');
+    // =========================================================================
+    // Bilingual Voice Lookup (Name / ID) & Voice PIN Engine
+    // =========================================================================
+
+    const DEV_VOWELS = {
+      'अ': 'a', 'आ': 'aa', 'इ': 'i', 'ई': 'i', 'उ': 'u', 'ऊ': 'u',
+      'ऋ': 'ri', 'ए': 'e', 'ऐ': 'ai', 'ओ': 'o', 'औ': 'au', 'ऑ': 'o', 'ऍ': 'e'
+    };
+    const DEV_MATRAS = {
+      'ा': 'a', 'ि': 'i', 'ी': 'i', 'ु': 'u', 'ू': 'u',
+      'ृ': 'ri', 'े': 'e', 'ै': 'ai', 'ो': 'o', 'ौ': 'au', 'ॉ': 'o', 'ॅ': 'e'
+    };
+    const DEV_CONSONANTS = {
+      'क': 'k', 'ख': 'kh', 'ग': 'g', 'घ': 'gh', 'ङ': 'n',
+      'च': 'ch', 'छ': 'chh', 'ज': 'j', 'झ': 'jh', 'ञ': 'n',
+      'ट': 't', 'ठ': 'th', 'ड': 'd', 'ढ': 'dh', 'ण': 'n',
+      'त': 't', 'थ': 'th', 'द': 'd', 'ध': 'dh', 'न': 'n',
+      'प': 'p', 'फ': 'ph', 'ब': 'b', 'भ': 'bh', 'म': 'm',
+      'य': 'y', 'र': 'r', 'ल': 'l', 'व': 'v', 'श': 'sh',
+      'ष': 'sh', 'स': 's', 'ह': 'h',
+      'क़': 'k', 'ख़': 'kh', 'ग़': 'g', 'ज़': 'z', 'ड़': 'd', 'ढ़': 'dh', 'फ़': 'f', 'य़': 'y',
+      '\u0958': 'k', '\u0959': 'kh', '\u095A': 'g', '\u095B': 'z', '\u095C': 'd', '\u095D': 'dh', '\u095E': 'f', '\u095F': 'y',
+      'ळ': 'l', 'ऩ': 'n', 'ऱ': 'r'
+    };
+    const DEV_DIGITS = {
+      '०': '0', '१': '1', '२': '2', '३': '3', '४': '4',
+      '५': '5', '६': '6', '७': '7', '८': '8', '९': '9'
+    };
+
+    function replaceDevanagariDigits(str) {
+      return String(str || '').replace(/[०-९]/g, ch => DEV_DIGITS[ch] || ch);
+    }
+
+    function devanagariToLatin(input) {
+      const text = replaceDevanagariDigits(input)
+        .replace(/सी\s*एन\s*सी/g, ' cnc ')
+        .replace(/c\s*(?:and|&|n)\s*c/gi, ' cnc ');
+      let out = '';
+      let wordBuf = '';
+      let pendingSchwa = false;
+
+      const flushWord = () => {
+        if (pendingSchwa && wordBuf.length > 1) {
+          pendingSchwa = false;
+        } else if (pendingSchwa) {
+          wordBuf += 'a';
+          pendingSchwa = false;
+        }
+        out += wordBuf;
+        wordBuf = '';
+      };
+
+      const chars = Array.from(text);
+      for (let i = 0; i < chars.length; i++) {
+        const ch = chars[i];
+        const next = chars[i + 1] || '';
+        const pair = ch + next;
+        const tri = pair + (chars[i + 2] || '');
+
+        if (tri === 'ज्ञ') {
+          if (pendingSchwa) { wordBuf += 'a'; pendingSchwa = false; }
+          wordBuf += 'gy';
+          pendingSchwa = true;
+          i += 2;
+          continue;
+        }
+        if (pair === 'क्ष' || pair === 'ज्ञ') {
+          if (pendingSchwa) { wordBuf += 'a'; pendingSchwa = false; }
+          wordBuf += pair === 'क्ष' ? 'ksh' : 'gy';
+          pendingSchwa = true;
+          i++;
+          continue;
+        }
+
+        if (DEV_CONSONANTS[pair]) {
+          if (pendingSchwa) { wordBuf += 'a'; pendingSchwa = false; }
+          wordBuf += DEV_CONSONANTS[pair];
+          pendingSchwa = true;
+          i++;
+          continue;
+        }
+        if (DEV_CONSONANTS[ch]) {
+          if (pendingSchwa) { wordBuf += 'a'; pendingSchwa = false; }
+          wordBuf += DEV_CONSONANTS[ch];
+          pendingSchwa = true;
+          continue;
+        }
+        if (ch === '्') {
+          pendingSchwa = false;
+          continue;
+        }
+        if (DEV_MATRAS[ch] !== undefined) {
+          pendingSchwa = false;
+          wordBuf += DEV_MATRAS[ch];
+          continue;
+        }
+        if (DEV_VOWELS[ch] !== undefined) {
+          if (pendingSchwa) { wordBuf += 'a'; pendingSchwa = false; }
+          wordBuf += DEV_VOWELS[ch];
+          continue;
+        }
+        if (ch === 'ं' || ch === 'ँ') {
+          if (pendingSchwa) { wordBuf += 'a'; pendingSchwa = false; }
+          wordBuf += 'n';
+          continue;
+        }
+        if (ch === 'ः') {
+          if (pendingSchwa) { wordBuf += 'a'; pendingSchwa = false; }
+          wordBuf += 'h';
+          continue;
+        }
+        if (ch === '़') {
+          continue;
+        }
+
+        if (/[\s.,!?;:\-/'"()]+/.test(ch)) {
+          flushWord();
+          out += ch;
+        } else {
+          if (pendingSchwa) { wordBuf += 'a'; pendingSchwa = false; }
+          wordBuf += ch;
+        }
+      }
+      flushWord();
+      return out.replace(/\s+/g, ' ').trim();
+    }
+
+    function normalizeSearchText(str) {
+      return replaceDevanagariDigits(String(str || '').toLowerCase())
+        .replace(/c\s*(?:and|&|n)\s*c/g, ' cnc ')
+        .replace(/सी\s*एन\s*सी/g, ' cnc ')
+        .replace(/[.,!?;:'"()[\]{}]+/g, ' ')
+        .replace(/[-_/]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function phoneticSkeleton(latinWord) {
+      let s = String(latinWord || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (!s) return '';
+      if (/^\d+$/.test(s)) return s;
+      const leadVowel = /^[aeiouy]/.test(s) ? s[0] : '';
+      s = s
+        .replace(/ph/g, 'f')
+        .replace(/bh/g, 'b')
+        .replace(/gh/g, 'g')
+        .replace(/jh/g, 'j')
+        .replace(/kh/g, 'k')
+        .replace(/th/g, 't')
+        .replace(/dh/g, 'd')
+        .replace(/sh/g, 's')
+        .replace(/chh/g, 'ch')
+        .replace(/q/g, 'k')
+        .replace(/w/g, 'v')
+        .replace(/z/g, 'j')
+        .replace(/c(?=[eiy])/g, 's')
+        .replace(/c(?!h)/g, 'k')
+        .replace(/([a-z])\1+/g, '$1');
+      const consonants = s.replace(/[aeiouy]/g, '');
+      if (!consonants) return s;
+      return leadVowel ? (leadVowel + consonants) : consonants;
+    }
+
+    function editDistance(a, b) {
+      const m = a.length;
+      const n = b.length;
+      if (m === 0) return n;
+      if (n === 0) return m;
+      const prev = new Array(n + 1);
+      const curr = new Array(n + 1);
+      for (let j = 0; j <= n; j++) prev[j] = j;
+      for (let i = 1; i <= m; i++) {
+        curr[0] = i;
+        for (let j = 1; j <= n; j++) {
+          const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+          curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+        }
+        for (let j = 0; j <= n; j++) prev[j] = curr[j];
+      }
+      return prev[n];
+    }
+
+    const EN_BASE_NUMS = {
+      zero: 0, oh: 0, o: 0,
+      one: 1, two: 2, three: 3, four: 4, five: 5,
+      six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+      eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15,
+      sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19,
+      twenty: 20, thirty: 30, forty: 40, fourty: 40, fifty: 50,
+      sixty: 60, seventy: 70, eighty: 80, ninety: 90
+    };
+    const EN_HOMOPHONE_NUMS = {
+      won: 1, to: 2, too: 2, tree: 3, for: 4, fore: 4, ate: 8, niner: 9,
+      ek: 1, chaar: 4, paanch: 5, panch: 5, chhe: 6, chhah: 6, saat: 7, aath: 8, nau: 9
+    };
+    const HI_NUM_WORDS = {
+      'शून्य': 0, 'सिफर': 0, 'जीरो': 0, 'ज़ीरो': 0,
+      'एक': 1, 'दो': 2, 'तीन': 3, 'चार': 4, 'पांच': 5, 'पाँच': 5,
+      'छह': 6, 'छः': 6, 'छे': 6, 'छै': 6, 'सात': 7, 'आठ': 8, 'नौ': 9,
+      'दस': 10, 'ग्यारह': 11, 'बारह': 12, 'तेरह': 13, 'चौदह': 14, 'पंद्रह': 15, 'पन्द्रह': 15,
+      'सोलह': 16, 'सत्रह': 17, 'अठारह': 18, 'उन्नीस': 19, 'बीस': 20,
+      'इक्कीस': 21, 'बाईस': 22, 'तेईस': 23, 'चौबीस': 24, 'पच्चीस': 25, 'छब्बीस': 26, 'सत्ताईस': 27, 'अट्ठाईस': 28, 'उनतीस': 29, 'तीस': 30,
+      'इकतीस': 31, 'बत्तीस': 32, 'तैंतीस': 33, 'चौंतीस': 34, 'पैंतीस': 35, 'छत्तीस': 36, 'सैंतीस': 37, 'अड़तीस': 38, 'उनतालीस': 39, 'चालीस': 40,
+      'इकतालीस': 41, 'बयालीस': 42, 'तैंतालीस': 43, 'चवालीस': 44, 'पैंतालीस': 45, 'छियालीस': 46, 'सैंतालीस': 47, 'अड़तालीस': 48, 'उनचास': 49, 'पचास': 50,
+      'इक्यावन': 51, 'बावन': 52, 'तिरपन': 53, 'चौवन': 54, 'पचपन': 55, 'छप्पन': 56, 'सत्तावन': 57, 'अट्ठावन': 58, 'उनसठ': 59, 'साठ': 60,
+      'इकसठ': 61, 'बासठ': 62, 'तिरसठ': 63, 'चौंसठ': 64, 'पैंसठ': 65, 'छियासठ': 66, 'सड़सठ': 67, 'अड़सठ': 68, 'उनहत्तर': 69, 'सत्तर': 70,
+      'इकहत्तर': 71, 'बहत्तर': 72, 'तिहत्तर': 73, 'चौहत्तर': 74, 'पचहत्तर': 75, 'छिहत्तर': 76, 'सतहत्तर': 77, 'अठहत्तर': 78, 'उनासी': 79, 'अस्सी': 80,
+      'इक्यासी': 81, 'बयासी': 82, 'तिरासी': 83, 'चौरासी': 84, 'पचासी': 85, 'छियासी': 86, 'सत्तासी': 87, 'अठासी': 88, 'नवासी': 89, 'नब्बे': 90,
+      'इक्यानवे': 91, 'बानवे': 92, 'तिरानवे': 93, 'चौरानवे': 94, 'पचानवे': 95, 'छियानवे': 96, 'सत्तानवे': 97, 'अट्ठानवे': 98, 'निन्यानवे': 99
+    };
+    const VOICE_STOP_WORDS = new Set([
+      'id', 'no', 'number', 'name', 'is', 'my', 'find', 'search', 'select', 'worker', 'employee', 'pin', 'code', 'enter', 'the', 'please', 'ji',
+      'आईडी', 'नंबर', 'नाम', 'मेरा', 'है', 'खोजें', 'चुनें', 'का', 'की', 'को', 'पिन', 'कोड', 'डालें', 'कृपया', 'जी'
+    ]);
+
+    function extractNumericCandidates(rawText, allowHomophones) {
+      const cleaned = normalizeSearchText(rawText);
+      if (!cleaned) return '';
+      const tokens = cleaned.split(' ').filter(Boolean);
+      const pieces = [];
+      let i = 0;
+
+      const lookupSingleVal = (tok) => {
+        if (/^\d+$/.test(tok)) return tok;
+        if (HI_NUM_WORDS[tok] !== undefined) return String(HI_NUM_WORDS[tok]);
+        if (EN_BASE_NUMS[tok] !== undefined) return String(EN_BASE_NUMS[tok]);
+        if (allowHomophones && EN_HOMOPHONE_NUMS[tok] !== undefined) return String(EN_HOMOPHONE_NUMS[tok]);
+        return null;
+      };
+
+      const readUpTo99 = (idx) => {
+        if (idx >= tokens.length) return null;
+        const t = tokens[idx];
+        const v = lookupSingleVal(t);
+        if (v === null) return null;
+        const n = Number(v);
+        if (n >= 100) return null;
+        if (EN_BASE_NUMS[t] !== undefined && n >= 20 && n <= 90 && n % 10 === 0 && idx + 1 < tokens.length) {
+          const nextV = lookupSingleVal(tokens[idx + 1]);
+          if (nextV !== null && Number(nextV) >= 1 && Number(nextV) <= 9) {
+            return { value: n + Number(nextV), text: String(n + Number(nextV)), consumed: 2 };
+          }
+        }
+        return { value: n, text: v, consumed: 1 };
+      };
+
+      while (i < tokens.length) {
+        const tok = tokens[i];
+        if (tok === 'double' || tok === 'triple' || tok === 'डबल' || tok === 'ट्रिपल') {
+          const repeat = (tok === 'triple' || tok === 'ट्रिपल') ? 3 : 2;
+          const nextTok = tokens[i + 1];
+          const nextVal = nextTok ? lookupSingleVal(nextTok) : null;
+          if (nextVal !== null && nextVal.length === 1) {
+            pieces.push(nextVal.repeat(repeat));
+            i += 2;
+            continue;
+          }
+        }
+
+        const val = lookupSingleVal(tok);
+        if (val !== null) {
+          const num = Number(val);
+          const nextTok = tokens[i + 1];
+          if ((nextTok === 'hundred' || nextTok === 'सौ') && num >= 1 && num <= 99) {
+            const tailStart = (tokens[i + 2] === 'and' || tokens[i + 2] === 'और') ? i + 3 : i + 2;
+            const tail = readUpTo99(tailStart);
+            if (tail !== null) {
+              pieces.push(String(num * 100 + tail.value));
+              i = tailStart + tail.consumed;
+              continue;
+            }
+            pieces.push(String(num * 100));
+            i += 2;
+            continue;
+          }
+          const compound = readUpTo99(i);
+          if (compound !== null && compound.consumed > 1) {
+            pieces.push(compound.text);
+            i += compound.consumed;
+            continue;
+          }
+          pieces.push(val);
+        }
+        i++;
+      }
+      return pieces.join('');
+    }
+
+    function parseSpokenPin(transcripts, maxLen = 6) {
+      const list = Array.isArray(transcripts) ? transcripts : [transcripts];
+      let best = { digits: '', score: -1, bestTranscript: '' };
+
+      for (const rawItem of list) {
+        const raw = String(rawItem || '').trim();
+        if (!raw) continue;
+        const normalized = replaceDevanagariDigits(raw)
+          .replace(/^(?:my\s+pin\s+(?:is|number\s+is)?|enter\s+pin|pin\s+(?:is|number|code)?|set\s+(?:my\s+)?pin\s+to|मेरा\s+पिन(?:\s+नंबर)?|पिन(?:\s+नंबर)?)\s+/i, '')
+          .trim();
+
+        const rawDigitsOnly = normalized.replace(/\D+/g, '');
+        const strictParsed = extractNumericCandidates(normalized, false);
+        const looseParsed = extractNumericCandidates(normalized, true);
+
+        const candidates = [];
+        if (rawDigitsOnly) {
+          candidates.push({ digits: rawDigitsOnly, bonus: 15 });
+        }
+        if (strictParsed && strictParsed !== rawDigitsOnly) {
+          candidates.push({ digits: strictParsed, bonus: 10 });
+        }
+        if (looseParsed && looseParsed !== strictParsed && looseParsed !== rawDigitsOnly) {
+          candidates.push({ digits: looseParsed, bonus: 0 });
+        }
+
+        for (const cand of candidates) {
+          const d = cand.digits.slice(0, maxLen);
+          if (!d) continue;
+          let score = cand.bonus;
+          if (d.length === 4) score += 50;
+          else if (d.length >= 4 && d.length <= maxLen) score += 40;
+          else score += d.length * 5;
+          if (score > best.score) {
+            best = { digits: d, score, bestTranscript: raw };
+          }
+        }
+      }
+      return best;
+    }
+
+    function tokensMatchScore(qTok, wTok) {
+      if (!qTok || !wTok) return 0;
+      if (qTok === wTok) return 30;
+      if (qTok.length >= 2 && wTok.startsWith(qTok)) return 24;
+      if (wTok.length >= 3 && qTok.startsWith(wTok)) return 20;
+      const qSkel = phoneticSkeleton(qTok);
+      const wSkel = phoneticSkeleton(wTok);
+      if (qSkel && wSkel && qSkel.length >= 2 && wSkel.length >= 2) {
+        if (qSkel === wSkel) return 21;
+        if (Math.min(qSkel.length, wSkel.length) >= 3 && editDistance(qSkel, wSkel) <= 1) return 16;
+      }
+      if (Math.min(qTok.length, wTok.length) >= 4 && editDistance(qTok, wTok) <= 1) {
+        return 17;
+      }
+      return 0;
+    }
+
+    function scoreWorkerMatch(w, rawQuery) {
+      if (!w) return 0;
+      const qNorm = normalizeSearchText(rawQuery);
+      if (!qNorm) return 0;
+
+      const wId = String(w.worker_id || '').trim();
+      const wIdNorm = wId.toLowerCase();
+      const wNameNorm = normalizeSearchText(w.name);
+      const wHindiNorm = normalizeSearchText(w.hindi_name);
+      const wLatinFromHindi = normalizeSearchText(devanagariToLatin(w.hindi_name || ''));
+      const wLatinCombined = [wNameNorm, wHindiNorm, wLatinFromHindi].filter(Boolean);
+
+      const qLatin = normalizeSearchText(devanagariToLatin(qNorm));
+      const qDigits = extractNumericCandidates(qNorm, false) || qNorm.replace(/\D+/g, '');
+      const hasIdKeyword = /\b(id|no|number)\b|आईडी|नंबर/.test(qNorm);
+      const nonNumTokens = qNorm.split(' ').filter(t =>
+        t && !VOICE_STOP_WORDS.has(t) && !/^\d+$/.test(t) &&
+        EN_BASE_NUMS[t] === undefined && HI_NUM_WORDS[t] === undefined && t !== 'hundred' && t !== 'सौ' && t !== 'and' && t !== 'और'
+      );
+
+      // 1. Worker ID checks (exact match wins; prefix match for typing)
+      if (wIdNorm) {
+        const allowDigitIdMatch = qDigits && (qDigits.length >= 2 || hasIdKeyword || nonNumTokens.length === 0);
+        if (qNorm === wIdNorm || (allowDigitIdMatch && qDigits === wIdNorm)) return 100;
+        if (qDigits && qDigits.length >= 2 && wIdNorm.startsWith(qDigits)) return 72;
+        if (qNorm.length >= 1 && !/\s/.test(qNorm) && wIdNorm.includes(qNorm)) return 64;
+      }
+
+      // 2. Exact full name match (English, Hindi, or transliterated)
+      for (const target of wLatinCombined) {
+        if (!target) continue;
+        if (qNorm === target || (qLatin && qLatin === target)) return 96;
+      }
+
+      // 3. Direct substring match on name / Hindi name / transliterated name
+      for (const target of wLatinCombined) {
+        if (!target) continue;
+        if (target.includes(qNorm) || (qLatin && qLatin.length >= 2 && target.includes(qLatin))) {
+          return target.startsWith(qNorm) || (qLatin && target.startsWith(qLatin)) ? 86 : 74;
+        }
+      }
+
+      // 4. Token-level & phonetic matching across English and Devanagari->Latin
+      const rawTokens = Array.from(new Set(
+        (qLatin ? qLatin.split(' ') : []).concat(qNorm.split(' '))
+      )).filter(t => t && !VOICE_STOP_WORDS.has(t));
+
+      // Prefer deduplicated meaningful Latin tokens when available
+      const qTokensLatin = (qLatin || qNorm).split(' ').filter(t => t && !VOICE_STOP_WORDS.has(t));
+      const qTokensRaw = qNorm.split(' ').filter(t => t && !VOICE_STOP_WORDS.has(t));
+      const qTokens = qTokensLatin.length ? qTokensLatin : (qTokensRaw.length ? qTokensRaw : rawTokens);
+      if (!qTokens.length) return 0;
+
+      const wTokens = Array.from(new Set(
+        wLatinCombined.join(' ').split(' ').filter(Boolean)
+      ));
+      if (!wTokens.length) return 0;
+
+      let matchedCount = 0;
+      let tokenQualitySum = 0;
+      for (const qt of qTokens) {
+        let bestTokScore = 0;
+        for (const wt of wTokens) {
+          const s = tokensMatchScore(qt, wt);
+          if (s > bestTokScore) bestTokScore = s;
+        }
+        if (bestTokScore > 0) {
+          matchedCount++;
+          tokenQualitySum += bestTokScore;
+        }
+      }
+
+      if (matchedCount === 0) return 0;
+      const avgTok = tokenQualitySum / qTokens.length;
+      if (matchedCount === qTokens.length) {
+        const coverageBonus = Math.round((matchedCount / wTokens.length) * 18);
+        return Math.min(94, Math.round(62 + (avgTok / 30) * 14 + coverageBonus));
+      }
+      return Math.round((matchedCount / qTokens.length) * (25 + avgTok * 0.7));
+    }
+
+    function cleanVoiceSearchQuery(rawText) {
+      const cleaned = normalizeSearchText(rawText);
+      if (!cleaned) return '';
+      const words = cleaned.split(' ').filter(t => t && !VOICE_STOP_WORDS.has(t));
+      return words.length ? words.join(' ') : cleaned;
+    }
+
+    function findBestWorkerMatches(workerList, transcripts) {
+      const list = Array.isArray(transcripts) ? transcripts : [transcripts];
+      let bestResult = { matches: [], bestTranscript: '', topScore: 0 };
+
+      for (const rawItem of list) {
+        const t = String(rawItem || '').trim();
+        if (!t) continue;
+        const scored = workerList
+          .map((w, idx) => ({ w, idx, score: scoreWorkerMatch(w, t) }))
+          .filter(x => x.score > 0)
+          .sort((a, b) => (b.score - a.score) || (a.idx - b.idx));
+
+        if (!scored.length) continue;
+        const topScore = scored[0].score;
+        const strongMatches = topScore >= 70
+          ? scored.filter(x => x.score >= 60)
+          : scored;
+
+        if (topScore > bestResult.topScore) {
+          bestResult = {
+            matches: strongMatches,
+            bestTranscript: t,
+            topScore
+          };
+        }
+      }
+      return bestResult;
+    }
+
+    function setVoiceStatus(statusId, state, message, resetLabel, resetHandler) {
+      const box = document.getElementById(statusId);
+      if (!box) return;
+      box.innerHTML = '';
+      if (!message) {
+        box.classList.add('hidden');
+        box.removeAttribute('data-state');
         return;
       }
-      const btn = document.getElementById('btn-voice-search');
-      const rec = new SR();
-      rec.lang = lang === 'hi' ? 'hi-IN' : 'en-US';
-      btn.classList.add('listening');
-      rec.onresult = (ev) => {
-        const spoken = ev.results[0][0].transcript.toLowerCase();
-        const match = workers.find(w =>
-          spoken.includes(w.worker_id) ||
-          spoken.includes(w.name.toLowerCase().split(' ')[0]) ||
-          (w.hindi_name && spoken.includes(w.hindi_name.split(' ')[0]))
-        );
-        if (match) {
-          selectWorker(match.worker_id);
-        } else {
-          speak(lang === 'hi' ? 'नाम नहीं मिला, कृपया सूची से चुनें।' : 'Worker not found, please tap your name.');
+      box.classList.remove('hidden');
+      box.setAttribute('data-state', state || 'info');
+      const txt = document.createElement('span');
+      txt.textContent = message;
+      box.appendChild(txt);
+
+      if (resetLabel && typeof resetHandler === 'function') {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'voice-status-reset';
+        btn.textContent = resetLabel;
+        btn.onclick = resetHandler;
+        box.appendChild(btn);
+      }
+    }
+
+    let activeSpeechSession = null;
+
+    function restoreVoiceButtonUI(mode, btnId) {
+      const btn = document.getElementById(btnId);
+      if (!btn) return;
+      btn.classList.remove('listening');
+      btn.setAttribute('aria-pressed', 'false');
+      const spanId = mode === 'pin' ? 'txt-voice-pin' : 'txt-voice-search';
+      const span = document.getElementById(spanId);
+      if (span && W_COPY[lang] && W_COPY[lang][spanId]) {
+        span.textContent = W_COPY[lang][spanId];
+      }
+    }
+
+    function stopSpeechCapture(cancel = false) {
+      if (!activeSpeechSession) return;
+      const session = activeSpeechSession;
+      if (cancel) session.cancelled = true;
+      if (session.timeoutId) {
+        clearTimeout(session.timeoutId);
+        session.timeoutId = null;
+      }
+      try {
+        if (cancel && typeof session.rec.abort === 'function') {
+          session.rec.abort();
+        } else if (typeof session.rec.stop === 'function') {
+          session.rec.stop();
+        }
+      } catch (e) {}
+      if (cancel) {
+        restoreVoiceButtonUI(session.mode, session.btnId);
+        activeSpeechSession = null;
+      }
+    }
+
+    function mapSpeechErrorMessage(errCode) {
+      const hi = lang === 'hi';
+      switch (errCode) {
+        case 'not-allowed':
+        case 'service-not-allowed':
+          return hi
+            ? 'माइक्रोफ़ोन की अनुमति बंद है — ब्राउज़र सेटिंग में Mic Allow करें या टाइप करें।'
+            : 'Microphone permission blocked — allow Mic access in browser settings or type instead.';
+        case 'audio-capture':
+          return hi
+            ? 'माइक्रोफ़ोन नहीं मिला या किसी अन्य ऐप में उपयोग हो रहा है।'
+            : 'No microphone detected or microphone is busy in another app.';
+        case 'no-speech':
+          return hi
+            ? 'आवाज़ सुनाई नहीं दी — कृपया माइक के पास साफ़ बोलें।'
+            : 'No speech detected — please tap mic and speak clearly.';
+        case 'network':
+          return hi
+            ? 'वॉइस सेवा उपलब्ध नहीं हो सकी (इंटरनेट या Chrome सेवा जांचें) — कृपया टाइप करें।'
+            : 'Voice recognition service unavailable (check connection / Chrome speech service) — please type instead.';
+        case 'language-not-supported':
+          return hi
+            ? 'इस डिवाइस पर चयनित भाषा वॉइस सपोर्ट नहीं करती — कृपया टाइप करें।'
+            : 'Selected voice language is not supported on this device — please type instead.';
+        default:
+          return hi
+            ? 'माइक्रोफ़ोन से आवाज़ पहचानने में समस्या आई — कृपया पुनः प्रयास करें या टाइप करें।'
+            : 'Voice input could not complete — please try again or type manually.';
+      }
+    }
+
+    function startSpeechCapture({ mode, btnId, statusId, listeningPrompt, onResult }) {
+      if (activeSpeechSession && activeSpeechSession.mode === mode) {
+        stopSpeechCapture(true);
+        setVoiceStatus(statusId, '', '');
+        return;
+      }
+      if (activeSpeechSession) {
+        stopSpeechCapture(true);
+      }
+
+      if ('speechSynthesis' in window) {
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+      }
+
+      if (window.isSecureContext === false) {
+        const msg = lang === 'hi'
+          ? 'माइक्रोफ़ोन के लिए HTTPS या localhost आवश्यक है। कृपया HTTPS लिंक से खोलें या टाइप करें।'
+          : 'Microphone requires HTTPS or localhost. Open via HTTPS or type manually.';
+        setVoiceStatus(statusId, 'error', msg);
+        speak(msg);
+        return;
+      }
+
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        const msg = lang === 'hi'
+          ? 'इस ब्राउज़र में बोलकर लिखने की सुविधा उपलब्ध नहीं है — कृपया नाम/पिन टाइप करें या Chrome/Edge उपयोग करें।'
+          : 'Voice recognition is not supported in this browser — please type instead or use Chrome/Edge.';
+        setVoiceStatus(statusId, 'error', msg);
+        speak(msg);
+        return;
+      }
+
+      const btn = document.getElementById(btnId);
+      const spanId = mode === 'pin' ? 'txt-voice-pin' : 'txt-voice-search';
+      const span = document.getElementById(spanId);
+      let rec;
+      try {
+        rec = new SR();
+      } catch (err) {
+        const msg = mapSpeechErrorMessage('service-not-allowed');
+        setVoiceStatus(statusId, 'error', msg);
+        return;
+      }
+
+      rec.lang = lang === 'hi' ? 'hi-IN' : 'en-IN';
+      rec.interimResults = false;
+      rec.continuous = false;
+      rec.maxAlternatives = 5;
+
+      const session = {
+        mode,
+        btnId,
+        statusId,
+        rec,
+        cancelled: false,
+        gotResult: false,
+        hadError: false,
+        timeoutId: null
+      };
+      activeSpeechSession = session;
+
+      const cleanup = () => {
+        if (session.timeoutId) {
+          clearTimeout(session.timeoutId);
+          session.timeoutId = null;
+        }
+        restoreVoiceButtonUI(mode, btnId);
+        if (activeSpeechSession === session) {
+          activeSpeechSession = null;
         }
       };
-      rec.onend = () => btn.classList.remove('listening');
-      rec.start();
+
+      rec.onresult = (ev) => {
+        if (session.cancelled) return;
+        session.gotResult = true;
+        try {
+          const firstResult = ev && ev.results && ev.results[0];
+          const transcripts = [];
+          if (firstResult) {
+            for (let i = 0; i < firstResult.length; i++) {
+              const t = firstResult[i] && firstResult[i].transcript ? String(firstResult[i].transcript).trim() : '';
+              if (t && !transcripts.includes(t)) transcripts.push(t);
+            }
+          }
+          if (!transcripts.length) {
+            setVoiceStatus(statusId, 'warn', mapSpeechErrorMessage('no-speech'));
+            return;
+          }
+          onResult(transcripts);
+        } catch (err) {
+          console.error('Voice result handling error:', err);
+          setVoiceStatus(statusId, 'error', mapSpeechErrorMessage('unknown'));
+        }
+      };
+
+      rec.onerror = (ev) => {
+        session.hadError = true;
+        const code = ev && ev.error ? ev.error : 'unknown';
+        if (session.cancelled && code === 'aborted') {
+          cleanup();
+          return;
+        }
+        cleanup();
+        const msg = mapSpeechErrorMessage(code);
+        setVoiceStatus(statusId, 'error', msg);
+        if (code !== 'aborted') {
+          speak(msg);
+        }
+      };
+
+      rec.onend = () => {
+        const unfinished = !session.cancelled && !session.gotResult && !session.hadError;
+        cleanup();
+        if (unfinished) {
+          setVoiceStatus(statusId, 'warn', mapSpeechErrorMessage('no-speech'));
+        }
+      };
+
+      if (btn) {
+        btn.classList.add('listening');
+        btn.setAttribute('aria-pressed', 'true');
+      }
+      if (span) {
+        span.textContent = lang === 'hi' ? 'सुन रहे हैं... (रोकें)' : 'Listening... (Stop)';
+      }
+      setVoiceStatus(statusId, 'listening', listeningPrompt);
+
+      session.timeoutId = setTimeout(() => {
+        if (activeSpeechSession === session && !session.gotResult) {
+          stopSpeechCapture(false);
+        }
+      }, 12000);
+
+      try {
+        rec.start();
+      } catch (err) {
+        session.hadError = true;
+        cleanup();
+        const msg = mapSpeechErrorMessage(err && err.name === 'NotAllowedError' ? 'not-allowed' : 'service-not-allowed');
+        setVoiceStatus(statusId, 'error', msg);
+        speak(msg);
+      }
     }
+
+    function applyVoiceLookupTranscripts(transcripts) {
+      const list = Array.isArray(transcripts) ? transcripts : [transcripts];
+      const { matches, bestTranscript } = findBestWorkerMatches(workers, list);
+      const searchInp = document.getElementById('worker-search-input');
+
+      if (!matches.length) {
+        const heard = String(list[0] || '').trim();
+        const msg = lang === 'hi'
+          ? `सुना गया: "${heard}" — कोई कर्मचारी नहीं मिला। फिर बोलें या सूची से चुनें।`
+          : `Heard: "${heard}" — no matching employee found. Speak again or tap your name.`;
+        setVoiceStatus('voice-search-status', 'warn', msg);
+        speak(lang === 'hi' ? 'नाम नहीं मिला, कृपया फिर से बोलें या सूची से चुनें।' : 'Worker not found, please speak again or tap your name.');
+        return;
+      }
+
+      const cleanQ = cleanVoiceSearchQuery(bestTranscript);
+      if (searchInp) {
+        searchInp.value = cleanQ || bestTranscript;
+      }
+      renderWorkers();
+
+      const top = matches[0];
+      const second = matches[1];
+      const clearWinner = matches.length === 1 ||
+        top.score >= 100 ||
+        (top.score >= 82 && (!second || (top.score - second.score) >= 18));
+
+      const resetLabel = lang === 'hi' ? 'सभी दिखाएं' : 'Show all';
+      if (clearWinner) {
+        selectWorker(top.w.worker_id, { fromVoice: true });
+        const displayName = lang === 'hi' ? (top.w.hindi_name || top.w.name) : top.w.name;
+        const foundMsg = lang === 'hi'
+          ? `✓ मिला: ${displayName} (ID ${top.w.worker_id})`
+          : `✓ Found: ${displayName} (ID ${top.w.worker_id})`;
+        setVoiceStatus('voice-search-status', 'ok', foundMsg, resetLabel, clearWorkerSearch);
+      } else {
+        const grid = document.getElementById('worker-grid');
+        if (grid) grid.scrollTop = 0;
+        const multiMsg = lang === 'hi'
+          ? `${matches.length} मिलते-जुलते नाम मिले ("${cleanQ}") — नीचे अपना नाम चुनें`
+          : `${matches.length} matching names found ("${cleanQ}") — tap your name below`;
+        setVoiceStatus('voice-search-status', 'listening', multiMsg, resetLabel, clearWorkerSearch);
+        speak(lang === 'hi'
+          ? `${matches.length} नाम मिले हैं। कृपया सूची में से अपना नाम दबाएं।`
+          : `${matches.length} matching names found. Please tap your name.`);
+      }
+    }
+
+    function startVoiceLookup() {
+      const prompt = lang === 'hi'
+        ? 'माइक चालू है — अपना नाम या आईडी नंबर बोलें...'
+        : 'Listening — speak your name or employee ID...';
+      startSpeechCapture({
+        mode: 'name',
+        btnId: 'btn-voice-search',
+        statusId: 'voice-search-status',
+        listeningPrompt: prompt,
+        onResult: applyVoiceLookupTranscripts
+      });
+    }
+
+    function applyVoicePinTranscripts(transcripts) {
+      const list = Array.isArray(transcripts) ? transcripts : [transcripts];
+      const parsed = parseSpokenPin(list, 6);
+      const pinInp = document.getElementById('worker-pin-input');
+
+      if (!parsed.digits) {
+        const heard = String(list[0] || '').trim();
+        const msg = lang === 'hi'
+          ? `कोई अंक समझ नहीं आया ("${heard}") — कृपया अपना पिन नंबर अलग-अलग अंकों में बोलें (जैसे 1 2 3 4)।`
+          : `No digits recognized ("${heard}") — speak your PIN digits clearly (e.g. 1 2 3 4).`;
+        setVoiceStatus('pin-voice-status', 'warn', msg);
+        speak(lang === 'hi' ? 'पिन के अंक समझ नहीं आए, कृपया फिर से बोलें।' : 'Could not hear PIN digits. Please speak again.');
+        return;
+      }
+
+      if (pinInp) {
+        pinInp.value = parsed.digits;
+      }
+
+      if (parsed.digits.length < 4) {
+        const msg = lang === 'hi'
+          ? `${parsed.digits.length} अंक दर्ज हुए — यदि पिन 4 अंकों का है तो पूरा पिन फिर बोलें या टाइप करें।`
+          : `${parsed.digits.length} digit(s) entered — if your PIN is 4 digits, speak the full PIN again or type it.`;
+        setVoiceStatus('pin-voice-status', 'warn', msg);
+        speak(lang === 'hi'
+          ? `केवल ${parsed.digits.length} अंक सुनाई दिए। कृपया पूरा पिन बोलें।`
+          : `Only ${parsed.digits.length} digits heard. Please speak your full PIN.`);
+        return;
+      }
+
+      const okMsg = lang === 'hi'
+        ? `✓ ${parsed.digits.length} अंकों का पिन दर्ज हो गया — अब नीचे पंच बटन दबाएं`
+        : `✓ ${parsed.digits.length}-digit PIN entered — tap the Punch button below`;
+      setVoiceStatus('pin-voice-status', 'ok', okMsg);
+      speak(lang === 'hi'
+        ? 'पिन दर्ज हो गया है। अब हाज़िरी लगाने के लिए नीचे बड़ा बटन दबाएं।'
+        : 'PIN entered. Tap the large punch button below to submit.');
+    }
+
+    function startVoicePin() {
+      const w = workers.find(x => x.worker_id === selectedWorkerId);
+      if (!w || !w.has_pin) return;
+      const prompt = lang === 'hi'
+        ? 'माइक चालू है — अपना 4-अंकीय पिन बोलें (जैसे 1 2 3 4)...'
+        : 'Listening — speak your 4-digit PIN (e.g. 1 2 3 4)...';
+      startSpeechCapture({
+        mode: 'pin',
+        btnId: 'btn-voice-pin',
+        statusId: 'pin-voice-status',
+        listeningPrompt: prompt,
+        onResult: applyVoicePinTranscripts
+      });
+    }
+
+    window.__haaziriVoice = {
+      devanagariToLatin,
+      phoneticSkeleton,
+      scoreWorkerMatch,
+      findBestWorkerMatches,
+      parseSpokenPin,
+      applyVoiceLookupTranscripts,
+      applyVoicePinTranscripts,
+      startVoiceLookup,
+      startVoicePin,
+      stopSpeechCapture
+    };
 
     const W_COPY = {
       hi: {
@@ -1564,6 +2585,7 @@
         'lbl-select-worker': 'अपना नाम चुनें',
         'lbl-select-worker-sub': 'Select your name',
         'txt-voice-search': 'बोलकर खोजें',
+        'txt-voice-pin': 'बोलकर पिन डालें',
         'lbl-geo-check': 'स्थान सत्यापन (GPS)',
         'lbl-worker-pin': 'अपना 4-अंकीय पिन दर्ज करें (Enter PIN)',
         'lbl-worker-pin-sub': 'पंच लगाने से पहले पिन आवश्यक है',
@@ -1585,6 +2607,7 @@
         'lbl-select-worker': 'Select your name',
         'lbl-select-worker-sub': 'अपना नाम चुनें',
         'txt-voice-search': 'Speak name',
+        'txt-voice-pin': 'Speak PIN',
         'lbl-geo-check': 'Location check',
         'lbl-worker-pin': 'Enter your 4-digit PIN',
         'lbl-worker-pin-sub': 'Required before punching',
@@ -1604,6 +2627,7 @@
     };
 
     function setLang(nextLang) {
+      stopSpeechCapture(true);
       lang = nextLang;
       document.documentElement.lang = nextLang;
       document.getElementById('btn-lang-hi').classList.toggle('active', nextLang === 'hi');
@@ -1617,6 +2641,16 @@
       if (searchInp) {
         searchInp.placeholder = nextLang === 'hi' ? 'नाम या आईडी से खोजें · Search name...' : 'Search name or ID...';
       }
+      const clearBtn = document.getElementById('btn-clear-search');
+      if (clearBtn) {
+        const clrLabel = nextLang === 'hi' ? 'खोज साफ़ करें' : 'Clear search';
+        clearBtn.setAttribute('aria-label', clrLabel);
+        clearBtn.title = clrLabel;
+      }
+      const pinInp = document.getElementById('worker-pin-input');
+      setPinVisibility(pinInp ? pinInp.type === 'text' : false);
+      setVoiceStatus('voice-search-status', '', '');
+      setVoiceStatus('pin-voice-status', '', '');
       setPunchMode(activePunchMode);
       renderWorkers();
       updateGeoUI();

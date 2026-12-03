@@ -1123,3 +1123,35 @@ func TestGPSDistanceAccuracyAndValidation(t *testing.T) {
 		t.Fatalf("unexpected notification distance message when GPS unavailable: %s", rec.Body.String())
 	}
 }
+
+func TestWorkerVoiceLookupAndPinUI(t *testing.T) {
+	for _, cfg := range []ServerConfig{
+		{BaseDir: filepath.Join("..", "..", "..")},
+		{BaseDir: "", EmbeddedFS: salarysystem.EmbeddedFS},
+	} {
+		srv := NewServer(cfg, store.NewJSONFallbackStore(""), supabase.NewClient("", "", ""))
+		rec := httptest.NewRecorder()
+		srv.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/worker", nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET /worker failed: %d", rec.Code)
+		}
+		body := rec.Body.String()
+		for _, required := range []string{
+			`id="btn-voice-search"`,
+			`id="btn-clear-search"`,
+			`id="voice-search-status"`,
+			`id="btn-voice-pin"`,
+			`id="btn-toggle-pin"`,
+			`id="pin-voice-status"`,
+			`startVoiceLookup()`,
+			`startVoicePin()`,
+			`rec.onerror`,
+			`parseSpokenPin`,
+			`devanagariToLatin`,
+		} {
+			if !strings.Contains(body, required) {
+				t.Fatalf("worker.html missing required voice lookup/PIN feature %q", required)
+			}
+		}
+	}
+}
