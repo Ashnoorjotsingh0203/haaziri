@@ -129,6 +129,30 @@ func (c *Client) SignIn(ctx context.Context, email, password string) (*AuthRespo
 	})
 }
 
+// RefreshSession exchanges a Supabase refresh token for a fresh access/refresh token pair.
+func (c *Client) RefreshSession(ctx context.Context, refreshToken string) (*AuthResponse, error) {
+	tok := strings.TrimSpace(refreshToken)
+	if tok == "" {
+		return nil, fmt.Errorf("refresh token is required")
+	}
+	return c.authPost(ctx, "/auth/v1/token?grant_type=refresh_token", map[string]string{
+		"refresh_token": tok,
+	})
+}
+
+// GoogleAuthURL builds the Supabase Google OAuth authorize redirect URL.
+func (c *Client) GoogleAuthURL(redirectTo string) (string, error) {
+	if !c.IsConfigured() {
+		return "", fmt.Errorf("supabase auth is not configured")
+	}
+	q := url.Values{}
+	q.Set("provider", "google")
+	if rt := strings.TrimSpace(redirectTo); rt != "" {
+		q.Set("redirect_to", rt)
+	}
+	return fmt.Sprintf("%s/auth/v1/authorize?%s", c.BaseURL, q.Encode()), nil
+}
+
 // GetUser validates a Supabase JWT access token and returns the authenticated user.
 func (c *Client) GetUser(ctx context.Context, accessToken string) (*AuthUser, error) {
 	if !c.IsConfigured() {

@@ -134,6 +134,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/auth/config", s.handleAuthConfig)
 	mux.HandleFunc("POST /api/auth/signup", s.handleAuthSignUp)
 	mux.HandleFunc("POST /api/auth/login", s.handleAuthLogin)
+	mux.HandleFunc("POST /api/auth/refresh", s.handleAuthRefresh)
+	mux.HandleFunc("GET /api/auth/google", s.handleAuthGoogle)
 	mux.HandleFunc("GET /api/auth/me", s.handleAuthMe)
 
 	// Multi-Tenant Workspace APIs
@@ -565,6 +567,56 @@ func (s *Server) handleAuthMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"user": u})
+}
+
+func (s *Server) handleAuthRefresh(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		RefreshToken string `json:"refresh_token"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "Invalid JSON"})
+		return
+	}
+	sb := s.getSupabase()
+	if sb == nil || !sb.IsConfigured() {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "Supabase is not configured."})
+		return
+	}
+	if strings.TrimSpace(body.RefreshToken) == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "refresh_token is required."})
+		return
+	}
+	resp, err := sb.RefreshSession(r.Context(), body.RefreshToken)
+	if err != nil {
+		writeJSON(w, http.StatusUnauthorized, map[string]any{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
+func (s *Server) handleAuthGoogle(w http.ResponseWriter, r *http.Request) {
+	sb := s.getSupabase()
+	if sb == nil || !sb.IsConfigured() {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "Supabase is not configured."})
+		return
+	}
+	scheme := "http"
+	if proto := strings.ToLower(strings.TrimSpace(r.Header.Get("X-Forwarded-Proto"))); proto == "https" || proto == "http" {
+		scheme = proto
+	} else if r.TLS != nil {
+		scheme = "https"
+	}
+	targetPath := "/dashboard.html"
+	if next := strings.TrimSpace(r.URL.Query().Get("redirect_to")); strings.HasPrefix(next, "/") && !strings.HasPrefix(next, "//") {
+		targetPath = next
+	}
+	redirectTo := fmt.Sprintf("%s://%s%s", scheme, r.Host, targetPath)
+	authURL, err := sb.GoogleAuthURL(redirectTo)
+	if err != nil {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": err.Error()})
+		return
+	}
+	http.Redirect(w, r, authURL, http.StatusFound)
 }
 
 // ----------------------------------------------------------------------

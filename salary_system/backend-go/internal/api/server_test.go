@@ -2140,3 +2140,103 @@ func TestDeleteWorker(t *testing.T) {
 		t.Fatalf("expected 404 on unknown workspace, got %d: %s", rec.Code, rec.Body.String())
 	}
 }
+
+func TestAuthRefreshAndGoogleOAuth(t *testing.T) {
+	// 1. Unconfigured Supabase should return 503 for refresh and google OAuth
+	unconfigured := newTestHandler(t)
+	rec := httptest.NewRecorder()
+	unconfigured.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/auth/refresh", strings.NewReader(`{"refresh_token":"rt-1"}`)))
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected 503 when supabase unconfigured on refresh, got %d: %s", rec.Code, rec.Body.String())
+	}
+	rec = httptest.NewRecorder()
+	unconfigured.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/auth/google", nil))
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected 503 when supabase unconfigured on google OAuth, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// 2. Configured Supabase mock
+	sbMock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/auth/v1/token" && r.URL.Query().Get("grant_type") == "refresh_token" {
+			var payload map[string]string
+			if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+				t.Fatal(err)
+			}
+			if payload["refresh_token"] == "valid-rt" {
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(`{"access_token":"new-at","refresh_token":"new-rt","user":{"id":"u1","email":"owner@haaziri.in"}}`))
+				return
+			}
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(`{"error":"invalid_grant","error_description":"Invalid Refresh Token"}`))
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer sbMock.Close()
+
+	tmp := t.TempDir()
+	st := store.NewJSONFallbackStore(filepath.Join(tmp, "workspaces.json"))
+	srv := NewServer(ServerConfig{
+		BaseDir: filepath.Join("..", "..", ".."),
+	}, st, supabase.NewClient(sbMock.URL, "anon-key", ""))
+	h := srv.Handler()
+
+	// Empty refresh_token -> 400
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/auth/refresh", strings.NewReader(`{"refresh_token":"  "}`)))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for empty refresh_token, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// Valid refresh_token -> 200
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/auth/refresh", strings.NewReader(`{"refresh_token":"valid-rt"}`)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 for valid refresh_token, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), `"access_token":"new-at"`) || !strings.Contains(rec.Body.String(), `"refresh_token":"new-rt"`) {
+		t.Fatalf("unexpected refresh response: %s", rec.Body.String())
+	}
+
+	// Invalid refresh_token -> 401
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/auth/refresh", strings.NewReader(`{"refresh_token":"bad-rt"}`)))
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 for invalid refresh_token, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// Google OAuth redirect with X-Forwarded-Proto
+	req := httptest.NewRequest(http.MethodGet, "/api/auth/google", nil)
+	req.Host = "haaziri.example.com"
+	req.Header.Set("X-Forwarded-Proto", "https")
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusFound {
+		t.Fatalf("expected 302 from /api/auth/google, got %d: %s", rec.Code, rec.Body.String())
+	}
+	loc, err := url.Parse(rec.Header().Get("Location"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loc.Path != "/auth/v1/authorize" || loc.Query().Get("provider") != "google" {
+		t.Fatalf("unexpected authorize location: %s", loc.String())
+	}
+	if loc.Query().Get("redirect_to") != "https://haaziri.example.com/dashboard.html" {
+		t.Fatalf("unexpected redirect_to: %q", loc.Query().Get("redirect_to"))
+	}
+
+	// Open-redirect protection: external redirect_to must be ignored
+	reqEvil := httptest.NewRequest(http.MethodGet, "/api/auth/google?redirect_to=https://evil.com/phish", nil)
+	reqEvil.Host = "haaziri.example.com"
+	reqEvil.Header.Set("X-Forwarded-Proto", "https")
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, reqEvil)
+	if rec.Code != http.StatusFound {
+		t.Fatalf("expected 302, got %d", rec.Code)
+	}
+	locEvil, _ := url.Parse(rec.Header().Get("Location"))
+	if locEvil.Query().Get("redirect_to") != "https://haaziri.example.com/dashboard.html" {
+		t.Fatalf("open redirect not blocked: %q", locEvil.Query().Get("redirect_to"))
+	}
+}

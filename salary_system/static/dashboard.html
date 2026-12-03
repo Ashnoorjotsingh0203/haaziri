@@ -2117,29 +2117,59 @@
       </div>
 
       <div id="auth-signed-out-view">
-        <p style="font-size:13px; color:var(--ink-muted); margin:0 0 14px;" id="m-auth-desc">
-          Sign in to keep your company payroll, worker wages, and rules private to your account.
+        <div style="display:flex; align-items:center; gap:9px; margin-bottom:14px;">
+          <span style="display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; border-radius:4px; background:var(--ink-navy); color:var(--paper-bright); font-family:var(--font-serif); font-weight:700; font-size:15px;">हा</span>
+          <span style="font-size:15px; font-weight:700; color:var(--ink); letter-spacing:-0.01em;">Haaziri</span>
+        </div>
+
+        <h4 style="font-size:22px; font-weight:700; color:var(--ink); margin:0 0 8px; line-height:1.2;" id="m-auth-title-out">Sign in to Haaziri</h4>
+        <p style="font-size:13.5px; color:var(--ink-muted); margin:0 0 18px; line-height:1.5;" id="m-auth-desc">
+          Use your Google account. Your company payroll, worker wages, and rules stay private and synced to your account.
         </p>
 
-        <div style="display:flex; gap:6px; margin-bottom:14px;">
-          <button type="button" class="btn btn-primary btn-sm" id="tab-auth-login" onclick="switchAuthMode('login')" style="flex:1;">Sign in</button>
-          <button type="button" class="btn btn-secondary btn-sm" id="tab-auth-signup" onclick="switchAuthMode('signup')" style="flex:1;">Create account</button>
+        <div id="auth-status-msg" style="display:none; font-size:12.5px; padding:9px 11px; border-radius:2px; border:1px solid currentColor; margin-bottom:14px;"></div>
+
+        <button type="button" class="btn btn-primary" onclick="startGoogleAuth()" id="btn-auth-google" style="width:100%; justify-content:center; gap:10px; padding:11px 16px; font-size:14.5px; font-weight:600; margin-bottom:14px;">
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" style="flex-shrink:0; background:#fff; border-radius:50%; padding:2px;">
+            <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+            <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+            <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+            <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+          </svg>
+          <span id="m-auth-google-lbl">Continue with Google</span>
+        </button>
+
+        <div style="display:flex; align-items:center; gap:10px; margin-bottom:12px;">
+          <div style="flex:1; height:1px; background:var(--rule-light);"></div>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="toggleEmailAuthForm()" id="btn-auth-email-toggle" style="font-size:12px;">
+            Use email &amp; password
+          </button>
+          <div style="flex:1; height:1px; background:var(--rule-light);"></div>
         </div>
 
-        <div class="field" style="margin-bottom:12px;">
-          <label for="auth-email" id="m-auth-lbl-email">Email address</label>
-          <input type="email" id="auth-email" placeholder="owner@company.com" autocomplete="email">
-        </div>
-        <div class="field" style="margin-bottom:12px;">
-          <label for="auth-password" id="m-auth-lbl-pass">Password (min 6 characters)</label>
-          <input type="password" id="auth-password" placeholder="••••••••" autocomplete="current-password">
+        <div id="auth-email-panel" class="hidden" style="border:1px solid var(--rule-light); border-radius:2px; padding:12px; margin-bottom:14px; background:var(--paper-warm, rgba(0,0,0,0.02));">
+          <div style="display:flex; gap:6px; margin-bottom:12px;">
+            <button type="button" class="btn btn-primary btn-sm" id="tab-auth-login" onclick="switchAuthMode('login')" style="flex:1;">Sign in</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="tab-auth-signup" onclick="switchAuthMode('signup')" style="flex:1;">Create account</button>
+          </div>
+
+          <div class="field" style="margin-bottom:10px;">
+            <label for="auth-email" id="m-auth-lbl-email">Email address</label>
+            <input type="email" id="auth-email" placeholder="owner@company.com" autocomplete="email">
+          </div>
+          <div class="field" style="margin-bottom:12px;">
+            <label for="auth-password" id="m-auth-lbl-pass">Password (min 6 characters)</label>
+            <input type="password" id="auth-password" placeholder="••••••••" autocomplete="current-password">
+          </div>
+
+          <button type="button" class="btn btn-primary" onclick="submitOwnerAuth()" id="m-auth-submit" style="width:100%; justify-content:center;">Sign in</button>
         </div>
 
-        <div id="auth-status-msg" style="display:none; font-size:12.5px; padding:9px 11px; border-radius:2px; border:1px solid currentColor; margin-bottom:12px;"></div>
-
-        <div style="display:flex; justify-content:flex-end; gap:8px;">
-          <button type="button" class="btn btn-secondary" onclick="closeAuthModal()" id="m-auth-cancel">Cancel</button>
-          <button type="button" class="btn btn-primary" onclick="submitOwnerAuth()" id="m-auth-submit">Sign in</button>
+        <div style="border-top:1px solid var(--rule-light); padding-top:12px; display:flex; align-items:center; justify-content:space-between; gap:10px;">
+          <p style="font-size:12px; color:var(--ink-muted); margin:0; line-height:1.45;" id="m-auth-footer">
+            New here? Signing in creates your owner account. Your session stays remembered on this device.
+          </p>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="closeAuthModal()" id="m-auth-cancel" style="flex-shrink:0;">Cancel</button>
         </div>
       </div>
     </div>
@@ -2260,9 +2290,11 @@
     let activeEmpIdx = 0;
     let fixTargetDate = null;
     let authToken = localStorage.getItem('haaziri_token') || '';
+    let authRefreshToken = localStorage.getItem('haaziri_refresh_token') || '';
     let authUserEmail = localStorage.getItem('haaziri_email') || '';
     let authRequired = false;
     let authMode = 'login';
+    let refreshInFlight = null;
     let isPeriodCustomized = false;
     let currentParseState = 'idle';
     let lastParsedFileMeta = { name: '', count: 0 };
@@ -2498,13 +2530,107 @@
       });
     })();
 
-    async function apiFetch(url, options = {}) {
+    function saveAuthSession(data, fallbackEmail = '') {
+      if (data && data.access_token) {
+        authToken = data.access_token;
+        localStorage.setItem('haaziri_token', authToken);
+      }
+      if (data && data.refresh_token) {
+        authRefreshToken = data.refresh_token;
+        localStorage.setItem('haaziri_refresh_token', authRefreshToken);
+      }
+      const nextEmail = (data && data.user && data.user.email) || fallbackEmail;
+      if (nextEmail) {
+        authUserEmail = nextEmail;
+        localStorage.setItem('haaziri_email', authUserEmail);
+      }
+    }
+
+    function clearAuthSession() {
+      authToken = '';
+      authRefreshToken = '';
+      authUserEmail = '';
+      localStorage.removeItem('haaziri_token');
+      localStorage.removeItem('haaziri_refresh_token');
+      localStorage.removeItem('haaziri_email');
+    }
+
+    function consumeOAuthHash() {
+      const hash = window.location.hash || '';
+      if (!hash || hash.length < 2) return '';
+      const params = new URLSearchParams(hash.slice(1));
+      const accessToken = params.get('access_token');
+      const refreshToken = params.get('refresh_token');
+      const errDesc = params.get('error_description') || params.get('error');
+      if (!accessToken && !refreshToken && !errDesc) return '';
+      try {
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+      } catch (e) {}
+      if (accessToken) {
+        saveAuthSession({ access_token: accessToken, refresh_token: refreshToken || '' });
+        return '';
+      }
+      return errDesc || (lang === 'hi' ? 'Google साइन इन पूरा नहीं हो सका।' : 'Google sign-in could not be completed.');
+    }
+
+    async function refreshAuthSession() {
+      if (!authRefreshToken) return false;
+      if (refreshInFlight) return refreshInFlight;
+      refreshInFlight = (async () => {
+        try {
+          const res = await fetch('/api/auth/refresh', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ refresh_token: authRefreshToken })
+          });
+          if (!res.ok) {
+            clearAuthSession();
+            return false;
+          }
+          const data = await res.json();
+          if (!data || !data.access_token) {
+            clearAuthSession();
+            return false;
+          }
+          saveAuthSession(data);
+          updateAuthUI();
+          return true;
+        } catch (e) {
+          return false;
+        } finally {
+          refreshInFlight = null;
+        }
+      })();
+      return refreshInFlight;
+    }
+
+    function startGoogleAuth() {
+      const box = document.getElementById('auth-status-msg');
+      if (box) box.style.display = 'none';
+      const next = encodeURIComponent(window.location.pathname + window.location.search);
+      window.location.href = '/api/auth/google?redirect_to=' + next;
+    }
+
+    function toggleEmailAuthForm(forceOpen) {
+      const panel = document.getElementById('auth-email-panel');
+      if (!panel) return;
+      const shouldShow = typeof forceOpen === 'boolean' ? forceOpen : panel.classList.contains('hidden');
+      panel.classList.toggle('hidden', !shouldShow);
+    }
+
+    async function apiFetch(url, options = {}, hasRetried = false) {
       const headers = new Headers(options.headers || {});
       if (authToken) {
         headers.set('Authorization', 'Bearer ' + authToken);
       }
       const res = await fetch(url, { ...options, headers });
       if (res.status === 401) {
+        if (!hasRetried && authRefreshToken) {
+          const refreshed = await refreshAuthSession();
+          if (refreshed) {
+            return apiFetch(url, options, true);
+          }
+        }
         openAuthModal(lang === 'hi'
           ? 'आगे बढ़ने के लिए कृपया मालिक खाते से साइन इन करें।'
           : 'Please sign in with your owner account to continue.');
@@ -2606,10 +2732,7 @@
           return;
         }
         if (data.access_token) {
-          authToken = data.access_token;
-          authUserEmail = (data.user && data.user.email) || email;
-          localStorage.setItem('haaziri_token', authToken);
-          localStorage.setItem('haaziri_email', authUserEmail);
+          saveAuthSession(data, email);
           document.getElementById('raw-punch-input').value = '';
           isPeriodCustomized = false;
           currentCode = '';
@@ -2642,10 +2765,7 @@
     }
 
     async function signOutOwner() {
-      authToken = '';
-      authUserEmail = '';
-      localStorage.removeItem('haaziri_token');
-      localStorage.removeItem('haaziri_email');
+      clearAuthSession();
       document.getElementById('raw-punch-input').value = '';
       document.getElementById('auth-password').value = '';
       isPeriodCustomized = false;
@@ -2670,6 +2790,7 @@
 
     async function initApp() {
       registerServiceWorker();
+      const oauthErr = consumeOAuthHash();
       try {
         const cfgRes = await fetch('/api/auth/config');
         if (cfgRes.ok) {
@@ -2678,9 +2799,19 @@
         }
       } catch (e) {}
 
+      if (!authToken && authRefreshToken) {
+        await refreshAuthSession();
+      }
+
       if (authToken) {
         try {
-          const meRes = await fetch('/api/auth/me', { headers: { 'Authorization': 'Bearer ' + authToken } });
+          let meRes = await fetch('/api/auth/me', { headers: { 'Authorization': 'Bearer ' + authToken } });
+          if (!meRes.ok && authRefreshToken) {
+            const refreshed = await refreshAuthSession();
+            if (refreshed && authToken) {
+              meRes = await fetch('/api/auth/me', { headers: { 'Authorization': 'Bearer ' + authToken } });
+            }
+          }
           if (meRes.ok) {
             const me = await meRes.json();
             if (me.user && me.user.email) {
@@ -2688,10 +2819,7 @@
               localStorage.setItem('haaziri_email', authUserEmail);
             }
           } else {
-            authToken = '';
-            authUserEmail = '';
-            localStorage.removeItem('haaziri_token');
-            localStorage.removeItem('haaziri_email');
+            clearAuthSession();
           }
         } catch (e) {}
       }
@@ -2700,8 +2828,11 @@
       setDefaultPeriodForMode();
       if (authRequired && !authToken) {
         clearWorkspaceUI();
-        openAuthModal();
+        openAuthModal(oauthErr || '');
         return;
+      }
+      if (oauthErr) {
+        openAuthModal(oauthErr);
       }
 
       currentCode = '';
@@ -5523,12 +5654,16 @@ Name: Suresh Verma
         'btn-add-worker': 'Save worker',
         'g-live-feed-lbl': 'Recent gate punches from worker phones',
         'm-auth-title': 'Owner account',
+        'm-auth-title-out': 'Sign in to Haaziri',
         'm-auth-active-lbl': 'Signed in as',
         'm-auth-signed-hint': 'Your newly created companies and payroll edits are secured to this account.',
         'm-auth-done': 'Close',
-        'm-auth-desc': 'Sign in to keep your company payroll, worker wages, and rules private to your account.',
+        'm-auth-desc': 'Use your Google account. Your company payroll, worker wages, and rules stay private and synced to your account.',
+        'm-auth-google-lbl': 'Continue with Google',
+        'btn-auth-email-toggle': 'Use email & password',
         'm-auth-lbl-email': 'Email address',
         'm-auth-lbl-pass': 'Password (min 6 characters)',
+        'm-auth-footer': 'New here? Signing in creates your owner account. Your session stays remembered on this device.',
         'm-auth-cancel': 'Cancel',
         'btn-auth-signout': 'Sign out',
         'empty-ws-title': 'Create your company workspace',
@@ -5686,12 +5821,16 @@ Name: Suresh Verma
         'btn-add-worker': 'कर्मचारी सहेजें',
         'g-live-feed-lbl': 'कर्मचारियों के फोन से हाल की हाज़िरी',
         'm-auth-title': 'मालिक खाता',
+        'm-auth-title-out': 'Haaziri में साइन इन करें',
         'm-auth-active-lbl': 'साइन इन खाता',
         'm-auth-signed-hint': 'आपकी नई कंपनियां और वेतन बदलाव इस खाते से सुरक्षित हैं।',
         'm-auth-done': 'बंद करें',
-        'm-auth-desc': 'अपनी कंपनी का वेतन, कर्मचारियों की मजदूरी और नियम सुरक्षित रखने के लिए साइन इन करें।',
+        'm-auth-desc': 'अपने Google खाते का उपयोग करें। आपकी कंपनी का वेतन, मजदूरी और नियम आपके खाते में सुरक्षित रहते हैं।',
+        'm-auth-google-lbl': 'Google से जारी रखें',
+        'btn-auth-email-toggle': 'ईमेल और पासवर्ड से साइन इन करें',
         'm-auth-lbl-email': 'ईमेल पता',
         'm-auth-lbl-pass': 'पासवर्ड (कम से कम 6 अक्षर)',
+        'm-auth-footer': 'नए हैं? साइन इन करने पर आपका मालिक खाता बन जाता है। यह डिवाइस आपका सत्र याद रखेगा।',
         'm-auth-cancel': 'रद्द करें',
         'btn-auth-signout': 'साइन आउट',
         'empty-ws-title': 'अपनी कंपनी का कार्यस्थल बनाएं',
