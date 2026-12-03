@@ -23,11 +23,21 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"haaziri/salary_system/backend-go/internal/calculator"
+	"haaziri/salary_system/backend-go/internal/faceutil"
 	"haaziri/salary_system/backend-go/internal/models"
 )
 
 // ErrNotFound is returned when a workspace or entity does not exist.
 var ErrNotFound = errors.New("not found")
+
+// ErrBackupPINRequired is returned when enrolling a worker face without an existing PIN or backup PIN.
+var ErrBackupPINRequired = errors.New("backup pin required")
+
+// ErrInvalidBackupPIN is returned when a backup PIN is not 4 to 6 ASCII digits.
+var ErrInvalidBackupPIN = errors.New("backup pin must be 4 to 6 digits")
+
+// ErrInvalidFacePayload is returned when an enrolled face embedding or thumbnail fails validation.
+var ErrInvalidFacePayload = errors.New("invalid face payload")
 
 var idSeq atomic.Uint64
 
@@ -71,6 +81,10 @@ type Store interface {
 	UpdateWorkspaceConfig(ctx context.Context, code string, payload UpdateWorkspacePayload) (*models.Workspace, error)
 	UpsertWorker(ctx context.Context, code string, input WorkerInput) (*models.WorkerProfile, error)
 	VerifyWorkerPIN(ctx context.Context, code, workerID, pin string) (bool, error)
+	SetWorkerFace(ctx context.Context, code, workerID string, embedding []float64, thumbDataURL, backupPIN string) (*models.WorkerProfile, error)
+	ClearWorkerFace(ctx context.Context, code, workerID string) (*models.WorkerProfile, error)
+	GetWorkerFaceRecords(ctx context.Context, code string) ([]models.WorkerFaceRecord, error)
+	GetWorkerRecentPunch(ctx context.Context, code, workerID, todayStr, yesterdayStr string) (dateStr, timeStr, punchType string, err error)
 	RecordPunch(ctx context.Context, code, workerID, punchType, dateStr, timeStr string, distMeters float64, source string) (*models.LivePunch, error)
 	GetPunchesForMonth(ctx context.Context, code string, year, month int) ([]models.LivePunch, error)
 	CreateNotification(ctx context.Context, n models.OwnerNotification) (*models.OwnerNotification, error)
@@ -84,6 +98,11 @@ type Store interface {
 	GetOrCreateVAPIDKeys(ctx context.Context, gen func() (models.VAPIDKeys, error)) (models.VAPIDKeys, error)
 	Close()
 }
+
+var (
+	_ Store = (*PostgresStore)(nil)
+	_ Store = (*JSONFallbackStore)(nil)
+)
 
 func hashWorkerPIN(companyID, workerID, pin string) string {
 	p := strings.TrimSpace(pin)
@@ -100,6 +119,51 @@ func verifyHashedPIN(companyID, workerID, pin, storedHash string) bool {
 	}
 	candidate := hashWorkerPIN(companyID, workerID, pin)
 	return subtle.ConstantTimeCompare([]byte(candidate), []byte(storedHash)) == 1
+}
+
+func isValidBackupPIN(pin string) bool {
+	if len(pin) < 4 || len(pin) > 6 {
+		return false
+	}
+	for i := 0; i < len(pin); i++ {
+		if pin[i] < '0' || pin[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+func companyWorkerKey(code, workerID string) string {
+	return strings.ToUpper(strings.TrimSpace(code)) + ":" + strings.TrimSpace(workerID)
+}
+
+func normalizeWorkerProfile(wk *models.WorkerProfile) {
+	if wk.PayType == "" {
+		wk.PayType = "monthly_ot"
+	}
+	if wk.MonthlySalary <= 0 && wk.DailyWage > 0 {
+		if wk.PayType == "hourly" {
+			wk.MonthlySalary = wk.DailyWage
+		} else {
+			wk.MonthlySalary = math.Round(wk.DailyWage*26.0*100) / 100
+		}
+	}
+}
+
+func validateFaceEnrollmentInput(embedding []float64, thumbDataURL, backupPIN string) ([]float64, string, string, error) {
+	normEmb, err := faceutil.NormalizeEmbedding(embedding)
+	if err != nil {
+		return nil, "", "", fmt.Errorf("%w: %v", ErrInvalidFacePayload, err)
+	}
+	cleanThumb, err := faceutil.ValidateThumbDataURL(thumbDataURL)
+	if err != nil {
+		return nil, "", "", fmt.Errorf("%w: %v", ErrInvalidFacePayload, err)
+	}
+	trimmedPIN := strings.TrimSpace(backupPIN)
+	if trimmedPIN != "" && !isValidBackupPIN(trimmedPIN) {
+		return nil, "", "", ErrInvalidBackupPIN
+	}
+	return normEmb, cleanThumb, trimmedPIN, nil
 }
 
 func normalizeShifts(shifts []models.ShiftDefinition, breakMins int) []models.ShiftDefinition {
@@ -326,6 +390,9 @@ func (s *PostgresStore) EnsureSchema(ctx context.Context) error {
 		monthly_salary DOUBLE PRECISION NOT NULL DEFAULT 0.0,
 		pay_type TEXT NOT NULL DEFAULT 'monthly_ot',
 		pin_hash TEXT,
+		face_embedding JSONB NULL,
+		face_thumb TEXT NULL,
+		face_enrolled_at TIMESTAMPTZ NULL,
 		created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 		UNIQUE (company_id, worker_id)
 	);
@@ -394,6 +461,9 @@ func (s *PostgresStore) EnsureSchema(ctx context.Context) error {
 
 	ALTER TABLE public.workers ADD COLUMN IF NOT EXISTS monthly_salary DOUBLE PRECISION NOT NULL DEFAULT 0.0;
 	ALTER TABLE public.workers ADD COLUMN IF NOT EXISTS pay_type TEXT NOT NULL DEFAULT 'monthly_ot';
+	ALTER TABLE public.workers ADD COLUMN IF NOT EXISTS face_embedding JSONB NULL;
+	ALTER TABLE public.workers ADD COLUMN IF NOT EXISTS face_thumb TEXT NULL;
+	ALTER TABLE public.workers ADD COLUMN IF NOT EXISTS face_enrolled_at TIMESTAMPTZ NULL;
 	`
 	if _, err := s.pool.Exec(ctx, ddl); err != nil {
 		return err
@@ -542,7 +612,11 @@ func (s *PostgresStore) GetWorkspace(ctx context.Context, code string) (*models.
 
 	// Load workers
 	workerRows, err := s.pool.Query(ctx, `
-		SELECT worker_id, name, hindi_name, role, daily_wage, COALESCE(monthly_salary, 0.0), COALESCE(pay_type, 'monthly_ot'), (pin_hash IS NOT NULL AND pin_hash <> '') AS has_pin
+		SELECT worker_id, name, hindi_name, role, daily_wage,
+		       COALESCE(monthly_salary, 0.0), COALESCE(pay_type, 'monthly_ot'),
+		       (pin_hash IS NOT NULL AND pin_hash <> '') AS has_pin,
+		       (face_embedding IS NOT NULL) AS has_face,
+		       COALESCE(to_char(face_enrolled_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS face_enrolled_at
 		FROM public.workers WHERE company_id = $1 ORDER BY id ASC
 	`, normCode)
 	if err != nil {
@@ -551,21 +625,14 @@ func (s *PostgresStore) GetWorkspace(ctx context.Context, code string) (*models.
 	defer workerRows.Close()
 	ws.Workers = make([]models.WorkerProfile, 0)
 	for workerRows.Next() {
-		var wk models.WorkerProfile
-		if err := workerRows.Scan(&wk.WorkerID, &wk.Name, &wk.HindiName, &wk.Role, &wk.DailyWage, &wk.MonthlySalary, &wk.PayType, &wk.HasPIN); err != nil {
+		wk, err := scanWorkerProfile(workerRows, false)
+		if err != nil {
 			return nil, err
 		}
-		if wk.PayType == "" {
-			wk.PayType = "monthly_ot"
-		}
-		if wk.MonthlySalary <= 0 && wk.DailyWage > 0 {
-			if wk.PayType == "hourly" {
-				wk.MonthlySalary = wk.DailyWage
-			} else {
-				wk.MonthlySalary = math.Round(wk.DailyWage*26.0*100) / 100
-			}
-		}
-		ws.Workers = append(ws.Workers, wk)
+		ws.Workers = append(ws.Workers, *wk)
+	}
+	if err := workerRows.Err(); err != nil {
+		return nil, err
 	}
 
 	// Load recent live punches
@@ -803,19 +870,207 @@ func (s *PostgresStore) UpsertWorker(ctx context.Context, code string, input Wor
 		return nil, err
 	}
 
-	var hasPIN bool
-	_ = s.pool.QueryRow(ctx, `SELECT (pin_hash IS NOT NULL AND pin_hash <> '') FROM public.workers WHERE company_id=$1 AND worker_id=$2`, normCode, wid).Scan(&hasPIN)
+	var hasPIN, hasFace bool
+	var faceEnrolledAt string
+	if err := s.pool.QueryRow(ctx, `
+		SELECT (pin_hash IS NOT NULL AND pin_hash <> ''),
+		       (face_embedding IS NOT NULL),
+		       COALESCE(to_char(face_enrolled_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '')
+		FROM public.workers WHERE company_id=$1 AND worker_id=$2
+	`, normCode, wid).Scan(&hasPIN, &hasFace, &faceEnrolledAt); err != nil {
+		return nil, err
+	}
 
 	return &models.WorkerProfile{
-		WorkerID:      wid,
-		Name:          name,
-		HindiName:     hi,
-		Role:          role,
-		DailyWage:     wage,
-		MonthlySalary: salary,
-		PayType:       payType,
-		HasPIN:        hasPIN,
+		WorkerID:       wid,
+		Name:           name,
+		HindiName:      hi,
+		Role:           role,
+		DailyWage:      wage,
+		MonthlySalary:  salary,
+		PayType:        payType,
+		HasPIN:         hasPIN,
+		HasFace:        hasFace,
+		FaceEnrolledAt: faceEnrolledAt,
 	}, nil
+}
+
+func scanWorkerProfile(row pgx.Row, includeThumb bool) (*models.WorkerProfile, error) {
+	var wk models.WorkerProfile
+	var err error
+	if includeThumb {
+		err = row.Scan(
+			&wk.WorkerID, &wk.Name, &wk.HindiName, &wk.Role, &wk.DailyWage,
+			&wk.MonthlySalary, &wk.PayType, &wk.HasPIN, &wk.HasFace, &wk.FaceEnrolledAt, &wk.FaceThumb,
+		)
+	} else {
+		err = row.Scan(
+			&wk.WorkerID, &wk.Name, &wk.HindiName, &wk.Role, &wk.DailyWage,
+			&wk.MonthlySalary, &wk.PayType, &wk.HasPIN, &wk.HasFace, &wk.FaceEnrolledAt,
+		)
+	}
+	if err != nil {
+		return nil, err
+	}
+	normalizeWorkerProfile(&wk)
+	return &wk, nil
+}
+
+func (s *PostgresStore) SetWorkerFace(ctx context.Context, code, workerID string, embedding []float64, thumbDataURL, backupPIN string) (*models.WorkerProfile, error) {
+	normEmb, cleanThumb, trimmedPIN, err := validateFaceEnrollmentInput(embedding, thumbDataURL, backupPIN)
+	if err != nil {
+		return nil, err
+	}
+	normCode := strings.ToUpper(strings.TrimSpace(code))
+	wid := strings.TrimSpace(workerID)
+	if normCode == "" || wid == "" {
+		return nil, ErrNotFound
+	}
+
+	var hasExistingPIN bool
+	err = s.pool.QueryRow(ctx, `
+		SELECT (pin_hash IS NOT NULL AND pin_hash <> '')
+		FROM public.workers
+		WHERE company_id = $1 AND worker_id = $2
+	`, normCode, wid).Scan(&hasExistingPIN)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !hasExistingPIN && trimmedPIN == "" {
+		return nil, ErrBackupPINRequired
+	}
+
+	embBytes, err := json.Marshal(normEmb)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrInvalidFacePayload, err)
+	}
+	pinHash := hashWorkerPIN(normCode, wid, trimmedPIN)
+
+	row := s.pool.QueryRow(ctx, `
+		UPDATE public.workers
+		SET face_embedding = $3::jsonb,
+		    face_thumb = NULLIF($4, ''),
+		    face_enrolled_at = NOW(),
+		    pin_hash = COALESCE(NULLIF($5, ''), pin_hash)
+		WHERE company_id = $1 AND worker_id = $2
+		RETURNING worker_id, name, hindi_name, role, daily_wage,
+		          COALESCE(monthly_salary, 0.0), COALESCE(pay_type, 'monthly_ot'),
+		          (pin_hash IS NOT NULL AND pin_hash <> ''),
+		          (face_embedding IS NOT NULL),
+		          COALESCE(to_char(face_enrolled_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), ''),
+		          COALESCE(face_thumb, '')
+	`, normCode, wid, string(embBytes), cleanThumb, pinHash)
+	wk, err := scanWorkerProfile(row, true)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return wk, nil
+}
+
+func (s *PostgresStore) ClearWorkerFace(ctx context.Context, code, workerID string) (*models.WorkerProfile, error) {
+	normCode := strings.ToUpper(strings.TrimSpace(code))
+	wid := strings.TrimSpace(workerID)
+	if normCode == "" || wid == "" {
+		return nil, ErrNotFound
+	}
+	row := s.pool.QueryRow(ctx, `
+		UPDATE public.workers
+		SET face_embedding = NULL,
+		    face_thumb = NULL,
+		    face_enrolled_at = NULL
+		WHERE company_id = $1 AND worker_id = $2
+		RETURNING worker_id, name, hindi_name, role, daily_wage,
+		          COALESCE(monthly_salary, 0.0), COALESCE(pay_type, 'monthly_ot'),
+		          (pin_hash IS NOT NULL AND pin_hash <> ''),
+		          (face_embedding IS NOT NULL),
+		          COALESCE(to_char(face_enrolled_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '')
+	`, normCode, wid)
+	wk, err := scanWorkerProfile(row, false)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return wk, nil
+}
+
+func (s *PostgresStore) GetWorkerFaceRecords(ctx context.Context, code string) ([]models.WorkerFaceRecord, error) {
+	normCode := strings.ToUpper(strings.TrimSpace(code))
+	if normCode == "" {
+		return nil, ErrNotFound
+	}
+	var exists bool
+	if err := s.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM public.workspaces WHERE company_id=$1)`, normCode).Scan(&exists); err != nil {
+		return nil, err
+	}
+	if !exists {
+		return nil, ErrNotFound
+	}
+
+	rows, err := s.pool.Query(ctx, `
+		SELECT worker_id, name, hindi_name,
+		       (pin_hash IS NOT NULL AND pin_hash <> '') AS has_pin,
+		       face_embedding,
+		       COALESCE(face_thumb, '')
+		FROM public.workers
+		WHERE company_id = $1 AND face_embedding IS NOT NULL
+		ORDER BY id ASC
+	`, normCode)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := make([]models.WorkerFaceRecord, 0)
+	for rows.Next() {
+		var rec models.WorkerFaceRecord
+		var embRaw []byte
+		if err := rows.Scan(&rec.WorkerID, &rec.Name, &rec.HindiName, &rec.HasPIN, &embRaw, &rec.FaceThumb); err != nil {
+			return nil, err
+		}
+		if len(embRaw) == 0 {
+			continue
+		}
+		if err := json.Unmarshal(embRaw, &rec.FaceEmbedding); err != nil {
+			return nil, err
+		}
+		if len(rec.FaceEmbedding) == 0 {
+			continue
+		}
+		out = append(out, rec)
+	}
+	return out, rows.Err()
+}
+
+func (s *PostgresStore) GetWorkerRecentPunch(ctx context.Context, code, workerID, todayStr, yesterdayStr string) (dateStr, timeStr, punchType string, err error) {
+	normCode := strings.ToUpper(strings.TrimSpace(code))
+	wid := strings.TrimSpace(workerID)
+	if normCode == "" || wid == "" {
+		return "", "", "", nil
+	}
+	err = s.pool.QueryRow(ctx, `
+		SELECT date_str, time_str, punch_type
+		FROM public.punches
+		WHERE company_id = $1
+		  AND worker_id = $2
+		  AND date_str IN ($3, $4)
+		ORDER BY date_str DESC, time_str DESC, recorded_at DESC
+		LIMIT 1
+	`, normCode, wid, todayStr, yesterdayStr).Scan(&dateStr, &timeStr, &punchType)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", "", "", nil
+	}
+	if err != nil {
+		return "", "", "", err
+	}
+	return dateStr, timeStr, punchType, nil
 }
 
 func (s *PostgresStore) VerifyWorkerPIN(ctx context.Context, code, workerID, pin string) (bool, error) {
@@ -1113,6 +1368,10 @@ type jsonRoot struct {
 	Notifications     map[string][]models.OwnerNotification `json:"notifications,omitempty"`
 	PushSubscriptions map[string][]models.PushSubscription  `json:"push_subscriptions,omitempty"`
 	VAPIDKeys         *models.VAPIDKeys                     `json:"vapid_keys,omitempty"`
+	Pins              map[string]string                     `json:"pins,omitempty"`
+	FaceEmbeddings    map[string][]float64                  `json:"face_embeddings,omitempty"`
+	FaceThumbs        map[string]string                     `json:"face_thumbs,omitempty"`
+	FaceEnrolledAt    map[string]string                     `json:"face_enrolled_at,omitempty"`
 }
 
 // JSONFallbackStore provides local JSON persistence until Supabase Postgres is configured.
@@ -1139,6 +1398,27 @@ func (s *JSONFallbackStore) EnsureSchema(context.Context) error {
 	return nil
 }
 
+func ensureJSONMaps(root *jsonRoot) {
+	if root.Notifications == nil {
+		root.Notifications = make(map[string][]models.OwnerNotification)
+	}
+	if root.PushSubscriptions == nil {
+		root.PushSubscriptions = make(map[string][]models.PushSubscription)
+	}
+	if root.Pins == nil {
+		root.Pins = make(map[string]string)
+	}
+	if root.FaceEmbeddings == nil {
+		root.FaceEmbeddings = make(map[string][]float64)
+	}
+	if root.FaceThumbs == nil {
+		root.FaceThumbs = make(map[string]string)
+	}
+	if root.FaceEnrolledAt == nil {
+		root.FaceEnrolledAt = make(map[string]string)
+	}
+}
+
 func (s *JSONFallbackStore) loadOrSeed() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -1158,11 +1438,12 @@ func (s *JSONFallbackStore) loadOrSeed() {
 						}
 					}
 				}
-				if root.Notifications == nil {
-					root.Notifications = make(map[string][]models.OwnerNotification)
-				}
-				if root.PushSubscriptions == nil {
-					root.PushSubscriptions = make(map[string][]models.PushSubscription)
+				ensureJSONMaps(&root)
+				s.pins = make(map[string]string, len(root.Pins))
+				for k, v := range root.Pins {
+					if v != "" {
+						s.pins[k] = v
+					}
 				}
 				s.data = root
 				return
@@ -1190,13 +1471,13 @@ func (s *JSONFallbackStore) loadOrSeed() {
 				LivePunches: []models.LivePunch{},
 			},
 		},
-		Notifications:     make(map[string][]models.OwnerNotification),
-		PushSubscriptions: make(map[string][]models.PushSubscription),
 	}
+	ensureJSONMaps(&s.data)
 	s.saveLocked()
 }
 
 func (s *JSONFallbackStore) saveLocked() {
+	s.data.Pins = s.pins
 	if s.filePath == "" {
 		return
 	}
@@ -1384,32 +1665,205 @@ func (s *JSONFallbackStore) UpsertWorker(_ context.Context, code string, input W
 		salary = 18200.0
 		wage = 700.0
 	}
+	key := companyWorkerKey(ws.CompanyID, wid)
 	if strings.TrimSpace(input.PIN) != "" {
-		s.pins[ws.CompanyID+":"+wid] = hashWorkerPIN(ws.CompanyID, wid, input.PIN)
+		s.pins[key] = hashWorkerPIN(ws.CompanyID, wid, input.PIN)
 	}
-	w := models.WorkerProfile{
-		WorkerID:      wid,
-		Name:          strings.TrimSpace(input.Name),
-		HindiName:     hi,
-		Role:          role,
-		DailyWage:     wage,
-		MonthlySalary: salary,
-		PayType:       payType,
-		HasPIN:        s.pins[ws.CompanyID+":"+wid] != "",
-	}
-	replaced := false
+	hasFace := len(s.data.FaceEmbeddings[key]) > 0
+	faceEnrolledAt := s.data.FaceEnrolledAt[key]
+	existingIdx := -1
 	for i := range ws.Workers {
 		if ws.Workers[i].WorkerID == wid {
-			ws.Workers[i] = w
-			replaced = true
+			existingIdx = i
+			if !hasFace && ws.Workers[i].HasFace {
+				hasFace = true
+			}
+			if faceEnrolledAt == "" && ws.Workers[i].FaceEnrolledAt != "" {
+				faceEnrolledAt = ws.Workers[i].FaceEnrolledAt
+			}
 			break
 		}
 	}
-	if !replaced {
+	w := models.WorkerProfile{
+		WorkerID:       wid,
+		Name:           strings.TrimSpace(input.Name),
+		HindiName:      hi,
+		Role:           role,
+		DailyWage:      wage,
+		MonthlySalary:  salary,
+		PayType:        payType,
+		HasPIN:         s.pins[key] != "",
+		HasFace:        hasFace,
+		FaceEnrolledAt: faceEnrolledAt,
+	}
+	if existingIdx >= 0 {
+		ws.Workers[existingIdx] = w
+	} else {
 		ws.Workers = append(ws.Workers, w)
 	}
 	s.saveLocked()
 	return &w, nil
+}
+
+func deletePrefixedKeys[V any](m map[string]V, prefix string) {
+	for k := range m {
+		if strings.HasPrefix(k, prefix) {
+			delete(m, k)
+		}
+	}
+}
+
+func (s *JSONFallbackStore) findWorkerLocked(code, workerID string) (*models.Workspace, int, string, string, error) {
+	normCode := strings.ToUpper(strings.TrimSpace(code))
+	wid := strings.TrimSpace(workerID)
+	ws, ok := s.data.Workspaces[normCode]
+	if !ok || wid == "" {
+		return nil, -1, "", "", ErrNotFound
+	}
+	for i := range ws.Workers {
+		if ws.Workers[i].WorkerID == wid {
+			return ws, i, normCode, wid, nil
+		}
+	}
+	return nil, -1, "", "", ErrNotFound
+}
+
+func (s *JSONFallbackStore) SetWorkerFace(_ context.Context, code, workerID string, embedding []float64, thumbDataURL, backupPIN string) (*models.WorkerProfile, error) {
+	normEmb, cleanThumb, trimmedPIN, err := validateFaceEnrollmentInput(embedding, thumbDataURL, backupPIN)
+	if err != nil {
+		return nil, err
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	ws, idx, normCode, wid, err := s.findWorkerLocked(code, workerID)
+	if err != nil {
+		return nil, err
+	}
+
+	key := companyWorkerKey(normCode, wid)
+	if s.pins[key] == "" && trimmedPIN == "" {
+		return nil, ErrBackupPINRequired
+	}
+	if trimmedPIN != "" {
+		s.pins[key] = hashWorkerPIN(normCode, wid, trimmedPIN)
+	}
+
+	ensureJSONMaps(&s.data)
+	enrolledAt := time.Now().UTC().Format(time.RFC3339)
+	s.data.FaceEmbeddings[key] = normEmb
+	if cleanThumb != "" {
+		s.data.FaceThumbs[key] = cleanThumb
+	} else {
+		delete(s.data.FaceThumbs, key)
+	}
+	s.data.FaceEnrolledAt[key] = enrolledAt
+
+	ws.Workers[idx].HasPIN = s.pins[key] != ""
+	ws.Workers[idx].HasFace = true
+	ws.Workers[idx].FaceEnrolledAt = enrolledAt
+	s.saveLocked()
+
+	out := ws.Workers[idx]
+	out.FaceThumb = cleanThumb
+	return &out, nil
+}
+
+func (s *JSONFallbackStore) ClearWorkerFace(_ context.Context, code, workerID string) (*models.WorkerProfile, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	ws, idx, normCode, wid, err := s.findWorkerLocked(code, workerID)
+	if err != nil {
+		return nil, err
+	}
+
+	key := companyWorkerKey(normCode, wid)
+	delete(s.data.FaceEmbeddings, key)
+	delete(s.data.FaceThumbs, key)
+	delete(s.data.FaceEnrolledAt, key)
+
+	ws.Workers[idx].HasPIN = s.pins[key] != ""
+	ws.Workers[idx].HasFace = false
+	ws.Workers[idx].FaceEnrolledAt = ""
+	ws.Workers[idx].FaceThumb = ""
+	s.saveLocked()
+
+	out := ws.Workers[idx]
+	return &out, nil
+}
+
+func (s *JSONFallbackStore) GetWorkerFaceRecords(_ context.Context, code string) ([]models.WorkerFaceRecord, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	normCode := strings.ToUpper(strings.TrimSpace(code))
+	ws, ok := s.data.Workspaces[normCode]
+	if !ok {
+		return nil, ErrNotFound
+	}
+
+	out := make([]models.WorkerFaceRecord, 0)
+	for _, wk := range ws.Workers {
+		key := companyWorkerKey(normCode, wk.WorkerID)
+		emb := s.data.FaceEmbeddings[key]
+		if len(emb) == 0 {
+			continue
+		}
+		embCopy := make([]float64, len(emb))
+		copy(embCopy, emb)
+		out = append(out, models.WorkerFaceRecord{
+			WorkerID:      wk.WorkerID,
+			Name:          wk.Name,
+			HindiName:     wk.HindiName,
+			HasPIN:        s.pins[key] != "",
+			FaceEmbedding: embCopy,
+			FaceThumb:     s.data.FaceThumbs[key],
+		})
+	}
+	return out, nil
+}
+
+func isMoreRecentPunch(candidate, current models.LivePunch) bool {
+	if candidate.DateStr != current.DateStr {
+		return candidate.DateStr > current.DateStr
+	}
+	if candidate.TimeStr != current.TimeStr {
+		return candidate.TimeStr > current.TimeStr
+	}
+	return candidate.RecordedAt > current.RecordedAt
+}
+
+func (s *JSONFallbackStore) GetWorkerRecentPunch(_ context.Context, code, workerID, todayStr, yesterdayStr string) (dateStr, timeStr, punchType string, err error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	normCode := strings.ToUpper(strings.TrimSpace(code))
+	wid := strings.TrimSpace(workerID)
+	ws, ok := s.data.Workspaces[normCode]
+	if !ok || wid == "" {
+		return "", "", "", nil
+	}
+
+	var best models.LivePunch
+	found := false
+	for _, p := range ws.LivePunches {
+		if p.WorkerID != wid {
+			continue
+		}
+		if p.DateStr != todayStr && p.DateStr != yesterdayStr {
+			continue
+		}
+		if !found || isMoreRecentPunch(p, best) {
+			best = p
+			found = true
+		}
+	}
+	if !found {
+		return "", "", "", nil
+	}
+	return best.DateStr, best.TimeStr, best.PunchType, nil
 }
 
 func (s *JSONFallbackStore) VerifyWorkerPIN(_ context.Context, code, workerID, pin string) (bool, error) {
@@ -1633,6 +2087,11 @@ func (s *JSONFallbackStore) DeleteWorkspace(_ context.Context, code string) erro
 	delete(s.data.Workspaces, normCode)
 	delete(s.data.Notifications, normCode)
 	delete(s.data.PushSubscriptions, normCode)
+	prefix := normCode + ":"
+	deletePrefixedKeys(s.pins, prefix)
+	deletePrefixedKeys(s.data.FaceEmbeddings, prefix)
+	deletePrefixedKeys(s.data.FaceThumbs, prefix)
+	deletePrefixedKeys(s.data.FaceEnrolledAt, prefix)
 	s.saveLocked()
 	return nil
 }
