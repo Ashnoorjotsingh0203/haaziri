@@ -19,7 +19,8 @@ const {
   averageEmbeddings,
   cropFaceThumbDataURL,
   buildInitialScannerState,
-  resetSharedPhoneState
+  resetSharedPhoneState,
+  validateEnrollmentDraft
 } = faceScanner;
 
 function makeReadyFace(embedding = [1, 0, 0, 0], overrides = {}) {
@@ -42,6 +43,7 @@ test('exports UMD global and required public interface', () => {
   assert.equal(typeof cropFaceThumbDataURL, 'function');
   assert.equal(typeof buildInitialScannerState, 'function');
   assert.equal(typeof resetSharedPhoneState, 'function');
+  assert.equal(typeof validateEnrollmentDraft, 'function');
 });
 
 test('evaluateFaceFrame enforces no_face, quality thresholds, and multi-face crowding guard', () => {
@@ -301,6 +303,46 @@ test('classic browser script evaluation attaches globalThis.HaaziriFace without 
     ]
   }, 100, 100);
   assert.equal(exactBoundary.status, 'multiple_faces');
+  assert.equal(typeof sandbox.HaaziriFace.validateEnrollmentDraft, 'function');
+});
+
+test('validateEnrollmentDraft enforces captured embedding and backup PIN rules', () => {
+  assert.deepEqual(
+    validateEnrollmentDraft({ hasExistingPin: true, backupPin: '4321', hasEmbedding: false }),
+    { ok: false, errorKey: 'NO_FACE_CAPTURED' }
+  );
+  assert.deepEqual(
+    validateEnrollmentDraft({ hasExistingPin: false, backupPin: '', hasEmbedding: true }),
+    { ok: false, errorKey: 'BACKUP_PIN_REQUIRED' }
+  );
+  assert.deepEqual(
+    validateEnrollmentDraft({ hasExistingPin: false, backupPin: '   ', hasEmbedding: true }),
+    { ok: false, errorKey: 'BACKUP_PIN_REQUIRED' }
+  );
+  assert.deepEqual(
+    validateEnrollmentDraft({ hasExistingPin: false, backupPin: '12', hasEmbedding: true }),
+    { ok: false, errorKey: 'INVALID_BACKUP_PIN' }
+  );
+  assert.deepEqual(
+    validateEnrollmentDraft({ hasExistingPin: true, backupPin: 'abcd', hasEmbedding: true }),
+    { ok: false, errorKey: 'INVALID_BACKUP_PIN' }
+  );
+  assert.deepEqual(
+    validateEnrollmentDraft({ hasExistingPin: true, backupPin: '1234567', hasEmbedding: true }),
+    { ok: false, errorKey: 'INVALID_BACKUP_PIN' }
+  );
+  assert.deepEqual(
+    validateEnrollmentDraft({ hasExistingPin: true, backupPin: '', hasEmbedding: true }),
+    { ok: true }
+  );
+  assert.deepEqual(
+    validateEnrollmentDraft({ hasExistingPin: false, backupPin: '4321', hasEmbedding: true }),
+    { ok: true }
+  );
+  assert.deepEqual(
+    validateEnrollmentDraft({ hasExistingPin: true, backupPin: '123456', hasEmbedding: true }),
+    { ok: true }
+  );
 });
 
 test('service worker preserves existing listeners and caches Human CDN GET requests only', async () => {

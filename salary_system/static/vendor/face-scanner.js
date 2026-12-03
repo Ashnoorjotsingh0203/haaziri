@@ -466,6 +466,29 @@
     return buildInitialScannerState(state);
   }
 
+  /**
+   * Validates an owner face-enrollment draft before submitting to the server.
+   */
+  function validateEnrollmentDraft(opts) {
+    const { hasExistingPin, backupPin, hasEmbedding } = opts && typeof opts === 'object' ? opts : {};
+    if (!hasEmbedding) {
+      return { ok: false, errorKey: 'NO_FACE_CAPTURED' };
+    }
+    const trimmedPin = typeof backupPin === 'string'
+      ? backupPin.trim()
+      : String(backupPin == null ? '' : backupPin).trim();
+    if (trimmedPin !== '') {
+      if (!/^[0-9]{4,6}$/.test(trimmedPin)) {
+        return { ok: false, errorKey: 'INVALID_BACKUP_PIN' };
+      }
+      return { ok: true };
+    }
+    if (!hasExistingPin) {
+      return { ok: false, errorKey: 'BACKUP_PIN_REQUIRED' };
+    }
+    return { ok: true };
+  }
+
   return {
     HUMAN_CDN_BASE,
     createHumanInstance,
@@ -475,6 +498,7 @@
     averageEmbeddings,
     cropFaceThumbDataURL,
     buildInitialScannerState,
-    resetSharedPhoneState
+    resetSharedPhoneState,
+    validateEnrollmentDraft
   };
 });
