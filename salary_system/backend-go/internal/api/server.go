@@ -38,21 +38,23 @@ type ServerConfig struct {
 
 // Server serves the Haaziri frontend and Go JSON/PDF APIs.
 type Server struct {
-	cfg       ServerConfig
-	mu        sync.RWMutex
-	store     store.Store
-	supabase  *supabase.Client
-	notifier  *notifier.Service
-	vapidKeys *models.VAPIDKeys
+	cfg          ServerConfig
+	mu           sync.RWMutex
+	store        store.Store
+	supabase     *supabase.Client
+	notifier     *notifier.Service
+	vapidKeys    *models.VAPIDKeys
+	voiceLimiter *voiceRateLimiter
 }
 
 // NewServer constructs an HTTP server handler wrapping Store and Supabase client.
 func NewServer(cfg ServerConfig, st store.Store, sb *supabase.Client) *Server {
 	return &Server{
-		cfg:      cfg,
-		store:    st,
-		supabase: sb,
-		notifier: notifier.NewService(),
+		cfg:          cfg,
+		store:        st,
+		supabase:     sb,
+		notifier:     notifier.NewService(),
+		voiceLimiter: newVoiceRateLimiter(),
 	}
 }
 
@@ -109,6 +111,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /index.html", s.handleDashboard)
 	mux.HandleFunc("GET /worker", s.handleWorker)
 	mux.HandleFunc("GET /worker.html", s.handleWorker)
+	mux.HandleFunc("GET /worker_voice.js", s.handleWorkerVoiceJS)
 	mux.HandleFunc("GET /haaziri.css", s.handleStylesheet)
 
 	// Local setup helper & health check
@@ -152,6 +155,7 @@ func (s *Server) Handler() http.Handler {
 
 	// Worker Punch & Attendance Batch APIs
 	mux.HandleFunc("GET /api/worker/workspace/{code}", s.handleGetWorkerWorkspace)
+	mux.HandleFunc("POST /api/worker/voice-transcribe", s.handleWorkerVoiceTranscribe)
 	mux.HandleFunc("POST /api/worker/punch", s.handleWorkerPunch)
 	mux.HandleFunc("GET /api/worker/attendance", s.handleWorkerHistoryForbidden)
 	mux.HandleFunc("GET /api/worker/attendance/{rest...}", s.handleWorkerHistoryForbidden)
@@ -684,10 +688,11 @@ func (s *Server) handleGetWorkerWorkspace(w http.ResponseWriter, r *http.Request
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"workspace": map[string]any{
-			"company_id":   ws.CompanyID,
-			"company_name": ws.CompanyName,
-			"geofence":     ws.Geofence,
-			"workers":      publicWorkers,
+			"company_id":        ws.CompanyID,
+			"company_name":      ws.CompanyName,
+			"geofence":          ws.Geofence,
+			"workers":           publicWorkers,
+			"voice_stt_enabled": voiceSTTProviderConfigured(),
 		},
 	})
 }

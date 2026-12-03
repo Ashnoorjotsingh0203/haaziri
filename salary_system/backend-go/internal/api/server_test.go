@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -16,6 +17,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	salarysystem "haaziri/salary_system"
 	"haaziri/salary_system/backend-go/internal/models"
@@ -1143,15 +1145,173 @@ func TestWorkerVoiceLookupAndPinUI(t *testing.T) {
 			`id="btn-voice-pin"`,
 			`id="btn-toggle-pin"`,
 			`id="pin-voice-status"`,
+			`src="/worker_voice.js"`,
 			`startVoiceLookup()`,
 			`startVoicePin()`,
 			`rec.onerror`,
-			`parseSpokenPin`,
-			`devanagariToLatin`,
 		} {
 			if !strings.Contains(body, required) {
 				t.Fatalf("worker.html missing required voice lookup/PIN feature %q", required)
 			}
 		}
+
+		jsRec := httptest.NewRecorder()
+		srv.Handler().ServeHTTP(jsRec, httptest.NewRequest(http.MethodGet, "/worker_voice.js", nil))
+		if jsRec.Code != http.StatusOK {
+			t.Fatalf("GET /worker_voice.js failed: %d", jsRec.Code)
+		}
+		jsBody := jsRec.Body.String()
+		for _, required := range []string{
+			`parseSpokenPin`,
+			`devanagariToLatin`,
+			`rankWorkers`,
+			`isClearWinner`,
+			`resolveVisibleSelection`,
+		} {
+			if !strings.Contains(jsBody, required) {
+				t.Fatalf("worker_voice.js missing required function %q", required)
+			}
+		}
 	}
+}
+
+func TestWorkerVoiceTranscribeAPI(t *testing.T) {
+	t.Setenv("GROQ_API_KEY", "")
+	t.Setenv("GEMINI_API_KEY", "")
+	t.Setenv("VOICE_API_KEY", "")
+	t.Setenv("VOICE_API_PROVIDER", "")
+
+	st := store.NewJSONFallbackStore("")
+	ws, err := st.CreateWorkspace(t.Context(), "Voice Factory", "Okhla", "", "")
+	if err != nil {
+		t.Fatalf("create workspace: %v", err)
+	}
+	if _, err := st.UpsertWorker(t.Context(), ws.CompanyID, store.WorkerInput{
+		WorkerID:  "101",
+		Name:      "Gyandeep Sharma",
+		HindiName: "ज्ञानदीप शर्मा",
+	}); err != nil {
+		t.Fatalf("upsert worker: %v", err)
+	}
+
+	srv := NewServer(ServerConfig{BaseDir: filepath.Join("..", "..", "..")}, st, supabase.NewClient("", "", ""))
+	h := srv.Handler()
+
+	// 1. Workspace endpoint reports voice_stt_enabled: false when no key is set
+	wsRec := httptest.NewRecorder()
+	h.ServeHTTP(wsRec, httptest.NewRequest(http.MethodGet, "/api/worker/workspace/"+ws.CompanyID, nil))
+	if wsRec.Code != http.StatusOK || !strings.Contains(wsRec.Body.String(), `"voice_stt_enabled":false`) {
+		t.Fatalf("expected voice_stt_enabled:false, got %d: %s", wsRec.Code, wsRec.Body.String())
+	}
+
+	// 2. Without API key, transcribe returns 503 VOICE_API_NOT_CONFIGURED
+	noKeyBody, noKeyCT := buildMultipartAudioRequest(t, ws.CompanyID, "name", "hi", []byte("RIFFmockaudio"))
+	noKeyReq := httptest.NewRequest(http.MethodPost, "/api/worker/voice-transcribe", noKeyBody)
+	noKeyReq.Header.Set("Content-Type", noKeyCT)
+	noKeyRec := httptest.NewRecorder()
+	h.ServeHTTP(noKeyRec, noKeyReq)
+	if noKeyRec.Code != http.StatusServiceUnavailable || !strings.Contains(noKeyRec.Body.String(), "VOICE_API_NOT_CONFIGURED") {
+		t.Fatalf("expected 503 VOICE_API_NOT_CONFIGURED, got %d: %s", noKeyRec.Code, noKeyRec.Body.String())
+	}
+
+	// 3. Mock Groq Whisper endpoint works with GROQ_API_KEY
+	var groqSawAuth, groqSawPrompt bool
+	mockGroq := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") == "Bearer test-groq-key" {
+			groqSawAuth = true
+		}
+		_ = r.ParseMultipartForm(4 << 20)
+		if strings.Contains(r.FormValue("prompt"), "Gyandeep Sharma") {
+			groqSawPrompt = true
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"text":"ज्ञानदीप शर्मा"}`))
+	}))
+	defer mockGroq.Close()
+
+	t.Setenv("GROQ_API_KEY", "test-groq-key")
+	t.Setenv("GROQ_BASE_URL", mockGroq.URL)
+
+	wsRec = httptest.NewRecorder()
+	h.ServeHTTP(wsRec, httptest.NewRequest(http.MethodGet, "/api/worker/workspace/"+ws.CompanyID, nil))
+	if wsRec.Code != http.StatusOK || !strings.Contains(wsRec.Body.String(), `"voice_stt_enabled":true`) {
+		t.Fatalf("expected voice_stt_enabled:true with GROQ_API_KEY, got %d: %s", wsRec.Code, wsRec.Body.String())
+	}
+
+	groqBody, groqCT := buildMultipartAudioRequest(t, ws.CompanyID, "name", "hi", []byte("RIFFmockaudio"))
+	groqReq := httptest.NewRequest(http.MethodPost, "/api/worker/voice-transcribe", groqBody)
+	groqReq.Header.Set("Content-Type", groqCT)
+	groqRec := httptest.NewRecorder()
+	h.ServeHTTP(groqRec, groqReq)
+	if groqRec.Code != http.StatusOK || !strings.Contains(groqRec.Body.String(), `"transcript":"ज्ञानदीप शर्मा"`) || !groqSawAuth || !groqSawPrompt {
+		t.Fatalf("Groq transcribe failed: code=%d body=%s auth=%v prompt=%v", groqRec.Code, groqRec.Body.String(), groqSawAuth, groqSawPrompt)
+	}
+
+	// 4. Mock Gemini Interactions endpoint works with GEMINI_API_KEY
+	var geminiSawKey, geminiSawModel bool
+	mockGemini := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("x-goog-api-key") == "test-gemini-key" {
+			geminiSawKey = true
+		}
+		raw, _ := io.ReadAll(r.Body)
+		if strings.Contains(string(raw), "gemini-3.5-flash-lite") {
+			geminiSawModel = true
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"status":"completed","steps":[{"type":"model_output","content":[{"type":"text","text":"1234"}]}]}`))
+	}))
+	defer mockGemini.Close()
+
+	t.Setenv("GROQ_API_KEY", "")
+	t.Setenv("GEMINI_API_KEY", "test-gemini-key")
+	t.Setenv("GEMINI_BASE_URL", mockGemini.URL)
+
+	gemBody, gemCT := buildMultipartAudioRequest(t, ws.CompanyID, "pin", "en", []byte("RIFFmockaudio"))
+	gemReq := httptest.NewRequest(http.MethodPost, "/api/worker/voice-transcribe", gemBody)
+	gemReq.Header.Set("Content-Type", gemCT)
+	gemRec := httptest.NewRecorder()
+	h.ServeHTTP(gemRec, gemReq)
+	if gemRec.Code != http.StatusOK || !strings.Contains(gemRec.Body.String(), `"transcript":"1234"`) || !geminiSawKey || !geminiSawModel {
+		t.Fatalf("Gemini transcribe failed: code=%d body=%s key=%v model=%v", gemRec.Code, gemRec.Body.String(), geminiSawKey, geminiSawModel)
+	}
+
+	// 5. Missing/empty audio returns 400
+	emptyBody, emptyCT := buildMultipartAudioRequest(t, ws.CompanyID, "name", "hi", nil)
+	emptyReq := httptest.NewRequest(http.MethodPost, "/api/worker/voice-transcribe", emptyBody)
+	emptyReq.Header.Set("Content-Type", emptyCT)
+	emptyRec := httptest.NewRecorder()
+	h.ServeHTTP(emptyRec, emptyReq)
+	if emptyRec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 on empty audio, got %d: %s", emptyRec.Code, emptyRec.Body.String())
+	}
+
+	// 6. Rate limiter protects API quota against bursts
+	rl := newVoiceRateLimiter()
+	now := time.Now()
+	for i := 0; i < voiceRateLimitMax; i++ {
+		if !rl.allow("10.0.0.1", now) {
+			t.Fatalf("rate limiter unexpectedly rejected request %d", i)
+		}
+	}
+	if rl.allow("10.0.0.1", now) {
+		t.Fatalf("rate limiter should reject request beyond %d/min", voiceRateLimitMax)
+	}
+}
+
+func buildMultipartAudioRequest(t *testing.T, companyCode, mode, lang string, audio []byte) (*bytes.Buffer, string) {
+	t.Helper()
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	_ = mw.WriteField("company_code", companyCode)
+	_ = mw.WriteField("mode", mode)
+	_ = mw.WriteField("lang", lang)
+	if audio != nil {
+		fw, err := mw.CreateFormFile("audio", "speech.webm")
+		if err != nil {
+			t.Fatalf("create form file: %v", err)
+		}
+		_, _ = fw.Write(audio)
+	}
+	_ = mw.Close()
+	return &buf, mw.FormDataContentType()
 }

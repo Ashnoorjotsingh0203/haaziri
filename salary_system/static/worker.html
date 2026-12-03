@@ -14,6 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Mono:wght@500;600;700&family=IBM+Plex+Sans:wght@500;600;700&family=Noto+Sans+Devanagari:wght@500;600;700&family=Tiro+Devanagari+Hindi:ital@0;1&display=swap" rel="stylesheet">
   <script src="vendor/lucide.min.js"></script>
+  <script src="/worker_voice.js"></script>
   <link rel="stylesheet" href="haaziri.css">
   <style>
     /* ========================================================================
@@ -358,7 +359,8 @@
       color: var(--ink-navy);
       pointer-events: none;
     }
-    .search-clear-btn {
+    .search-clear-btn,
+    .pin-toggle-btn {
       position: absolute;
       right: 8px;
       top: 50%;
@@ -375,7 +377,8 @@
       cursor: pointer;
       padding: 0;
     }
-    .search-clear-btn:hover {
+    .search-clear-btn:hover,
+    .pin-toggle-btn:hover {
       background: var(--paper-recessed);
       border-color: var(--ink-navy);
     }
@@ -395,7 +398,8 @@
       font-weight: 600;
       line-height: 1.35;
     }
-    .voice-status-strip[data-state="listening"] {
+    .voice-status-strip[data-state="listening"],
+    .voice-status-strip[data-state="ambiguous"] {
       background: var(--ochre-soft);
       border-color: var(--ochre);
       color: #78350F;
@@ -542,27 +546,6 @@
       border-radius: 2px;
       background: #FFFFFF;
       color: var(--ink);
-    }
-    .pin-toggle-btn {
-      position: absolute;
-      right: 8px;
-      top: 50%;
-      transform: translateY(-50%);
-      width: 40px;
-      height: 40px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      border: 1.5px solid var(--rule);
-      border-radius: 2px;
-      background: var(--paper-bright);
-      color: var(--ink-navy);
-      cursor: pointer;
-      padding: 0;
-    }
-    .pin-toggle-btn:hover {
-      background: var(--paper-recessed);
-      border-color: var(--ink-navy);
     }
     .voice-pin-btn {
       flex: 0 0 auto;
@@ -936,7 +919,10 @@
     let workers = [];
     let selectedWorkerId = '';
     let activePunchMode = 'IN';
-    let lastSpokenMessage = '';
+    let lastConfirmationMessage = '';
+    let voiceSttEnabled = false;
+    let speakSeq = 0;
+    let speakFlushTimer = null;
     let factoryCoords = { lat: 28.5355, lng: 77.2732, radius: 150, enabled: true };
     let workspaceLoaded = false;
     let liveCoords = null;
@@ -1011,6 +997,7 @@
         if (res.ok) {
           const data = await res.json();
           workspace = data.workspace;
+          voiceSttEnabled = Boolean(workspace && workspace.voice_stt_enabled);
           document.getElementById('comp-title-display').textContent = workspace.company_name;
           workers = Array.isArray(workspace.workers) ? workspace.workers : [];
           if (workers.length) {
@@ -1037,6 +1024,7 @@
           setPunchMode(getRecommendedModeForWorker(selectedWorkerId));
         } else {
           workspace = null;
+          voiceSttEnabled = false;
           workspaceLoaded = false;
           workers = [];
           selectedWorkerId = '';
@@ -1047,6 +1035,7 @@
         }
       } catch (e) {
         workspaceLoaded = false;
+        voiceSttEnabled = false;
         if (!hasExplicitCode && !workers.length) {
           workers = [
             { worker_id: '101', name: 'Ramesh Kumar', hindi_name: 'रमेश कुमार', has_pin: false },
@@ -1135,13 +1124,16 @@
       grid.innerHTML = '';
 
       let filtered = workers;
-      if (rawQ) {
-        const scored = workers
-          .map((w, idx) => ({ w, idx, score: scoreWorkerMatch(w, rawQ) }))
-          .filter(item => item.score > 0)
-          .sort((a, b) => (b.score - a.score) || (a.idx - b.idx));
-        const hasStrong = scored.length > 0 && scored[0].score >= 70;
-        filtered = (hasStrong ? scored.filter(item => item.score >= 60) : scored).map(item => item.w);
+      const hasActiveFilter = Boolean(rawQ);
+      if (hasActiveFilter) {
+        filtered = HaaziriVoice.rankWorkers(workers, rawQ).map(item => item.w);
+      }
+
+      const nextSelected = HaaziriVoice.resolveVisibleSelection(selectedWorkerId, filtered, hasActiveFilter);
+      if (nextSelected !== selectedWorkerId) {
+        selectedWorkerId = nextSelected;
+        updatePinUI();
+        setPunchMode(getRecommendedModeForWorker(selectedWorkerId));
       }
 
       const searchWrap = document.getElementById('worker-search-wrap');
@@ -1209,11 +1201,11 @@
     }
 
     function selectWorker(id, opts) {
+      if (!(opts && opts.fromVoice) && activeSpeechSession) {
+        stopSpeechCapture(true);
+      }
       const switched = selectedWorkerId !== id;
       if (switched) {
-        if (activeSpeechSession && activeSpeechSession.mode === 'pin') {
-          stopSpeechCapture(true);
-        }
         clearLastPunchStrip();
         const inp = document.getElementById('worker-pin-input');
         if (inp) inp.value = '';
@@ -1237,11 +1229,17 @@
         const pinHint = w.has_pin
           ? (lang === 'hi' ? ' कृपया अपना पिन डालें या माइक से पिन बोलें।' : ' Please enter or speak your PIN.')
           : '';
-        speak((lang === 'hi' ? `${nm} चुना गया।` : `${nm} selected.`) + pinHint);
+        const selectedLine = (lang === 'hi' ? `${nm} चुना गया।` : `${nm} selected.`) + pinHint;
+        if (opts && opts.fromVoice) {
+          speakAfterMic(selectedLine);
+        } else {
+          speak(selectedLine);
+        }
       }
     }
 
     function openCodeModal() {
+      stopSpeechCapture(true);
       document.getElementById('input-company-code').value = companyCode;
       document.getElementById('code-modal').classList.remove('hidden');
       document.getElementById('input-company-code').focus();
@@ -1250,6 +1248,7 @@
       document.getElementById('code-modal').classList.add('hidden');
     }
     function applyCodeModal() {
+      stopSpeechCapture(true);
       const next = document.getElementById('input-company-code').value.trim().toUpperCase();
       if (next) {
         if (next !== companyCode) {
@@ -1578,10 +1577,11 @@
     }
 
     async function submitPunch(punchType) {
+      stopSpeechCapture(true);
       const pType = punchType || activePunchMode || 'IN';
       if (!selectedWorkerId) {
         const msg = lang === 'hi' ? 'कृपया पहले सूची से अपना नाम चुनें।' : 'Please select a worker first.';
-        speak(msg);
+        speak(msg, { isConfirmation: true });
         showResultModal(false, lang === 'hi' ? 'कर्मचारी चुनें' : 'Select worker', msg, '—', 'ERROR');
         return;
       }
@@ -1590,7 +1590,7 @@
       const pinVal = pinInp ? pinInp.value.trim() : '';
       if (selectedW && selectedW.has_pin && !pinVal) {
         const msg = lang === 'hi' ? 'कृपया पहले अपना पिन दर्ज करें।' : 'Please enter your PIN first.';
-        speak(msg);
+        speak(msg, { isConfirmation: true });
         if (pinInp) pinInp.focus();
         showResultModal(false, lang === 'hi' ? 'पिन आवश्यक है' : 'PIN required', msg, lang === 'hi' ? 'पिन खाली है' : 'PIN is empty', 'PIN NEEDED');
         return;
@@ -1604,7 +1604,7 @@
           : (lang === 'hi'
               ? 'सटीक जीपीएस स्थान प्राप्त नहीं हुआ है। कृपया फ़ोन का GPS चालू रखें और पुनः प्रयास करें।'
               : 'Live GPS location not acquired yet. Please ensure device location is enabled and try again.');
-        speak(msg);
+        speak(msg, { isConfirmation: true });
         showResultModal(
           false,
           lang === 'hi' ? 'जीपीएस आवश्यक है' : 'GPS required',
@@ -1653,7 +1653,7 @@
             : `✓ ${data.worker_name_en} • ${pType} recorded (${data.time})`;
 
           const spoken = lang === 'hi' ? data.speech_hi : data.speech_en;
-          speak(spoken);
+          speak(spoken, { isConfirmation: true });
           const distValid = data.gps_available !== false && data.distance_meters != null && Number(data.distance_meters) >= 0;
           const distLabel = distValid
             ? formatDist(Number(data.distance_meters), lang)
@@ -1672,10 +1672,18 @@
           setPunchMode(pType === 'IN' ? 'OUT' : 'IN');
         } else {
           const spoken = lang === 'hi' ? data.speech_hi : data.speech_en;
-          speak(spoken);
+          speak(spoken, { isConfirmation: true });
           let geoMeta = '';
           if (data.error === 'INVALID_PIN') {
             geoMeta = lang === 'hi' ? 'पिन सत्यापन विफल' : 'PIN verification failed';
+            setVoiceStatus(
+              'pin-voice-status',
+              'error',
+              lang === 'hi'
+                ? 'गलत पिन दर्ज हुआ — कृपया दोबारा बोलें या आँख बटन से अंक जांचें।'
+                : 'Incorrect PIN — please speak again or tap the eye icon to check digits.'
+            );
+            if (pinInp) pinInp.focus();
           } else if (data.error === 'GPS_REQUIRED' || data.error === 'INVALID_COORDINATES') {
             geoMeta = lang === 'hi' ? 'सही जीपीएस लोकेशन आवश्यक है' : 'Valid live GPS required';
           } else if (data.distance_meters != null && data.max_radius != null) {
@@ -1698,7 +1706,11 @@
           );
         }
       } catch (e) {
-        showResultModal(false, lang === 'hi' ? 'सर्वर से संपर्क नहीं' : 'Connection error', e.message, 'Offline', 'OFFLINE');
+        const errMsg = lang === 'hi'
+          ? 'सर्वर से संपर्क नहीं हो पा रहा है। कृपया इंटरनेट जांचकर पुनः प्रयास करें।'
+          : 'Could not reach server. Please check internet connection and try again.';
+        speak(errMsg, { isConfirmation: true });
+        showResultModal(false, lang === 'hi' ? 'सर्वर से संपर्क नहीं' : 'Connection error', errMsg, 'Offline', 'OFFLINE');
       }
     }
 
@@ -1727,493 +1739,80 @@
       document.getElementById('result-modal').classList.add('hidden');
     }
 
-    function speak(text) {
+    function pickPreferredVoice(targetLang) {
+      try {
+        const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+        if (!voices || !voices.length) return null;
+        const exact = voices.find(v => String(v.lang || '').toLowerCase() === targetLang.toLowerCase());
+        if (exact) return exact;
+        const prefix = targetLang.slice(0, 2).toLowerCase();
+        return voices.find(v => String(v.lang || '').toLowerCase().startsWith(prefix)) || null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function speak(text, opts) {
       if (!text) return;
-      lastSpokenMessage = text;
+      if (opts && opts.isConfirmation) {
+        lastConfirmationMessage = text;
+      }
       if (!('speechSynthesis' in window)) return;
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = lang === 'hi' ? 'hi-IN' : 'en-US';
-      u.rate = 0.95;
-      window.speechSynthesis.speak(u);
+      const token = ++speakSeq;
+      if (speakFlushTimer) {
+        clearTimeout(speakFlushTimer);
+        speakFlushTimer = null;
+      }
+      const startSpeak = () => {
+        if (token !== speakSeq) return;
+        try {
+          if (window.speechSynthesis.paused) {
+            window.speechSynthesis.resume();
+          }
+          const u = new SpeechSynthesisUtterance(text);
+          const targetLang = lang === 'hi' ? 'hi-IN' : 'en-IN';
+          u.lang = targetLang;
+          const chosenVoice = pickPreferredVoice(targetLang);
+          if (chosenVoice) u.voice = chosenVoice;
+          u.rate = 0.95;
+          window.speechSynthesis.speak(u);
+        } catch (e) {}
+      };
+      try {
+        const wasBusy = Boolean(window.speechSynthesis.speaking || window.speechSynthesis.pending);
+        window.speechSynthesis.cancel();
+        const delayMs = Math.max(opts && opts.delayMs ? Number(opts.delayMs) : 0, wasBusy ? 45 : 0);
+        if (delayMs > 0) {
+          speakFlushTimer = setTimeout(startSpeak, delayMs);
+        } else {
+          startSpeak();
+        }
+      } catch (e) {}
     }
 
     function replayLastSpeech() {
-      if (lastSpokenMessage) {
-        speak(lastSpokenMessage);
+      stopSpeechCapture(true);
+      const modal = document.getElementById('result-modal');
+      const modalMsgEl = document.getElementById('modal-msg');
+      const modalVisible = modal && !modal.classList.contains('hidden');
+      const modalText = modalVisible && modalMsgEl ? modalMsgEl.textContent.trim() : '';
+      if (modalText) {
+        speak(modalText, { isConfirmation: true });
+      } else if (lastConfirmationMessage) {
+        speak(lastConfirmationMessage);
       } else {
         speakGuide();
       }
     }
 
     function speakGuide() {
+      stopSpeechCapture(true);
       speak(lang === 'hi'
-        ? 'अपना नाम चुनें। पिन होने पर पिन डालें। आगमन या छुट्टी चुनकर नीचे बड़ा बटन दबाएं।'
-        : 'Select your name, enter your PIN if required, choose Punch In or Punch Out, then tap the large punch button.');
+        ? 'अपना नाम बोलकर खोजें या सूची से चुनें। पिन होने पर पिन बोलें या टाइप करें। आगमन या छुट्टी चुनकर नीचे बड़ा बटन दबाएं।'
+        : 'Speak your name or tap it from the list. If required, speak or type your PIN, choose Punch In or Punch Out, then tap the large punch button.');
     }
 
-    // =========================================================================
-    // Bilingual Voice Lookup (Name / ID) & Voice PIN Engine
-    // =========================================================================
-
-    const DEV_VOWELS = {
-      'अ': 'a', 'आ': 'aa', 'इ': 'i', 'ई': 'i', 'उ': 'u', 'ऊ': 'u',
-      'ऋ': 'ri', 'ए': 'e', 'ऐ': 'ai', 'ओ': 'o', 'औ': 'au', 'ऑ': 'o', 'ऍ': 'e'
-    };
-    const DEV_MATRAS = {
-      'ा': 'a', 'ि': 'i', 'ी': 'i', 'ु': 'u', 'ू': 'u',
-      'ृ': 'ri', 'े': 'e', 'ै': 'ai', 'ो': 'o', 'ौ': 'au', 'ॉ': 'o', 'ॅ': 'e'
-    };
-    const DEV_CONSONANTS = {
-      'क': 'k', 'ख': 'kh', 'ग': 'g', 'घ': 'gh', 'ङ': 'n',
-      'च': 'ch', 'छ': 'chh', 'ज': 'j', 'झ': 'jh', 'ञ': 'n',
-      'ट': 't', 'ठ': 'th', 'ड': 'd', 'ढ': 'dh', 'ण': 'n',
-      'त': 't', 'थ': 'th', 'द': 'd', 'ध': 'dh', 'न': 'n',
-      'प': 'p', 'फ': 'ph', 'ब': 'b', 'भ': 'bh', 'म': 'm',
-      'य': 'y', 'र': 'r', 'ल': 'l', 'व': 'v', 'श': 'sh',
-      'ष': 'sh', 'स': 's', 'ह': 'h',
-      'क़': 'k', 'ख़': 'kh', 'ग़': 'g', 'ज़': 'z', 'ड़': 'd', 'ढ़': 'dh', 'फ़': 'f', 'य़': 'y',
-      '\u0958': 'k', '\u0959': 'kh', '\u095A': 'g', '\u095B': 'z', '\u095C': 'd', '\u095D': 'dh', '\u095E': 'f', '\u095F': 'y',
-      'ळ': 'l', 'ऩ': 'n', 'ऱ': 'r'
-    };
-    const DEV_DIGITS = {
-      '०': '0', '१': '1', '२': '2', '३': '3', '४': '4',
-      '५': '5', '६': '6', '७': '7', '८': '8', '९': '9'
-    };
-
-    function replaceDevanagariDigits(str) {
-      return String(str || '').replace(/[०-९]/g, ch => DEV_DIGITS[ch] || ch);
-    }
-
-    function devanagariToLatin(input) {
-      const text = replaceDevanagariDigits(input)
-        .replace(/सी\s*एन\s*सी/g, ' cnc ')
-        .replace(/c\s*(?:and|&|n)\s*c/gi, ' cnc ');
-      let out = '';
-      let wordBuf = '';
-      let pendingSchwa = false;
-
-      const flushWord = () => {
-        if (pendingSchwa && wordBuf.length > 1) {
-          pendingSchwa = false;
-        } else if (pendingSchwa) {
-          wordBuf += 'a';
-          pendingSchwa = false;
-        }
-        out += wordBuf;
-        wordBuf = '';
-      };
-
-      const chars = Array.from(text);
-      for (let i = 0; i < chars.length; i++) {
-        const ch = chars[i];
-        const next = chars[i + 1] || '';
-        const pair = ch + next;
-        const tri = pair + (chars[i + 2] || '');
-
-        if (tri === 'ज्ञ') {
-          if (pendingSchwa) { wordBuf += 'a'; pendingSchwa = false; }
-          wordBuf += 'gy';
-          pendingSchwa = true;
-          i += 2;
-          continue;
-        }
-        if (pair === 'क्ष' || pair === 'ज्ञ') {
-          if (pendingSchwa) { wordBuf += 'a'; pendingSchwa = false; }
-          wordBuf += pair === 'क्ष' ? 'ksh' : 'gy';
-          pendingSchwa = true;
-          i++;
-          continue;
-        }
-
-        if (DEV_CONSONANTS[pair]) {
-          if (pendingSchwa) { wordBuf += 'a'; pendingSchwa = false; }
-          wordBuf += DEV_CONSONANTS[pair];
-          pendingSchwa = true;
-          i++;
-          continue;
-        }
-        if (DEV_CONSONANTS[ch]) {
-          if (pendingSchwa) { wordBuf += 'a'; pendingSchwa = false; }
-          wordBuf += DEV_CONSONANTS[ch];
-          pendingSchwa = true;
-          continue;
-        }
-        if (ch === '्') {
-          pendingSchwa = false;
-          continue;
-        }
-        if (DEV_MATRAS[ch] !== undefined) {
-          pendingSchwa = false;
-          wordBuf += DEV_MATRAS[ch];
-          continue;
-        }
-        if (DEV_VOWELS[ch] !== undefined) {
-          if (pendingSchwa) { wordBuf += 'a'; pendingSchwa = false; }
-          wordBuf += DEV_VOWELS[ch];
-          continue;
-        }
-        if (ch === 'ं' || ch === 'ँ') {
-          if (pendingSchwa) { wordBuf += 'a'; pendingSchwa = false; }
-          wordBuf += 'n';
-          continue;
-        }
-        if (ch === 'ः') {
-          if (pendingSchwa) { wordBuf += 'a'; pendingSchwa = false; }
-          wordBuf += 'h';
-          continue;
-        }
-        if (ch === '़') {
-          continue;
-        }
-
-        if (/[\s.,!?;:\-/'"()]+/.test(ch)) {
-          flushWord();
-          out += ch;
-        } else {
-          if (pendingSchwa) { wordBuf += 'a'; pendingSchwa = false; }
-          wordBuf += ch;
-        }
-      }
-      flushWord();
-      return out.replace(/\s+/g, ' ').trim();
-    }
-
-    function normalizeSearchText(str) {
-      return replaceDevanagariDigits(String(str || '').toLowerCase())
-        .replace(/c\s*(?:and|&|n)\s*c/g, ' cnc ')
-        .replace(/सी\s*एन\s*सी/g, ' cnc ')
-        .replace(/[.,!?;:'"()[\]{}]+/g, ' ')
-        .replace(/[-_/]+/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim();
-    }
-
-    function phoneticSkeleton(latinWord) {
-      let s = String(latinWord || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-      if (!s) return '';
-      if (/^\d+$/.test(s)) return s;
-      const leadVowel = /^[aeiouy]/.test(s) ? s[0] : '';
-      s = s
-        .replace(/ph/g, 'f')
-        .replace(/bh/g, 'b')
-        .replace(/gh/g, 'g')
-        .replace(/jh/g, 'j')
-        .replace(/kh/g, 'k')
-        .replace(/th/g, 't')
-        .replace(/dh/g, 'd')
-        .replace(/sh/g, 's')
-        .replace(/chh/g, 'ch')
-        .replace(/q/g, 'k')
-        .replace(/w/g, 'v')
-        .replace(/z/g, 'j')
-        .replace(/c(?=[eiy])/g, 's')
-        .replace(/c(?!h)/g, 'k')
-        .replace(/([a-z])\1+/g, '$1');
-      const consonants = s.replace(/[aeiouy]/g, '');
-      if (!consonants) return s;
-      return leadVowel ? (leadVowel + consonants) : consonants;
-    }
-
-    function editDistance(a, b) {
-      const m = a.length;
-      const n = b.length;
-      if (m === 0) return n;
-      if (n === 0) return m;
-      const prev = new Array(n + 1);
-      const curr = new Array(n + 1);
-      for (let j = 0; j <= n; j++) prev[j] = j;
-      for (let i = 1; i <= m; i++) {
-        curr[0] = i;
-        for (let j = 1; j <= n; j++) {
-          const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-          curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
-        }
-        for (let j = 0; j <= n; j++) prev[j] = curr[j];
-      }
-      return prev[n];
-    }
-
-    const EN_BASE_NUMS = {
-      zero: 0, oh: 0, o: 0,
-      one: 1, two: 2, three: 3, four: 4, five: 5,
-      six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
-      eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15,
-      sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19,
-      twenty: 20, thirty: 30, forty: 40, fourty: 40, fifty: 50,
-      sixty: 60, seventy: 70, eighty: 80, ninety: 90
-    };
-    const EN_HOMOPHONE_NUMS = {
-      won: 1, to: 2, too: 2, tree: 3, for: 4, fore: 4, ate: 8, niner: 9,
-      ek: 1, chaar: 4, paanch: 5, panch: 5, chhe: 6, chhah: 6, saat: 7, aath: 8, nau: 9
-    };
-    const HI_NUM_WORDS = {
-      'शून्य': 0, 'सिफर': 0, 'जीरो': 0, 'ज़ीरो': 0,
-      'एक': 1, 'दो': 2, 'तीन': 3, 'चार': 4, 'पांच': 5, 'पाँच': 5,
-      'छह': 6, 'छः': 6, 'छे': 6, 'छै': 6, 'सात': 7, 'आठ': 8, 'नौ': 9,
-      'दस': 10, 'ग्यारह': 11, 'बारह': 12, 'तेरह': 13, 'चौदह': 14, 'पंद्रह': 15, 'पन्द्रह': 15,
-      'सोलह': 16, 'सत्रह': 17, 'अठारह': 18, 'उन्नीस': 19, 'बीस': 20,
-      'इक्कीस': 21, 'बाईस': 22, 'तेईस': 23, 'चौबीस': 24, 'पच्चीस': 25, 'छब्बीस': 26, 'सत्ताईस': 27, 'अट्ठाईस': 28, 'उनतीस': 29, 'तीस': 30,
-      'इकतीस': 31, 'बत्तीस': 32, 'तैंतीस': 33, 'चौंतीस': 34, 'पैंतीस': 35, 'छत्तीस': 36, 'सैंतीस': 37, 'अड़तीस': 38, 'उनतालीस': 39, 'चालीस': 40,
-      'इकतालीस': 41, 'बयालीस': 42, 'तैंतालीस': 43, 'चवालीस': 44, 'पैंतालीस': 45, 'छियालीस': 46, 'सैंतालीस': 47, 'अड़तालीस': 48, 'उनचास': 49, 'पचास': 50,
-      'इक्यावन': 51, 'बावन': 52, 'तिरपन': 53, 'चौवन': 54, 'पचपन': 55, 'छप्पन': 56, 'सत्तावन': 57, 'अट्ठावन': 58, 'उनसठ': 59, 'साठ': 60,
-      'इकसठ': 61, 'बासठ': 62, 'तिरसठ': 63, 'चौंसठ': 64, 'पैंसठ': 65, 'छियासठ': 66, 'सड़सठ': 67, 'अड़सठ': 68, 'उनहत्तर': 69, 'सत्तर': 70,
-      'इकहत्तर': 71, 'बहत्तर': 72, 'तिहत्तर': 73, 'चौहत्तर': 74, 'पचहत्तर': 75, 'छिहत्तर': 76, 'सतहत्तर': 77, 'अठहत्तर': 78, 'उनासी': 79, 'अस्सी': 80,
-      'इक्यासी': 81, 'बयासी': 82, 'तिरासी': 83, 'चौरासी': 84, 'पचासी': 85, 'छियासी': 86, 'सत्तासी': 87, 'अठासी': 88, 'नवासी': 89, 'नब्बे': 90,
-      'इक्यानवे': 91, 'बानवे': 92, 'तिरानवे': 93, 'चौरानवे': 94, 'पचानवे': 95, 'छियानवे': 96, 'सत्तानवे': 97, 'अट्ठानवे': 98, 'निन्यानवे': 99
-    };
-    const VOICE_STOP_WORDS = new Set([
-      'id', 'no', 'number', 'name', 'is', 'my', 'find', 'search', 'select', 'worker', 'employee', 'pin', 'code', 'enter', 'the', 'please', 'ji',
-      'आईडी', 'नंबर', 'नाम', 'मेरा', 'है', 'खोजें', 'चुनें', 'का', 'की', 'को', 'पिन', 'कोड', 'डालें', 'कृपया', 'जी'
-    ]);
-
-    function extractNumericCandidates(rawText, allowHomophones) {
-      const cleaned = normalizeSearchText(rawText);
-      if (!cleaned) return '';
-      const tokens = cleaned.split(' ').filter(Boolean);
-      const pieces = [];
-      let i = 0;
-
-      const lookupSingleVal = (tok) => {
-        if (/^\d+$/.test(tok)) return tok;
-        if (HI_NUM_WORDS[tok] !== undefined) return String(HI_NUM_WORDS[tok]);
-        if (EN_BASE_NUMS[tok] !== undefined) return String(EN_BASE_NUMS[tok]);
-        if (allowHomophones && EN_HOMOPHONE_NUMS[tok] !== undefined) return String(EN_HOMOPHONE_NUMS[tok]);
-        return null;
-      };
-
-      const readUpTo99 = (idx) => {
-        if (idx >= tokens.length) return null;
-        const t = tokens[idx];
-        const v = lookupSingleVal(t);
-        if (v === null) return null;
-        const n = Number(v);
-        if (n >= 100) return null;
-        if (EN_BASE_NUMS[t] !== undefined && n >= 20 && n <= 90 && n % 10 === 0 && idx + 1 < tokens.length) {
-          const nextV = lookupSingleVal(tokens[idx + 1]);
-          if (nextV !== null && Number(nextV) >= 1 && Number(nextV) <= 9) {
-            return { value: n + Number(nextV), text: String(n + Number(nextV)), consumed: 2 };
-          }
-        }
-        return { value: n, text: v, consumed: 1 };
-      };
-
-      while (i < tokens.length) {
-        const tok = tokens[i];
-        if (tok === 'double' || tok === 'triple' || tok === 'डबल' || tok === 'ट्रिपल') {
-          const repeat = (tok === 'triple' || tok === 'ट्रिपल') ? 3 : 2;
-          const nextTok = tokens[i + 1];
-          const nextVal = nextTok ? lookupSingleVal(nextTok) : null;
-          if (nextVal !== null && nextVal.length === 1) {
-            pieces.push(nextVal.repeat(repeat));
-            i += 2;
-            continue;
-          }
-        }
-
-        const val = lookupSingleVal(tok);
-        if (val !== null) {
-          const num = Number(val);
-          const nextTok = tokens[i + 1];
-          if ((nextTok === 'hundred' || nextTok === 'सौ') && num >= 1 && num <= 99) {
-            const tailStart = (tokens[i + 2] === 'and' || tokens[i + 2] === 'और') ? i + 3 : i + 2;
-            const tail = readUpTo99(tailStart);
-            if (tail !== null) {
-              pieces.push(String(num * 100 + tail.value));
-              i = tailStart + tail.consumed;
-              continue;
-            }
-            pieces.push(String(num * 100));
-            i += 2;
-            continue;
-          }
-          const compound = readUpTo99(i);
-          if (compound !== null && compound.consumed > 1) {
-            pieces.push(compound.text);
-            i += compound.consumed;
-            continue;
-          }
-          pieces.push(val);
-        }
-        i++;
-      }
-      return pieces.join('');
-    }
-
-    function parseSpokenPin(transcripts, maxLen = 6) {
-      const list = Array.isArray(transcripts) ? transcripts : [transcripts];
-      let best = { digits: '', score: -1, bestTranscript: '' };
-
-      for (const rawItem of list) {
-        const raw = String(rawItem || '').trim();
-        if (!raw) continue;
-        const normalized = replaceDevanagariDigits(raw)
-          .replace(/^(?:my\s+pin\s+(?:is|number\s+is)?|enter\s+pin|pin\s+(?:is|number|code)?|set\s+(?:my\s+)?pin\s+to|मेरा\s+पिन(?:\s+नंबर)?|पिन(?:\s+नंबर)?)\s+/i, '')
-          .trim();
-
-        const rawDigitsOnly = normalized.replace(/\D+/g, '');
-        const strictParsed = extractNumericCandidates(normalized, false);
-        const looseParsed = extractNumericCandidates(normalized, true);
-
-        const candidates = [];
-        if (rawDigitsOnly) {
-          candidates.push({ digits: rawDigitsOnly, bonus: 15 });
-        }
-        if (strictParsed && strictParsed !== rawDigitsOnly) {
-          candidates.push({ digits: strictParsed, bonus: 10 });
-        }
-        if (looseParsed && looseParsed !== strictParsed && looseParsed !== rawDigitsOnly) {
-          candidates.push({ digits: looseParsed, bonus: 0 });
-        }
-
-        for (const cand of candidates) {
-          const d = cand.digits.slice(0, maxLen);
-          if (!d) continue;
-          let score = cand.bonus;
-          if (d.length === 4) score += 50;
-          else if (d.length >= 4 && d.length <= maxLen) score += 40;
-          else score += d.length * 5;
-          if (score > best.score) {
-            best = { digits: d, score, bestTranscript: raw };
-          }
-        }
-      }
-      return best;
-    }
-
-    function tokensMatchScore(qTok, wTok) {
-      if (!qTok || !wTok) return 0;
-      if (qTok === wTok) return 30;
-      if (qTok.length >= 2 && wTok.startsWith(qTok)) return 24;
-      if (wTok.length >= 3 && qTok.startsWith(wTok)) return 20;
-      const qSkel = phoneticSkeleton(qTok);
-      const wSkel = phoneticSkeleton(wTok);
-      if (qSkel && wSkel && qSkel.length >= 2 && wSkel.length >= 2) {
-        if (qSkel === wSkel) return 21;
-        if (Math.min(qSkel.length, wSkel.length) >= 3 && editDistance(qSkel, wSkel) <= 1) return 16;
-      }
-      if (Math.min(qTok.length, wTok.length) >= 4 && editDistance(qTok, wTok) <= 1) {
-        return 17;
-      }
-      return 0;
-    }
-
-    function scoreWorkerMatch(w, rawQuery) {
-      if (!w) return 0;
-      const qNorm = normalizeSearchText(rawQuery);
-      if (!qNorm) return 0;
-
-      const wId = String(w.worker_id || '').trim();
-      const wIdNorm = wId.toLowerCase();
-      const wNameNorm = normalizeSearchText(w.name);
-      const wHindiNorm = normalizeSearchText(w.hindi_name);
-      const wLatinFromHindi = normalizeSearchText(devanagariToLatin(w.hindi_name || ''));
-      const wLatinCombined = [wNameNorm, wHindiNorm, wLatinFromHindi].filter(Boolean);
-
-      const qLatin = normalizeSearchText(devanagariToLatin(qNorm));
-      const qDigits = extractNumericCandidates(qNorm, false) || qNorm.replace(/\D+/g, '');
-      const hasIdKeyword = /\b(id|no|number)\b|आईडी|नंबर/.test(qNorm);
-      const nonNumTokens = qNorm.split(' ').filter(t =>
-        t && !VOICE_STOP_WORDS.has(t) && !/^\d+$/.test(t) &&
-        EN_BASE_NUMS[t] === undefined && HI_NUM_WORDS[t] === undefined && t !== 'hundred' && t !== 'सौ' && t !== 'and' && t !== 'और'
-      );
-
-      // 1. Worker ID checks (exact match wins; prefix match for typing)
-      if (wIdNorm) {
-        const allowDigitIdMatch = qDigits && (qDigits.length >= 2 || hasIdKeyword || nonNumTokens.length === 0);
-        if (qNorm === wIdNorm || (allowDigitIdMatch && qDigits === wIdNorm)) return 100;
-        if (qDigits && qDigits.length >= 2 && wIdNorm.startsWith(qDigits)) return 72;
-        if (qNorm.length >= 1 && !/\s/.test(qNorm) && wIdNorm.includes(qNorm)) return 64;
-      }
-
-      // 2. Exact full name match (English, Hindi, or transliterated)
-      for (const target of wLatinCombined) {
-        if (!target) continue;
-        if (qNorm === target || (qLatin && qLatin === target)) return 96;
-      }
-
-      // 3. Direct substring match on name / Hindi name / transliterated name
-      for (const target of wLatinCombined) {
-        if (!target) continue;
-        if (target.includes(qNorm) || (qLatin && qLatin.length >= 2 && target.includes(qLatin))) {
-          return target.startsWith(qNorm) || (qLatin && target.startsWith(qLatin)) ? 86 : 74;
-        }
-      }
-
-      // 4. Token-level & phonetic matching across English and Devanagari->Latin
-      const rawTokens = Array.from(new Set(
-        (qLatin ? qLatin.split(' ') : []).concat(qNorm.split(' '))
-      )).filter(t => t && !VOICE_STOP_WORDS.has(t));
-
-      // Prefer deduplicated meaningful Latin tokens when available
-      const qTokensLatin = (qLatin || qNorm).split(' ').filter(t => t && !VOICE_STOP_WORDS.has(t));
-      const qTokensRaw = qNorm.split(' ').filter(t => t && !VOICE_STOP_WORDS.has(t));
-      const qTokens = qTokensLatin.length ? qTokensLatin : (qTokensRaw.length ? qTokensRaw : rawTokens);
-      if (!qTokens.length) return 0;
-
-      const wTokens = Array.from(new Set(
-        wLatinCombined.join(' ').split(' ').filter(Boolean)
-      ));
-      if (!wTokens.length) return 0;
-
-      let matchedCount = 0;
-      let tokenQualitySum = 0;
-      for (const qt of qTokens) {
-        let bestTokScore = 0;
-        for (const wt of wTokens) {
-          const s = tokensMatchScore(qt, wt);
-          if (s > bestTokScore) bestTokScore = s;
-        }
-        if (bestTokScore > 0) {
-          matchedCount++;
-          tokenQualitySum += bestTokScore;
-        }
-      }
-
-      if (matchedCount === 0) return 0;
-      const avgTok = tokenQualitySum / qTokens.length;
-      if (matchedCount === qTokens.length) {
-        const coverageBonus = Math.round((matchedCount / wTokens.length) * 18);
-        return Math.min(94, Math.round(62 + (avgTok / 30) * 14 + coverageBonus));
-      }
-      return Math.round((matchedCount / qTokens.length) * (25 + avgTok * 0.7));
-    }
-
-    function cleanVoiceSearchQuery(rawText) {
-      const cleaned = normalizeSearchText(rawText);
-      if (!cleaned) return '';
-      const words = cleaned.split(' ').filter(t => t && !VOICE_STOP_WORDS.has(t));
-      return words.length ? words.join(' ') : cleaned;
-    }
-
-    function findBestWorkerMatches(workerList, transcripts) {
-      const list = Array.isArray(transcripts) ? transcripts : [transcripts];
-      let bestResult = { matches: [], bestTranscript: '', topScore: 0 };
-
-      for (const rawItem of list) {
-        const t = String(rawItem || '').trim();
-        if (!t) continue;
-        const scored = workerList
-          .map((w, idx) => ({ w, idx, score: scoreWorkerMatch(w, t) }))
-          .filter(x => x.score > 0)
-          .sort((a, b) => (b.score - a.score) || (a.idx - b.idx));
-
-        if (!scored.length) continue;
-        const topScore = scored[0].score;
-        const strongMatches = topScore >= 70
-          ? scored.filter(x => x.score >= 60)
-          : scored;
-
-        if (topScore > bestResult.topScore) {
-          bestResult = {
-            matches: strongMatches,
-            bestTranscript: t,
-            topScore
-          };
-        }
-      }
-      return bestResult;
-    }
+    // Voice matching, transliteration & PIN parsing live in /worker_voice.js (window.HaaziriVoice)
 
     function setVoiceStatus(statusId, state, message, resetLabel, resetHandler) {
       const box = document.getElementById(statusId);
@@ -2240,38 +1839,115 @@
       }
     }
 
-    let activeSpeechSession = null;
+    const SPEECH_MODES = {
+      name: { btnId: 'btn-voice-search', statusId: 'voice-search-status', spanId: 'txt-voice-search' },
+      pin: { btnId: 'btn-voice-pin', statusId: 'pin-voice-status', spanId: 'txt-voice-pin' }
+    };
 
-    function restoreVoiceButtonUI(mode, btnId) {
-      const btn = document.getElementById(btnId);
+    let activeSpeechSession = null;
+    let lastMicEndedAt = 0;
+    let preferWebSpeechSession = false;
+
+    function getSpeechModeConfig(mode) {
+      return SPEECH_MODES[mode === 'pin' ? 'pin' : 'name'];
+    }
+
+    function restoreVoiceButtonUI(mode) {
+      const cfg = getSpeechModeConfig(mode);
+      const btn = document.getElementById(cfg.btnId);
       if (!btn) return;
+      btn.disabled = false;
       btn.classList.remove('listening');
       btn.setAttribute('aria-pressed', 'false');
-      const spanId = mode === 'pin' ? 'txt-voice-pin' : 'txt-voice-search';
-      const span = document.getElementById(spanId);
-      if (span && W_COPY[lang] && W_COPY[lang][spanId]) {
-        span.textContent = W_COPY[lang][spanId];
+      const span = document.getElementById(cfg.spanId);
+      if (span && W_COPY[lang] && W_COPY[lang][cfg.spanId]) {
+        span.textContent = W_COPY[lang][cfg.spanId];
       }
+    }
+
+    function setVoiceButtonListening(mode, labelText) {
+      const cfg = getSpeechModeConfig(mode);
+      const btn = document.getElementById(cfg.btnId);
+      const span = document.getElementById(cfg.spanId);
+      if (btn) {
+        btn.disabled = false;
+        btn.classList.add('listening');
+        btn.setAttribute('aria-pressed', 'true');
+      }
+      if (span && labelText) {
+        span.textContent = labelText;
+      }
+    }
+
+    function finishSpeechSession(session) {
+      if (!session) return;
+      if (session.timeoutId) { clearTimeout(session.timeoutId); session.timeoutId = null; }
+      if (session.watchdogId) { clearTimeout(session.watchdogId); session.watchdogId = null; }
+      if (session.silenceTimer) { clearInterval(session.silenceTimer); session.silenceTimer = null; }
+      if (session.maxTimer) { clearTimeout(session.maxTimer); session.maxTimer = null; }
+      if (typeof session.teardown === 'function') {
+        try { session.teardown(); } catch (e) {}
+        session.teardown = null;
+      }
+      if (activeSpeechSession === session) {
+        restoreVoiceButtonUI(session.mode);
+        activeSpeechSession = null;
+        lastMicEndedAt = Date.now();
+      }
+    }
+
+    function speakAfterMic(text, opts) {
+      const elapsed = Date.now() - lastMicEndedAt;
+      const delayMs = elapsed < 120 ? (120 - elapsed) : 0;
+      speak(text, Object.assign({}, opts || {}, { delayMs }));
     }
 
     function stopSpeechCapture(cancel = false) {
       if (!activeSpeechSession) return;
       const session = activeSpeechSession;
-      if (cancel) session.cancelled = true;
-      if (session.timeoutId) {
-        clearTimeout(session.timeoutId);
-        session.timeoutId = null;
-      }
-      try {
-        if (cancel && typeof session.rec.abort === 'function') {
-          session.rec.abort();
-        } else if (typeof session.rec.stop === 'function') {
-          session.rec.stop();
-        }
-      } catch (e) {}
       if (cancel) {
-        restoreVoiceButtonUI(session.mode, session.btnId);
-        activeSpeechSession = null;
+        session.cancelled = true;
+        try {
+          if (session.kind === 'webspeech' && session.rec && typeof session.rec.abort === 'function') {
+            session.rec.abort();
+          } else if (session.kind === 'recorder' && session.rec && session.rec.state !== 'inactive') {
+            session.rec.stop();
+          }
+        } catch (e) {}
+        finishSpeechSession(session);
+        return;
+      }
+
+      if (session.kind === 'webspeech') {
+        try {
+          if (session.rec && typeof session.rec.stop === 'function') session.rec.stop();
+        } catch (e) {}
+        if (!session.watchdogId) {
+          session.watchdogId = setTimeout(() => {
+            if (activeSpeechSession !== session) return;
+            session.hadError = true;
+            try { if (session.rec && typeof session.rec.abort === 'function') session.rec.abort(); } catch (e) {}
+            finishSpeechSession(session);
+            const msg = mapSpeechErrorMessage('no-speech');
+            setVoiceStatus(session.cfg.statusId, 'warn', msg);
+          }, 1500);
+        }
+        return;
+      }
+
+      if (session.kind === 'recorder') {
+        if (session.silenceTimer) { clearInterval(session.silenceTimer); session.silenceTimer = null; }
+        if (session.maxTimer) { clearTimeout(session.maxTimer); session.maxTimer = null; }
+        if (session.rec && session.rec.state === 'recording') {
+          const btn = document.getElementById(session.cfg.btnId);
+          if (btn) btn.disabled = true;
+          setVoiceStatus(
+            session.cfg.statusId,
+            'listening',
+            lang === 'hi' ? 'आवाज़ समझ रहे हैं...' : 'Transcribing speech...'
+          );
+          try { session.rec.stop(); } catch (e) { finishSpeechSession(session); }
+        }
       }
     }
 
@@ -2293,12 +1969,20 @@
             : 'No speech detected — please tap mic and speak clearly.';
         case 'network':
           return hi
-            ? 'वॉइस सेवा उपलब्ध नहीं हो सकी (इंटरनेट या Chrome सेवा जांचें) — कृपया टाइप करें।'
-            : 'Voice recognition service unavailable (check connection / Chrome speech service) — please type instead.';
+            ? 'वॉइस सेवा उपलब्ध नहीं हो सकी (इंटरनेट या वॉइस सेवा जांचें) — कृपया टाइप करें।'
+            : 'Voice recognition service unavailable (check internet connection) — please type instead.';
         case 'language-not-supported':
           return hi
             ? 'इस डिवाइस पर चयनित भाषा वॉइस सपोर्ट नहीं करती — कृपया टाइप करें।'
             : 'Selected voice language is not supported on this device — please type instead.';
+        case 'rate-limited':
+          return hi
+            ? 'वॉइस सेवा अभी व्यस्त है — कृपया थोड़ी देर बाद प्रयास करें या टाइप करें।'
+            : 'Voice service is busy — please try again shortly or type instead.';
+        case 'busy-retry':
+          return hi
+            ? 'माइक रीसेट हो रहा है — कृपया एक बार फिर माइक बटन दबाएं।'
+            : 'Microphone is resetting — please tap the mic button once more.';
         default:
           return hi
             ? 'माइक्रोफ़ोन से आवाज़ पहचानने में समस्या आई — कृपया पुनः प्रयास करें या टाइप करें।'
@@ -2306,10 +1990,320 @@
       }
     }
 
-    function startSpeechCapture({ mode, btnId, statusId, listeningPrompt, onResult }) {
+    function hasWebSpeechSupport() {
+      return Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
+    }
+
+    function hasRecorderSupport() {
+      return Boolean(
+        navigator.mediaDevices &&
+        typeof navigator.mediaDevices.getUserMedia === 'function' &&
+        typeof window.MediaRecorder === 'function'
+      );
+    }
+
+    function pickRecorderMimeType() {
+      if (typeof window.MediaRecorder !== 'function' || typeof MediaRecorder.isTypeSupported !== 'function') {
+        return '';
+      }
+      const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+      return candidates.find(t => MediaRecorder.isTypeSupported(t)) || '';
+    }
+
+    function startWebSpeechCapture({ mode, cfg, listeningPrompt, onResult }) {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      let rec;
+      try {
+        rec = new SR();
+      } catch (err) {
+        const msg = mapSpeechErrorMessage('service-not-allowed');
+        setVoiceStatus(cfg.statusId, 'error', msg);
+        return;
+      }
+
+      rec.lang = lang === 'hi' ? 'hi-IN' : 'en-IN';
+      rec.interimResults = false;
+      rec.continuous = false;
+      rec.maxAlternatives = 5;
+
+      const session = {
+        kind: 'webspeech',
+        mode,
+        cfg,
+        rec,
+        cancelled: false,
+        gotResult: false,
+        hadError: false,
+        timeoutId: null,
+        watchdogId: null
+      };
+      activeSpeechSession = session;
+
+      rec.onresult = (ev) => {
+        if (session.cancelled) return;
+        session.gotResult = true;
+        const firstResult = ev && ev.results && ev.results[0];
+        const transcripts = [];
+        if (firstResult) {
+          for (let i = 0; i < firstResult.length; i++) {
+            const t = firstResult[i] && firstResult[i].transcript ? String(firstResult[i].transcript).trim() : '';
+            if (t && !transcripts.includes(t)) transcripts.push(t);
+          }
+        }
+        try { if (typeof rec.stop === 'function') rec.stop(); } catch (e) {}
+        finishSpeechSession(session);
+        if (!transcripts.length) {
+          setVoiceStatus(cfg.statusId, 'warn', mapSpeechErrorMessage('no-speech'));
+          return;
+        }
+        try {
+          onResult(transcripts);
+        } catch (err) {
+          console.error('Voice result handling error:', err);
+          setVoiceStatus(cfg.statusId, 'error', mapSpeechErrorMessage('unknown'));
+        }
+      };
+
+      rec.onerror = (ev) => {
+        session.hadError = true;
+        const code = ev && ev.error ? ev.error : 'unknown';
+        if (session.cancelled && code === 'aborted') {
+          finishSpeechSession(session);
+          return;
+        }
+        finishSpeechSession(session);
+        if (voiceSttEnabled && hasRecorderSupport() && (code === 'network' || code === 'service-not-allowed' || code === 'language-not-supported')) {
+          preferWebSpeechSession = false;
+        }
+        const msg = mapSpeechErrorMessage(code);
+        setVoiceStatus(cfg.statusId, 'error', msg);
+        if (code !== 'aborted') {
+          speakAfterMic(msg);
+        }
+      };
+
+      rec.onend = () => {
+        const unfinished = !session.cancelled && !session.gotResult && !session.hadError;
+        finishSpeechSession(session);
+        if (unfinished) {
+          setVoiceStatus(cfg.statusId, 'warn', mapSpeechErrorMessage('no-speech'));
+        }
+      };
+
+      setVoiceButtonListening(mode, lang === 'hi' ? 'सुन रहे हैं... (रोकें)' : 'Listening... (Stop)');
+      setVoiceStatus(cfg.statusId, 'listening', listeningPrompt);
+
+      session.timeoutId = setTimeout(() => {
+        if (activeSpeechSession === session && !session.gotResult) {
+          stopSpeechCapture(false);
+        }
+      }, 12000);
+
+      try {
+        rec.start();
+      } catch (err) {
+        session.hadError = true;
+        finishSpeechSession(session);
+        const name = err && err.name ? err.name : '';
+        const errKey = name === 'NotAllowedError'
+          ? 'not-allowed'
+          : ((name === 'InvalidStateError' || name === 'AbortError') ? 'busy-retry' : 'service-not-allowed');
+        const msg = mapSpeechErrorMessage(errKey);
+        setVoiceStatus(cfg.statusId, 'error', msg);
+        speakAfterMic(msg);
+      }
+    }
+
+    async function startApiRecorderCapture({ mode, cfg, listeningPrompt, onResult }) {
+      const session = {
+        kind: 'recorder',
+        mode,
+        cfg,
+        rec: null,
+        startedAt: Date.now(),
+        cancelled: false,
+        speechHeard: false,
+        silenceTimer: null,
+        maxTimer: null,
+        teardown: null
+      };
+      activeSpeechSession = session;
+      setVoiceButtonListening(mode, lang === 'hi' ? 'सुन रहे हैं... (भेजें)' : 'Listening... (Done)');
+      setVoiceStatus(cfg.statusId, 'listening', listeningPrompt);
+
+      let stream = null;
+      let audioCtx = null;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+        });
+      } catch (err) {
+        finishSpeechSession(session);
+        const errName = err && err.name ? err.name : '';
+        const code = (errName === 'NotAllowedError' || errName === 'PermissionDeniedError')
+          ? 'not-allowed'
+          : ((errName === 'NotFoundError' || errName === 'NotReadableError') ? 'audio-capture' : 'service-not-allowed');
+        const msg = mapSpeechErrorMessage(code);
+        setVoiceStatus(cfg.statusId, 'error', msg);
+        speakAfterMic(msg);
+        return;
+      }
+
+      if (session.cancelled || activeSpeechSession !== session) {
+        stream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
+        return;
+      }
+
+      session.teardown = () => {
+        if (stream) {
+          stream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
+          stream = null;
+        }
+        if (audioCtx) {
+          try { audioCtx.close(); } catch (e) {}
+          audioCtx = null;
+        }
+      };
+
+      const mimeType = pickRecorderMimeType();
+      let rec;
+      try {
+        rec = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      } catch (err) {
+        finishSpeechSession(session);
+        if (hasWebSpeechSupport()) {
+          startWebSpeechCapture({ mode, cfg, listeningPrompt, onResult });
+          return;
+        }
+        setVoiceStatus(cfg.statusId, 'error', mapSpeechErrorMessage('audio-capture'));
+        return;
+      }
+      session.rec = rec;
+      session.startedAt = Date.now();
+      const chunks = [];
+
+      rec.ondataavailable = (ev) => {
+        if (ev && ev.data && ev.data.size > 0) chunks.push(ev.data);
+      };
+
+      rec.onstop = async () => {
+        if (session.cancelled) {
+          finishSpeechSession(session);
+          return;
+        }
+        const elapsedMs = Date.now() - session.startedAt;
+        const blobType = rec.mimeType || mimeType || 'audio/webm';
+        const blob = new Blob(chunks, { type: blobType });
+        if (typeof session.teardown === 'function') {
+          try { session.teardown(); } catch (e) {}
+          session.teardown = null;
+        }
+
+        if (blob.size < 400 || (!session.speechHeard && elapsedMs < 450)) {
+          finishSpeechSession(session);
+          const msg = mapSpeechErrorMessage('no-speech');
+          setVoiceStatus(cfg.statusId, 'warn', msg);
+          speakAfterMic(msg);
+          return;
+        }
+
+        const btn = document.getElementById(cfg.btnId);
+        if (btn) btn.disabled = true;
+        setVoiceStatus(cfg.statusId, 'listening', lang === 'hi' ? 'आवाज़ समझ रहे हैं...' : 'Understanding speech...');
+
+        try {
+          const ext = blobType.includes('mp4') ? 'm4a' : (blobType.includes('ogg') ? 'ogg' : 'webm');
+          const fd = new FormData();
+          fd.append('audio', blob, `voice.${ext}`);
+          fd.append('company_code', companyCode);
+          fd.append('mode', mode);
+          fd.append('lang', lang);
+
+          const res = await fetch('/api/worker/voice-transcribe', { method: 'POST', body: fd });
+          const data = await res.json().catch(() => ({}));
+          finishSpeechSession(session);
+
+          if (res.ok && data && data.success && data.transcript) {
+            const alts = [data.transcript].concat(Array.isArray(data.alternatives) ? data.alternatives : []).filter(Boolean);
+            onResult(alts);
+            return;
+          }
+
+          if (res.status === 429) {
+            if (hasWebSpeechSupport()) preferWebSpeechSession = true;
+            setVoiceStatus(cfg.statusId, 'warn', mapSpeechErrorMessage('rate-limited'));
+            return;
+          }
+          if (hasWebSpeechSupport()) {
+            preferWebSpeechSession = true;
+            const fallbackMsg = lang === 'hi'
+              ? 'ऑनलाइन वॉइस सेवा उपलब्ध नहीं हो सकी — कृपया माइक दोबारा दबाएं या टाइप करें।'
+              : 'Online voice service unavailable — tap mic again or type instead.';
+            setVoiceStatus(cfg.statusId, 'warn', fallbackMsg);
+            return;
+          }
+          setVoiceStatus(cfg.statusId, 'error', mapSpeechErrorMessage('network'));
+        } catch (err) {
+          finishSpeechSession(session);
+          if (hasWebSpeechSupport()) preferWebSpeechSession = true;
+          setVoiceStatus(cfg.statusId, 'error', mapSpeechErrorMessage('network'));
+        }
+      };
+
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) {
+          audioCtx = new AC();
+          const src = audioCtx.createMediaStreamSource(stream);
+          const analyser = audioCtx.createAnalyser();
+          analyser.fftSize = 1024;
+          src.connect(analyser);
+          const buf = new Uint8Array(analyser.fftSize);
+          let lastLoudAt = Date.now();
+
+          session.silenceTimer = setInterval(() => {
+            if (session.cancelled || activeSpeechSession !== session || rec.state !== 'recording') return;
+            analyser.getByteTimeDomainData(buf);
+            let sum = 0;
+            for (let i = 0; i < buf.length; i++) {
+              const v = (buf[i] - 128) / 128;
+              sum += v * v;
+            }
+            const rms = Math.sqrt(sum / buf.length);
+            const now = Date.now();
+            if (rms > 0.022) {
+              if (now - session.startedAt > 250) session.speechHeard = true;
+              lastLoudAt = now;
+            } else if (session.speechHeard && (now - lastLoudAt) >= 950) {
+              stopSpeechCapture(false);
+            }
+          }, 100);
+        }
+      } catch (e) {}
+
+      session.maxTimer = setTimeout(() => {
+        if (activeSpeechSession === session && rec.state === 'recording') {
+          stopSpeechCapture(false);
+        }
+      }, 6000);
+
+      try {
+        rec.start();
+      } catch (err) {
+        finishSpeechSession(session);
+        setVoiceStatus(cfg.statusId, 'error', mapSpeechErrorMessage('audio-capture'));
+      }
+    }
+
+    function startSpeechCapture({ mode, listeningPrompt, onResult }) {
+      const cfg = getSpeechModeConfig(mode);
       if (activeSpeechSession && activeSpeechSession.mode === mode) {
+        if (activeSpeechSession.kind === 'recorder' && (Date.now() - activeSpeechSession.startedAt) >= 450) {
+          stopSpeechCapture(false);
+          return;
+        }
         stopSpeechCapture(true);
-        setVoiceStatus(statusId, '', '');
+        setVoiceStatus(cfg.statusId, '', '');
         return;
       }
       if (activeSpeechSession) {
@@ -2324,161 +2318,65 @@
         const msg = lang === 'hi'
           ? 'माइक्रोफ़ोन के लिए HTTPS या localhost आवश्यक है। कृपया HTTPS लिंक से खोलें या टाइप करें।'
           : 'Microphone requires HTTPS or localhost. Open via HTTPS or type manually.';
-        setVoiceStatus(statusId, 'error', msg);
+        setVoiceStatus(cfg.statusId, 'error', msg);
         speak(msg);
         return;
       }
 
-      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) {
-        const msg = lang === 'hi'
-          ? 'इस ब्राउज़र में बोलकर लिखने की सुविधा उपलब्ध नहीं है — कृपया नाम/पिन टाइप करें या Chrome/Edge उपयोग करें।'
-          : 'Voice recognition is not supported in this browser — please type instead or use Chrome/Edge.';
-        setVoiceStatus(statusId, 'error', msg);
-        speak(msg);
+      const useApiRecorder = voiceSttEnabled && !preferWebSpeechSession && hasRecorderSupport();
+      if (useApiRecorder) {
+        startApiRecorderCapture({ mode, cfg, listeningPrompt, onResult });
         return;
       }
 
-      const btn = document.getElementById(btnId);
-      const spanId = mode === 'pin' ? 'txt-voice-pin' : 'txt-voice-search';
-      const span = document.getElementById(spanId);
-      let rec;
-      try {
-        rec = new SR();
-      } catch (err) {
-        const msg = mapSpeechErrorMessage('service-not-allowed');
-        setVoiceStatus(statusId, 'error', msg);
+      if (hasWebSpeechSupport()) {
+        startWebSpeechCapture({ mode, cfg, listeningPrompt, onResult });
         return;
       }
 
-      rec.lang = lang === 'hi' ? 'hi-IN' : 'en-IN';
-      rec.interimResults = false;
-      rec.continuous = false;
-      rec.maxAlternatives = 5;
-
-      const session = {
-        mode,
-        btnId,
-        statusId,
-        rec,
-        cancelled: false,
-        gotResult: false,
-        hadError: false,
-        timeoutId: null
-      };
-      activeSpeechSession = session;
-
-      const cleanup = () => {
-        if (session.timeoutId) {
-          clearTimeout(session.timeoutId);
-          session.timeoutId = null;
-        }
-        restoreVoiceButtonUI(mode, btnId);
-        if (activeSpeechSession === session) {
-          activeSpeechSession = null;
-        }
-      };
-
-      rec.onresult = (ev) => {
-        if (session.cancelled) return;
-        session.gotResult = true;
-        try {
-          const firstResult = ev && ev.results && ev.results[0];
-          const transcripts = [];
-          if (firstResult) {
-            for (let i = 0; i < firstResult.length; i++) {
-              const t = firstResult[i] && firstResult[i].transcript ? String(firstResult[i].transcript).trim() : '';
-              if (t && !transcripts.includes(t)) transcripts.push(t);
-            }
-          }
-          if (!transcripts.length) {
-            setVoiceStatus(statusId, 'warn', mapSpeechErrorMessage('no-speech'));
-            return;
-          }
-          onResult(transcripts);
-        } catch (err) {
-          console.error('Voice result handling error:', err);
-          setVoiceStatus(statusId, 'error', mapSpeechErrorMessage('unknown'));
-        }
-      };
-
-      rec.onerror = (ev) => {
-        session.hadError = true;
-        const code = ev && ev.error ? ev.error : 'unknown';
-        if (session.cancelled && code === 'aborted') {
-          cleanup();
-          return;
-        }
-        cleanup();
-        const msg = mapSpeechErrorMessage(code);
-        setVoiceStatus(statusId, 'error', msg);
-        if (code !== 'aborted') {
-          speak(msg);
-        }
-      };
-
-      rec.onend = () => {
-        const unfinished = !session.cancelled && !session.gotResult && !session.hadError;
-        cleanup();
-        if (unfinished) {
-          setVoiceStatus(statusId, 'warn', mapSpeechErrorMessage('no-speech'));
-        }
-      };
-
-      if (btn) {
-        btn.classList.add('listening');
-        btn.setAttribute('aria-pressed', 'true');
+      if (voiceSttEnabled && hasRecorderSupport()) {
+        startApiRecorderCapture({ mode, cfg, listeningPrompt, onResult });
+        return;
       }
-      if (span) {
-        span.textContent = lang === 'hi' ? 'सुन रहे हैं... (रोकें)' : 'Listening... (Stop)';
-      }
-      setVoiceStatus(statusId, 'listening', listeningPrompt);
 
-      session.timeoutId = setTimeout(() => {
-        if (activeSpeechSession === session && !session.gotResult) {
-          stopSpeechCapture(false);
-        }
-      }, 12000);
-
-      try {
-        rec.start();
-      } catch (err) {
-        session.hadError = true;
-        cleanup();
-        const msg = mapSpeechErrorMessage(err && err.name === 'NotAllowedError' ? 'not-allowed' : 'service-not-allowed');
-        setVoiceStatus(statusId, 'error', msg);
-        speak(msg);
-      }
+      const msg = lang === 'hi'
+        ? 'इस ब्राउज़र में बोलकर लिखने की सुविधा उपलब्ध नहीं है — कृपया नाम/पिन टाइप करें या Chrome/Edge उपयोग करें।'
+        : 'Voice recognition is not supported in this browser — please type instead or use Chrome/Edge.';
+      setVoiceStatus(cfg.statusId, 'error', msg);
+      speak(msg);
     }
 
     function applyVoiceLookupTranscripts(transcripts) {
       const list = Array.isArray(transcripts) ? transcripts : [transcripts];
-      const { matches, bestTranscript } = findBestWorkerMatches(workers, list);
+      const { matches, bestTranscript } = HaaziriVoice.findBestWorkerMatches(workers, list);
       const searchInp = document.getElementById('worker-search-input');
 
       if (!matches.length) {
+        if (selectedWorkerId) {
+          selectedWorkerId = '';
+          renderWorkers();
+          updatePinUI();
+          setPunchMode('IN');
+        }
         const heard = String(list[0] || '').trim();
         const msg = lang === 'hi'
           ? `सुना गया: "${heard}" — कोई कर्मचारी नहीं मिला। फिर बोलें या सूची से चुनें।`
           : `Heard: "${heard}" — no matching employee found. Speak again or tap your name.`;
         setVoiceStatus('voice-search-status', 'warn', msg);
-        speak(lang === 'hi' ? 'नाम नहीं मिला, कृपया फिर से बोलें या सूची से चुनें।' : 'Worker not found, please speak again or tap your name.');
+        speakAfterMic(lang === 'hi' ? 'नाम नहीं मिला, कृपया फिर से बोलें या सूची से चुनें।' : 'Worker not found, please speak again or tap your name.');
         return;
       }
 
-      const cleanQ = cleanVoiceSearchQuery(bestTranscript);
+      const cleanQ = HaaziriVoice.cleanVoiceSearchQuery(bestTranscript);
       if (searchInp) {
         searchInp.value = cleanQ || bestTranscript;
       }
       renderWorkers();
 
       const top = matches[0];
-      const second = matches[1];
-      const clearWinner = matches.length === 1 ||
-        top.score >= 100 ||
-        (top.score >= 82 && (!second || (top.score - second.score) >= 18));
-
+      const clearWinner = HaaziriVoice.isClearWinner(matches);
       const resetLabel = lang === 'hi' ? 'सभी दिखाएं' : 'Show all';
+
       if (clearWinner) {
         selectWorker(top.w.worker_id, { fromVoice: true });
         const displayName = lang === 'hi' ? (top.w.hindi_name || top.w.name) : top.w.name;
@@ -2492,8 +2390,8 @@
         const multiMsg = lang === 'hi'
           ? `${matches.length} मिलते-जुलते नाम मिले ("${cleanQ}") — नीचे अपना नाम चुनें`
           : `${matches.length} matching names found ("${cleanQ}") — tap your name below`;
-        setVoiceStatus('voice-search-status', 'listening', multiMsg, resetLabel, clearWorkerSearch);
-        speak(lang === 'hi'
+        setVoiceStatus('voice-search-status', 'ambiguous', multiMsg, resetLabel, clearWorkerSearch);
+        speakAfterMic(lang === 'hi'
           ? `${matches.length} नाम मिले हैं। कृपया सूची में से अपना नाम दबाएं।`
           : `${matches.length} matching names found. Please tap your name.`);
       }
@@ -2505,8 +2403,6 @@
         : 'Listening — speak your name or employee ID...';
       startSpeechCapture({
         mode: 'name',
-        btnId: 'btn-voice-search',
-        statusId: 'voice-search-status',
         listeningPrompt: prompt,
         onResult: applyVoiceLookupTranscripts
       });
@@ -2514,7 +2410,7 @@
 
     function applyVoicePinTranscripts(transcripts) {
       const list = Array.isArray(transcripts) ? transcripts : [transcripts];
-      const parsed = parseSpokenPin(list, 6);
+      const parsed = HaaziriVoice.parseSpokenPin(list, 6);
       const pinInp = document.getElementById('worker-pin-input');
 
       if (!parsed.digits) {
@@ -2523,7 +2419,19 @@
           ? `कोई अंक समझ नहीं आया ("${heard}") — कृपया अपना पिन नंबर अलग-अलग अंकों में बोलें (जैसे 1 2 3 4)।`
           : `No digits recognized ("${heard}") — speak your PIN digits clearly (e.g. 1 2 3 4).`;
         setVoiceStatus('pin-voice-status', 'warn', msg);
-        speak(lang === 'hi' ? 'पिन के अंक समझ नहीं आए, कृपया फिर से बोलें।' : 'Could not hear PIN digits. Please speak again.');
+        speakAfterMic(lang === 'hi' ? 'पिन के अंक समझ नहीं आए, कृपया फिर से बोलें।' : 'Could not hear PIN digits. Please speak again.');
+        return;
+      }
+
+      if (parsed.truncated) {
+        if (pinInp) pinInp.value = '';
+        const msg = lang === 'hi'
+          ? `${parsed.rawLength} अंक सुनाई दिए — कृपया केवल अपना 4-6 अंकों का पिन बोलें या टाइप करें।`
+          : `Heard ${parsed.rawLength} digits — please speak only your 4-6 digit PIN or type it.`;
+        setVoiceStatus('pin-voice-status', 'warn', msg);
+        speakAfterMic(lang === 'hi'
+          ? 'बहुत अधिक अंक सुनाई दिए। कृपया केवल अपना पिन बोलें।'
+          : 'Too many digits heard. Please speak only your PIN.');
         return;
       }
 
@@ -2536,17 +2444,17 @@
           ? `${parsed.digits.length} अंक दर्ज हुए — यदि पिन 4 अंकों का है तो पूरा पिन फिर बोलें या टाइप करें।`
           : `${parsed.digits.length} digit(s) entered — if your PIN is 4 digits, speak the full PIN again or type it.`;
         setVoiceStatus('pin-voice-status', 'warn', msg);
-        speak(lang === 'hi'
+        speakAfterMic(lang === 'hi'
           ? `केवल ${parsed.digits.length} अंक सुनाई दिए। कृपया पूरा पिन बोलें।`
           : `Only ${parsed.digits.length} digits heard. Please speak your full PIN.`);
         return;
       }
 
       const okMsg = lang === 'hi'
-        ? `✓ ${parsed.digits.length} अंकों का पिन दर्ज हो गया — अब नीचे पंच बटन दबाएं`
-        : `✓ ${parsed.digits.length}-digit PIN entered — tap the Punch button below`;
+        ? `✓ ${parsed.digits.length} अंकों का पिन दर्ज हो गया — आँख बटन से जांचें या नीचे पंच दबाएं`
+        : `✓ ${parsed.digits.length}-digit PIN entered — check with eye icon or tap Punch below`;
       setVoiceStatus('pin-voice-status', 'ok', okMsg);
-      speak(lang === 'hi'
+      speakAfterMic(lang === 'hi'
         ? 'पिन दर्ज हो गया है। अब हाज़िरी लगाने के लिए नीचे बड़ा बटन दबाएं।'
         : 'PIN entered. Tap the large punch button below to submit.');
     }
@@ -2559,25 +2467,10 @@
         : 'Listening — speak your 4-digit PIN (e.g. 1 2 3 4)...';
       startSpeechCapture({
         mode: 'pin',
-        btnId: 'btn-voice-pin',
-        statusId: 'pin-voice-status',
         listeningPrompt: prompt,
         onResult: applyVoicePinTranscripts
       });
     }
-
-    window.__haaziriVoice = {
-      devanagariToLatin,
-      phoneticSkeleton,
-      scoreWorkerMatch,
-      findBestWorkerMatches,
-      parseSpokenPin,
-      applyVoiceLookupTranscripts,
-      applyVoicePinTranscripts,
-      startVoiceLookup,
-      startVoicePin,
-      stopSpeechCapture
-    };
 
     const W_COPY = {
       hi: {
