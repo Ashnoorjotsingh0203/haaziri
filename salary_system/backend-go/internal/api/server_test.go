@@ -147,6 +147,13 @@ func TestEndToEndGoAPI(t *testing.T) {
 		t.Fatalf("GET /vendor/face-scanner.js failed: %d", rec.Code)
 	}
 
+	// Test suite must NOT be served or embedded under /vendor/
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/vendor/face-scanner.test.mjs", nil))
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("GET /vendor/face-scanner.test.mjs should return 404, got %d", rec.Code)
+	}
+
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/sw.js", nil))
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "haaziri-face-models-v1") {
@@ -241,6 +248,12 @@ func TestEmbeddedFSModeForVercel(t *testing.T) {
 				t.Fatalf("expected favicon link in %s", path)
 			}
 		}
+	}
+
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/vendor/face-scanner.test.mjs", nil))
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("embedded GET /vendor/face-scanner.test.mjs should return 404, got %d", rec.Code)
 	}
 }
 
@@ -1421,6 +1434,13 @@ func TestFaceEnrollmentAndIdentifyAPI(t *testing.T) {
 			b, _ := json.Marshal(map[string]any{"embedding": make([]float64, 128), "face_thumb": "data:image/jpeg;base64,/9j/4AAQ", "backup_pin": "1234"})
 			return b
 		}(),
+		func() []byte {
+			nullElemEmb := make([]*float64, 128)
+			one := 1.0
+			nullElemEmb[0] = &one
+			b, _ := json.Marshal(map[string]any{"embedding": nullElemEmb, "face_thumb": "data:image/jpeg;base64,/9j/4AAQ", "backup_pin": "1234"})
+			return b
+		}(),
 		[]byte(`{not-json`),
 	} {
 		rec = httptest.NewRecorder()
@@ -1486,14 +1506,19 @@ func TestFaceEnrollmentAndIdentifyAPI(t *testing.T) {
 	}
 
 	// 6. Identify-face invalid payloads / unknown workspace
+	nullElemIdentifyEmb := make([]*float64, 128)
+	oneVal := 1.0
+	nullElemIdentifyEmb[0] = &oneVal
+	nullElemIdentifyBody, _ := json.Marshal(map[string]any{"company_code": code, "embedding": nullElemIdentifyEmb})
 	for _, badIdentify := range []string{
 		`{"company_code":"","embedding":[1,0]}`,
 		fmt.Sprintf(`{"company_code":%q,"embedding":[0,0,0]}`, code),
+		string(nullElemIdentifyBody),
 		`{bad-json`,
 	} {
 		rec = httptest.NewRecorder()
 		h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/worker/identify-face", strings.NewReader(badIdentify)))
-		if rec.Code != http.StatusBadRequest {
+		if rec.Code != http.StatusBadRequest || (badIdentify == string(nullElemIdentifyBody) && !strings.Contains(rec.Body.String(), "INVALID_FACE_PAYLOAD")) {
 			t.Fatalf("expected 400 for bad identify payload %s, got %d: %s", badIdentify, rec.Code, rec.Body.String())
 		}
 	}

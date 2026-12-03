@@ -8,7 +8,7 @@ import { createRequire } from 'node:module';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
-const faceScanner = require('./face-scanner.js');
+const faceScanner = require('./static/vendor/face-scanner.js');
 
 const {
   HUMAN_CDN_BASE,
@@ -290,7 +290,7 @@ test('buildInitialScannerState and resetSharedPhoneState manage shared-phone mod
 });
 
 test('classic browser script evaluation attaches globalThis.HaaziriFace without CommonJS module', () => {
-  const code = fs.readFileSync(path.join(__dirname, 'face-scanner.js'), 'utf8');
+  const code = fs.readFileSync(path.join(__dirname, 'static', 'vendor', 'face-scanner.js'), 'utf8');
   const sandbox = {};
   sandbox.globalThis = sandbox;
   sandbox.window = sandbox;
@@ -404,7 +404,7 @@ test('validateEnrollmentDraft enforces captured embedding and backup PIN rules',
 });
 
 test('service worker preserves existing listeners and caches Human CDN GET requests only', async () => {
-  const swCode = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
+  const swCode = fs.readFileSync(path.join(__dirname, 'static', 'sw.js'), 'utf8');
   const listeners = {};
   const cacheStore = new Map();
   let networkCalls = 0;
@@ -496,10 +496,10 @@ test('service worker preserves existing listeners and caches Human CDN GET reque
 });
 
 function bootWorkerFaceHarness(options = {}) {
-  const html = fs.readFileSync(path.join(__dirname, '..', 'worker.html'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, 'static', 'worker.html'), 'utf8');
   assert.match(html, /<script src="vendor\/face-scanner\.js"><\/script>/);
   const script = html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>'));
-  const voiceApi = require(path.join(__dirname, '..', 'worker_voice.js'));
+  const voiceApi = require(path.join(__dirname, 'static', 'worker_voice.js'));
 
   const makeEl = (id) => {
     const classes = new Set();
@@ -640,7 +640,8 @@ function bootWorkerFaceHarness(options = {}) {
     console
   };
 
-  vm.runInNewContext(script, ctx, { filename: 'worker.html' });
+  const vmCtx = vm.createContext(ctx);
+  vm.runInContext(script, vmCtx, { filename: 'worker.html' });
 
   const realSetTimeout = globalThis.setTimeout;
   async function flushMicrotasks(rounds = 2) {
@@ -668,7 +669,8 @@ function bootWorkerFaceHarness(options = {}) {
   }
 
   return {
-    ctx,
+    ctx: vmCtx,
+    eval: (expr) => vm.runInContext(expr, vmCtx),
     els,
     spoken,
     swRegistrations,
@@ -1024,4 +1026,665 @@ test('worker.html fallback enforces backup PIN or blocks un-PINned face-enrolled
   // Clean up modal / countdown timers cleanly
   harness.ctx.closeResultModal();
   harness.ctx.stopFaceScanner();
+});
+
+test('worker.html applyCodeModal clears manual PIN & visibility, guards stale workspace fetch, and enforces JPEG thumb prefix', async () => {
+  let resolveSlowMan1 = null;
+  const harness = bootWorkerFaceHarness({
+    search: '?code=MAN-1',
+    fetch: async (url) => {
+      const sUrl = String(url);
+      if (sUrl.endsWith('/api/worker/workspace/MAN-1')) {
+        if (!resolveSlowMan1) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              workspace: {
+                company_id: 'MAN-1',
+                company_name: 'Manual Plant One',
+                enrolled_face_count: 0,
+                geofence: { enabled: false },
+                workers: [
+                  { worker_id: '101', name: 'Ramesh Kumar', hindi_name: 'रमेश कुमार', has_pin: true, has_face: false }
+                ]
+              }
+            })
+          };
+        }
+        return new Promise((resolve) => {
+          resolveSlowMan1 = () => resolve({
+            ok: true,
+            status: 200,
+            json: async () => ({
+              workspace: {
+                company_id: 'MAN-1',
+                company_name: 'Stale Plant One',
+                enrolled_face_count: 0,
+                geofence: { enabled: false },
+                workers: [{ worker_id: '101', name: 'Stale Worker', has_pin: true, has_face: false }]
+              }
+            })
+          });
+        });
+      }
+      if (sUrl.endsWith('/api/worker/workspace/MAN-2')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            workspace: {
+              company_id: 'MAN-2',
+              company_name: 'Manual Plant Two',
+              enrolled_face_count: 0,
+              geofence: { enabled: false },
+              workers: [
+                { worker_id: '101', name: 'Vikram Singh', hindi_name: 'विक्रम सिंह', has_pin: true, has_face: false }
+              ]
+            }
+          })
+        };
+      }
+      throw new Error('Unexpected URL: ' + sUrl);
+    }
+  });
+
+  await harness.flushMicrotasks(4);
+
+  // User types PIN and reveals it in manual workspace MAN-1
+  harness.els['worker-pin-input'].value = '4321';
+  harness.ctx.onPinInputChange();
+  harness.ctx.togglePinVisibility();
+  assert.equal(harness.els['worker-pin-input'].type, 'text');
+  assert.equal(harness.eval('scannerState.pinValue'), '4321');
+
+  // Switch workspace via code modal to MAN-2 -> PIN and pinValue must clear immediately
+  harness.ctx.openCodeModal();
+  harness.els['input-company-code'].value = 'MAN-2';
+  harness.ctx.applyCodeModal();
+  assert.equal(harness.els['worker-pin-input'].value, '');
+  assert.equal(harness.els['worker-pin-input'].type, 'password');
+  assert.equal(harness.eval('scannerState.pinValue'), '');
+
+  await harness.flushMicrotasks(4);
+  assert.equal(harness.els['comp-title-display'].textContent, 'Manual Plant Two');
+  assert.equal(harness.els['worker-pin-input'].value, '');
+
+  // Trigger a slow MAN-1 fetch, then immediately switch back to MAN-2 -> slow MAN-1 must not overwrite MAN-2
+  resolveSlowMan1 = () => {};
+  harness.ctx.openCodeModal();
+  harness.els['input-company-code'].value = 'MAN-1';
+  harness.ctx.applyCodeModal();
+  harness.ctx.openCodeModal();
+  harness.els['input-company-code'].value = 'MAN-2';
+  harness.ctx.applyCodeModal();
+  await harness.flushMicrotasks(4);
+  resolveSlowMan1();
+  await harness.flushMicrotasks(4);
+  assert.equal(harness.els['comp-title-display'].textContent, 'Manual Plant Two');
+
+  // Verify non-JPEG face_thumb falls back to initials instead of rendering <img>
+  harness.eval(`
+    scannerState.mode = 'face';
+    matchedWorkerMeta = {
+      worker_id: '101',
+      name: 'Vikram Singh',
+      hindi_name: 'विक्रम सिंह',
+      face_thumb: 'data:image/png;base64,notjpeg'
+    };
+    lastScannedThumb = '';
+  `);
+  harness.ctx.renderFaceMatchCard();
+  assert.equal(harness.els['match-thumb-box'].children.length, 0);
+  assert.equal(harness.els['match-thumb-box'].textContent, 'VS');
+
+  harness.ctx.stopFaceScanner();
+});
+
+function bootDashboardFaceHarness(options = {}) {
+  const html = fs.readFileSync(path.join(__dirname, 'static', 'dashboard.html'), 'utf8');
+  assert.match(html, /<script src="vendor\/face-scanner\.js"><\/script>/);
+  const script = html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>'));
+
+  const makeEl = (id) => {
+    const classes = new Set();
+    const attrs = {};
+    let value = '';
+    const el = {
+      id,
+      get value() { return value; },
+      set value(v) { value = v; },
+      type: 'text',
+      textContent: '',
+      innerHTML: '',
+      disabled: false,
+      checked: false,
+      required: false,
+      placeholder: '',
+      title: '',
+      href: '',
+      src: '',
+      alt: '',
+      files: [],
+      options: [],
+      srcObject: null,
+      readyState: id === 'fe-video' ? 2 : 0,
+      videoWidth: id === 'fe-video' ? 640 : 0,
+      videoHeight: id === 'fe-video' ? 480 : 0,
+      play: async () => {},
+      pause: () => {},
+      style: {},
+      children: [],
+      dataset: {},
+      className: '',
+      classList: {
+        add: (...c) => c.forEach(x => classes.add(x)),
+        remove: (...c) => c.forEach(x => classes.delete(x)),
+        toggle: (c, force) => {
+          const want = force === undefined ? !classes.has(c) : Boolean(force);
+          if (want) classes.add(c); else classes.delete(c);
+        },
+        contains: (c) => classes.has(c)
+      },
+      setAttribute: (k, v) => { attrs[k] = String(v); },
+      getAttribute: (k) => attrs[k] ?? null,
+      removeAttribute: (k) => { delete attrs[k]; },
+      appendChild: (ch) => { el.children.push(ch); return ch; },
+      addEventListener: () => {},
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      focus: () => {},
+      scrollIntoView: () => {},
+      contains: () => false
+    };
+    return el;
+  };
+
+  const els = {};
+  const getEl = (id) => (els[id] || (els[id] = makeEl(id)));
+
+  const fakeHuman = options.human || {
+    detect: async () => ({ face: [], gesture: [] })
+  };
+  const faceApi = {
+    ...faceScanner,
+    createHumanInstance: options.createHumanInstance || (async () => fakeHuman),
+    cropFaceThumbDataURL: options.cropFaceThumbDataURL || (() => 'data:image/jpeg;base64,/9j/localcrop')
+  };
+
+  class FakeImage {
+    constructor() {
+      this.naturalWidth = 640;
+      this.naturalHeight = 480;
+      this.width = 640;
+      this.height = 480;
+    }
+    set src(_v) {
+      queueMicrotask(() => {
+        if (options.failNextImageLoad && options.failNextImageLoad()) {
+          if (this.onerror) this.onerror(new Error('load failed'));
+        } else if (this.onload) {
+          this.onload();
+        }
+      });
+    }
+  }
+
+  class FakeHeaders {
+    constructor(init = {}) {
+      this.map = { ...(init || {}) };
+    }
+    set(k, v) { this.map[k] = String(v); }
+    get(k) { return this.map[k]; }
+  }
+
+  const fakeCanvas = () => ({
+    width: 0,
+    height: 0,
+    getContext: () => ({ drawImage: () => {} }),
+    toDataURL: () => 'data:image/jpeg;base64,/9j/canvasthumb'
+  });
+
+  const windowObj = {
+    location: { search: options.search || '', origin: 'http://localhost:8080' },
+    isSecureContext: true,
+    HaaziriFace: faceApi,
+    lucide: { createIcons: () => {} },
+    URL: {
+      createObjectURL: () => 'blob:fake',
+      revokeObjectURL: () => {}
+    },
+    addEventListener: () => {}
+  };
+  windowObj.window = windowObj;
+
+  const ctx = {
+    window: windowObj,
+    document: {
+      documentElement: { lang: 'en' },
+      visibilityState: 'visible',
+      getElementById: getEl,
+      createElement: (tag) => (tag === 'canvas' ? fakeCanvas() : makeEl('dyn-' + tag)),
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener: () => {}
+    },
+    navigator: {
+      mediaDevices: options.noCameraApi ? undefined : {
+        getUserMedia: options.getUserMedia || (async () => ({ getTracks: () => [{ stop: () => {} }] }))
+      },
+      serviceWorker: {
+        register: async () => ({}),
+        addEventListener: () => {}
+      }
+    },
+    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    sessionStorage: { getItem: () => null, setItem: () => {} },
+    Headers: FakeHeaders,
+    Image: FakeImage,
+    URL: windowObj.URL,
+    URLSearchParams,
+    fetch: options.fetch,
+    confirm: options.confirm || (() => true),
+    lucide: windowObj.lucide,
+    HaaziriFace: faceApi,
+    performance: { now: () => 1000 },
+    requestAnimationFrame: () => 0,
+    cancelAnimationFrame: () => {},
+    setInterval: () => 0,
+    clearInterval: () => {},
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+    console
+  };
+
+  const vmCtx = vm.createContext(ctx);
+  vm.runInContext(script, vmCtx, { filename: 'dashboard.html' });
+
+  const realSetTimeout = globalThis.setTimeout;
+  async function flushMicrotasks(rounds = 4) {
+    for (let i = 0; i < rounds; i++) {
+      await new Promise(r => realSetTimeout(r, 0));
+    }
+  }
+
+  return {
+    ctx: vmCtx,
+    eval: (expr) => vm.runInContext(expr, vmCtx),
+    els,
+    flushMicrotasks
+  };
+}
+
+test('dashboard.html clears stale draftEmbedding/draftThumb on invalid or rejected second photo upload and strips enum codes', async () => {
+  const emb128 = Array.from({ length: 128 }, (_, i) => (i === 0 ? 1 : 0));
+  let detectCalls = 0;
+  let saveCalls = 0;
+  let detectMode = 'valid';
+  let resolvePendingDetect = null;
+
+  const harness = bootDashboardFaceHarness({
+    human: {
+      detect: async () => {
+        detectCalls++;
+        if (detectMode === 'valid') {
+          return { face: [makeReadyFace(emb128)], gesture: [] };
+        }
+        if (detectMode === 'no_face') {
+          return { face: [], gesture: [] };
+        }
+        if (detectMode === 'multiple_faces') {
+          return {
+            face: [
+              makeReadyFace(emb128),
+              makeReadyFace(emb128, { box: [410, 100, 110, 130], boxScore: 0.72 })
+            ],
+            gesture: []
+          };
+        }
+        return new Promise((resolve) => {
+          resolvePendingDetect = resolve;
+        });
+      }
+    },
+    fetch: async (url, init) => {
+      const sUrl = String(url);
+      if (sUrl.includes('/api/auth/config')) {
+        return { ok: true, status: 200, json: async () => ({ auth_required: false }) };
+      }
+      if (sUrl.endsWith('/api/workspaces')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            workspaces: [{ company_id: 'FACE-1', company_name: 'Face Works' }]
+          })
+        };
+      }
+      if (sUrl.endsWith('/api/workspaces/FACE-1') && (!init || !init.method || init.method === 'GET')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            workspace: {
+              company_id: 'FACE-1',
+              company_name: 'Face Works',
+              company_subtext: 'Okhla',
+              rules: {},
+              salary_config: {},
+              shifts: [],
+              geofence: {},
+              live_punches: [],
+              workers: [
+                { worker_id: '101', name: 'Ramesh Kumar', hindi_name: 'रमेश कुमार', has_pin: true, has_face: false }
+              ]
+            }
+          })
+        };
+      }
+      if (sUrl.includes('/api/workspaces/FACE-1/notifications')) {
+        return { ok: true, status: 200, json: async () => ({ notifications: [], unread_count: 0 }) };
+      }
+      if (sUrl.includes('/api/calculate-batch')) {
+        return { ok: true, status: 200, json: async () => ({ employees: [] }) };
+      }
+      if (sUrl.includes('/face') && init && init.method === 'POST') {
+        saveCalls++;
+        return { ok: true, status: 200, json: async () => ({ worker: { worker_id: '101', has_face: true } }) };
+      }
+      throw new Error('Unexpected fetch: ' + sUrl);
+    }
+  });
+
+  await harness.flushMicrotasks(8);
+
+  harness.ctx.openFaceEnrollModal('101');
+  harness.ctx.switchFaceEnrollMode('upload');
+
+  // 1. Upload valid photo 1
+  detectMode = 'valid';
+  await harness.ctx.handleFacePhotoUpload({
+    target: { files: [{ name: 'good.jpg', type: 'image/jpeg' }], value: 'good.jpg' }
+  });
+  assert.equal(detectCalls, 1);
+  assert.equal(harness.eval('faceEnrollState.draftEmbedding.length'), 128);
+  assert.equal(harness.eval('faceEnrollState.draftThumb'), 'data:image/jpeg;base64,/9j/localcrop');
+  assert.equal(harness.eval('faceEnrollState.uploadState'), 'ready');
+
+  // 2. Upload invalid file.type second -> immediately clears draftEmbedding & draftThumb, cannot save Photo 1
+  await harness.ctx.handleFacePhotoUpload({
+    target: { files: [{ name: 'notes.txt', type: 'text/plain' }], value: 'notes.txt' }
+  });
+  assert.equal(harness.eval('faceEnrollState.draftEmbedding'), null);
+  assert.equal(harness.eval('faceEnrollState.draftThumb'), '');
+  assert.equal(harness.eval('faceEnrollState.uploadState'), 'error');
+  await harness.ctx.saveFaceEnrollment();
+  assert.equal(saveCalls, 0);
+  assert.equal(harness.els['fe-error-msg'].classList.contains('hidden'), false);
+
+  // 3. Re-upload valid photo 1, then upload rejected photo 2 (no_face) -> clears stale draft & strips enum code
+  detectMode = 'valid';
+  await harness.ctx.handleFacePhotoUpload({
+    target: { files: [{ name: 'good2.jpg', type: 'image/jpeg' }], value: 'good2.jpg' }
+  });
+  assert.equal(harness.eval('faceEnrollState.draftEmbedding.length'), 128);
+
+  detectMode = 'no_face';
+  await harness.ctx.handleFacePhotoUpload({
+    target: { files: [{ name: 'blank.jpg', type: 'image/jpeg' }], value: 'blank.jpg' }
+  });
+  assert.equal(harness.eval('faceEnrollState.draftEmbedding'), null);
+  assert.equal(harness.eval('faceEnrollState.draftThumb'), '');
+  assert.equal(harness.eval('faceEnrollState.uploadState'), 'error');
+  assert.doesNotMatch(harness.els['fe-error-msg'].textContent, /NO_FACE_FOUND/);
+  assert.doesNotMatch(harness.els['fe-upload-status'].textContent, /NO_FACE_FOUND/);
+
+  // Cannot save stale Photo 1
+  await harness.ctx.saveFaceEnrollment();
+  assert.equal(saveCalls, 0);
+
+  // 4. Multiple faces error also strips (MULTIPLE_FACES) enum code
+  detectMode = 'multiple_faces';
+  await harness.ctx.handleFacePhotoUpload({
+    target: { files: [{ name: 'group.jpg', type: 'image/jpeg' }], value: 'group.jpg' }
+  });
+  assert.doesNotMatch(harness.els['fe-error-msg'].textContent, /MULTIPLE_FACES/);
+  assert.doesNotMatch(harness.els['fe-upload-status'].textContent, /MULTIPLE_FACES/);
+
+  // 5. Async race guard: slow detect cancelled by switching tab and back must not restore draftEmbedding
+  detectMode = 'pending';
+  const slowUpload = harness.ctx.handleFacePhotoUpload({
+    target: { files: [{ name: 'slow.jpg', type: 'image/jpeg' }], value: 'slow.jpg' }
+  });
+  await harness.flushMicrotasks(4);
+  harness.ctx.switchFaceEnrollMode('camera');
+  harness.ctx.switchFaceEnrollMode('upload');
+  resolvePendingDetect({ face: [makeReadyFace(emb128)], gesture: [] });
+  await slowUpload;
+  assert.equal(harness.eval('faceEnrollState.draftEmbedding'), null);
+  assert.equal(harness.eval('faceEnrollState.draftThumb'), '');
+});
+
+test('dashboard.html setLanguage re-renders enrollment modal error messages in the new language and clears deleted workspace thumbs', async () => {
+  const emb128 = Array.from({ length: 128 }, (_, i) => (i === 0 ? 1 : 0));
+  const harness = bootDashboardFaceHarness({
+    human: {
+      detect: async () => ({
+        face: [
+          makeReadyFace(emb128),
+          makeReadyFace(emb128, { box: [410, 100, 110, 130], boxScore: 0.72 })
+        ],
+        gesture: []
+      })
+    },
+    getUserMedia: async () => {
+      const err = new Error('Permission denied');
+      err.name = 'NotAllowedError';
+      throw err;
+    },
+    fetch: async (url, init) => {
+      const sUrl = String(url);
+      if (sUrl.includes('/api/auth/config')) {
+        return { ok: true, status: 200, json: async () => ({ auth_required: false }) };
+      }
+      if (sUrl.endsWith('/api/workspaces')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            workspaces: [{ company_id: 'FACE-1', company_name: 'Face Works' }]
+          })
+        };
+      }
+      if (sUrl.endsWith('/api/workspaces/FACE-1') && init && init.method === 'DELETE') {
+        return { ok: true, status: 200, json: async () => ({ deleted: true }) };
+      }
+      if (sUrl.endsWith('/api/workspaces/FACE-1')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            workspace: {
+              company_id: 'FACE-1',
+              company_name: 'Face Works',
+              company_subtext: 'Okhla',
+              rules: {},
+              salary_config: {},
+              shifts: [],
+              geofence: {},
+              live_punches: [],
+              workers: [
+                { worker_id: '101', name: 'Ramesh Kumar', hindi_name: 'रमेश कुमार', has_pin: false, has_face: false }
+              ]
+            }
+          })
+        };
+      }
+      if (sUrl.includes('/api/workspaces/FACE-1/notifications')) {
+        return { ok: true, status: 200, json: async () => ({ notifications: [], unread_count: 0 }) };
+      }
+      if (sUrl.includes('/api/calculate-batch')) {
+        return { ok: true, status: 200, json: async () => ({ employees: [] }) };
+      }
+      throw new Error('Unexpected fetch: ' + sUrl);
+    }
+  });
+
+  await harness.flushMicrotasks(8);
+
+  harness.ctx.openFaceEnrollModal('101');
+  harness.ctx.switchFaceEnrollMode('upload');
+
+  await harness.ctx.handleFacePhotoUpload({
+    target: { files: [{ name: 'two.jpg', type: 'image/jpeg' }], value: 'two.jpg' }
+  });
+  assert.match(harness.els['fe-error-msg'].textContent, /Multiple faces found/);
+  assert.match(harness.els['fe-upload-status'].textContent, /Multiple faces found/);
+
+  // Switch language en -> hi while error is shown
+  harness.ctx.setLanguage('hi');
+  assert.match(harness.els['fe-error-msg'].textContent, /एक से अधिक चेहरे/);
+  assert.match(harness.els['fe-upload-status'].textContent, /एक से अधिक चेहरे/);
+
+  // Switch back hi -> en
+  harness.ctx.setLanguage('en');
+  assert.match(harness.els['fe-error-msg'].textContent, /Multiple faces found/);
+  assert.match(harness.els['fe-upload-status'].textContent, /Multiple faces found/);
+
+  // Camera error also re-renders across language switches
+  harness.ctx.switchFaceEnrollMode('camera');
+  await harness.ctx.startEnrollCamera();
+  assert.match(harness.els['fe-error-msg'].textContent, /Camera permission denied/);
+  assert.match(harness.els['fe-camera-status'].textContent, /Camera permission denied/);
+  harness.ctx.setLanguage('hi');
+  assert.match(harness.els['fe-error-msg'].textContent, /कैमरा अनुमति अस्वीकृत/);
+  assert.match(harness.els['fe-camera-status'].textContent, /कैमरा अनुमति अस्वीकृत/);
+
+  // Workspace deletion clears FACE-1:* thumbs while leaving OTHER-2:* intact
+  harness.eval(`
+    enrolledFaceThumbs['FACE-1:101'] = 'data:image/jpeg;base64,/9j/face1';
+    enrolledFaceThumbs['OTHER-2:101'] = 'data:image/jpeg;base64,/9j/other2';
+  `);
+  await harness.ctx.executeDeleteCurrentWorkspace();
+  assert.equal(harness.eval(`'FACE-1:101' in enrolledFaceThumbs`), false);
+  assert.equal(harness.eval(`enrolledFaceThumbs['OTHER-2:101']`), 'data:image/jpeg;base64,/9j/other2');
+});
+
+test('stale camera detect finally does not reset detectInFlight of a newer session in worker.html and dashboard.html', async () => {
+  // 1. worker.html runFaceScanLoop stale finally guard
+  const workerDetects = [];
+  const wHarness = bootWorkerFaceHarness({
+    human: {
+      detect: () => new Promise((resolve) => {
+        workerDetects.push(resolve);
+      })
+    },
+    fetch: async (url) => {
+      if (String(url).includes('/api/worker/workspace/')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            workspace: {
+              company_id: 'FACE-1',
+              company_name: 'Apex Factory',
+              enrolled_face_count: 1,
+              geofence: { enabled: false },
+              workers: [{ worker_id: '101', name: 'Ramesh', has_pin: true, has_face: true }]
+            }
+          })
+        };
+      }
+      throw new Error('Unexpected fetch: ' + url);
+    }
+  });
+
+  await wHarness.flushMicrotasks(4);
+  assert.equal(workerDetects.length, 1);
+  assert.equal(wHarness.eval('faceDetectInFlight'), true);
+
+  // Restart scanner -> session 2 starts with detect #2 in flight
+  await wHarness.ctx.startFaceScanner();
+  await wHarness.flushMicrotasks(2);
+  assert.equal(workerDetects.length, 2);
+  assert.equal(wHarness.eval('faceDetectInFlight'), true);
+
+  // Resolve stale detect #1 -> must NOT reset faceDetectInFlight for session 2
+  workerDetects[0]({ face: [], gesture: [] });
+  await wHarness.flushMicrotasks(4);
+  assert.equal(wHarness.eval('faceDetectInFlight'), true);
+
+  // Resolve active detect #2 -> resets faceDetectInFlight cleanly
+  workerDetects[1]({ face: [], gesture: [] });
+  await wHarness.flushMicrotasks(4);
+  assert.equal(wHarness.eval('faceDetectInFlight'), false);
+  wHarness.ctx.stopFaceScanner();
+
+  // 2. dashboard.html runEnrollDetectLoop stale finally guard
+  const dashDetects = [];
+  const dHarness = bootDashboardFaceHarness({
+    human: {
+      detect: () => new Promise((resolve) => {
+        dashDetects.push(resolve);
+      })
+    },
+    fetch: async (url) => {
+      const sUrl = String(url);
+      if (sUrl.includes('/api/auth/config')) {
+        return { ok: true, status: 200, json: async () => ({ auth_required: false }) };
+      }
+      if (sUrl.endsWith('/api/workspaces')) {
+        return { ok: true, status: 200, json: async () => ({ workspaces: [{ company_id: 'FACE-1', company_name: 'Face Works' }] }) };
+      }
+      if (sUrl.endsWith('/api/workspaces/FACE-1')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            workspace: {
+              company_id: 'FACE-1',
+              company_name: 'Face Works',
+              rules: {},
+              salary_config: {},
+              shifts: [],
+              geofence: {},
+              live_punches: [],
+              workers: [{ worker_id: '101', name: 'Ramesh', has_pin: true, has_face: false }]
+            }
+          })
+        };
+      }
+      if (sUrl.includes('/api/workspaces/FACE-1/notifications')) {
+        return { ok: true, status: 200, json: async () => ({ notifications: [], unread_count: 0 }) };
+      }
+      if (sUrl.includes('/api/calculate-batch')) {
+        return { ok: true, status: 200, json: async () => ({ employees: [] }) };
+      }
+      throw new Error('Unexpected fetch: ' + sUrl);
+    }
+  });
+
+  await dHarness.flushMicrotasks(8);
+  dHarness.ctx.openFaceEnrollModal('101');
+  await dHarness.ctx.startEnrollCamera();
+  await dHarness.flushMicrotasks(2);
+  assert.equal(dashDetects.length, 1);
+  assert.equal(dHarness.eval('faceEnrollState.detectInFlight'), true);
+
+  // Restart enroll camera -> session 2 starts with detect #2 in flight
+  await dHarness.ctx.startEnrollCamera();
+  await dHarness.flushMicrotasks(2);
+  assert.equal(dashDetects.length, 2);
+  assert.equal(dHarness.eval('faceEnrollState.detectInFlight'), true);
+
+  // Resolve stale detect #1 -> must NOT reset detectInFlight for session 2
+  dashDetects[0]({ face: [], gesture: [] });
+  await dHarness.flushMicrotasks(4);
+  assert.equal(dHarness.eval('faceEnrollState.detectInFlight'), true);
+
+  // Resolve active detect #2 -> resets detectInFlight cleanly
+  dashDetects[1]({ face: [], gesture: [] });
+  await dHarness.flushMicrotasks(4);
+  assert.equal(dHarness.eval('faceEnrollState.detectInFlight'), false);
+  dHarness.ctx.closeFaceEnrollModal();
 });

@@ -1409,6 +1409,7 @@
     let faceLastDetectAt = 0;
     let faceSessionSeq = 0;
     let faceIdentifySeq = 0;
+    let workspaceLoadSeq = 0;
     let faceBlinkTracker = null;
     let faceLowLightTimer = null;
     let faceLowLightHintVisible = false;
@@ -1738,7 +1739,7 @@
       if (thumbBox) {
         thumbBox.innerHTML = '';
         const thumbUrl = String(matchedWorkerMeta.face_thumb || lastScannedThumb || '').trim();
-        if (thumbUrl.startsWith('data:image/')) {
+        if (thumbUrl.startsWith('data:image/jpeg;base64,')) {
           const img = document.createElement('img');
           img.src = thumbUrl;
           img.alt = primaryName;
@@ -1980,7 +1981,9 @@
         } catch (err) {
           // Keep scanning smoothly on transient frame errors
         } finally {
-          faceDetectInFlight = false;
+          if (seq === faceSessionSeq) {
+            faceDetectInFlight = false;
+          }
         }
       }
 
@@ -2183,11 +2186,15 @@
     }
 
     async function loadWorkspaceData() {
-      document.getElementById('hdr-code').textContent = companyCode;
+      const loadSeq = ++workspaceLoadSeq;
+      const requestedCode = companyCode;
+      document.getElementById('hdr-code').textContent = requestedCode;
       try {
-        const res = await fetch(`/api/worker/workspace/${companyCode}`);
+        const res = await fetch(`/api/worker/workspace/${requestedCode}`);
+        if (loadSeq !== workspaceLoadSeq) return;
         if (res.ok) {
           const data = await res.json();
+          if (loadSeq !== workspaceLoadSeq) return;
           workspace = data.workspace;
           voiceSttEnabled = Boolean(workspace && workspace.voice_stt_enabled);
           document.getElementById('comp-title-display').textContent = workspace.company_name;
@@ -2249,6 +2256,7 @@
           applyScannerModeUI();
         }
       } catch (e) {
+        if (loadSeq !== workspaceLoadSeq) return;
         stopFaceScanner();
         workspaceLoaded = false;
         voiceSttEnabled = false;
@@ -2303,6 +2311,7 @@
       if (inp) {
         const digitsOnly = inp.value.replace(/\D+/g, '').slice(0, 6);
         if (inp.value !== digitsOnly) inp.value = digitsOnly;
+        scannerState.pinValue = digitsOnly;
       }
       setVoiceStatus('pin-voice-status', '', '');
     }
@@ -2319,6 +2328,7 @@
         if (box) box.classList.add('hidden');
         if (warnBox) warnBox.classList.add('hidden');
         if (inp) inp.value = '';
+        scannerState.pinValue = '';
         setPinVisibility(false);
         setVoiceStatus('pin-voice-status', '', '');
         syncPunchButtonState();
@@ -2345,6 +2355,7 @@
       } else {
         if (box) box.classList.add('hidden');
         if (inp) inp.value = '';
+        scannerState.pinValue = '';
         setPinVisibility(false);
         setVoiceStatus('pin-voice-status', '', '');
       }
@@ -2462,6 +2473,7 @@
         clearLastPunchStrip();
         const inp = document.getElementById('worker-pin-input');
         if (inp) inp.value = '';
+        scannerState.pinValue = '';
         setPinVisibility(false);
         setVoiceStatus('pin-voice-status', '', '');
       }
@@ -2520,11 +2532,18 @@
           clearLastPunchStrip();
           const searchInp = document.getElementById('worker-search-input');
           if (searchInp) searchInp.value = '';
+          const pinInp = document.getElementById('worker-pin-input');
+          if (pinInp) pinInp.value = '';
+          setPinVisibility(false);
           setVoiceStatus('voice-search-status', '', '');
           setVoiceStatus('pin-voice-status', '', '');
           selectedWorkerId = '';
           verifiedFaceEmbedding = null;
           matchedWorkerMeta = null;
+          scannerState.selectedWorkerId = '';
+          scannerState.verifiedFaceEmbedding = null;
+          scannerState.pinValue = '';
+          updatePinUI();
         }
         companyCode = next;
         initGps(true);
@@ -3046,6 +3065,7 @@
           const data = await res.json();
           if (res.ok && data.success) {
             if (pinInp) pinInp.value = '';
+            scannerState.pinValue = '';
             setPinVisibility(false);
             setVoiceStatus('pin-voice-status', '', '');
             const searchInp = document.getElementById('worker-search-input');
@@ -3900,6 +3920,7 @@
 
       if (parsed.truncated) {
         if (pinInp) pinInp.value = '';
+        scannerState.pinValue = '';
         const msg = lang === 'hi'
           ? `${parsed.rawLength} अंक सुनाई दिए — कृपया केवल अपना 4-6 अंकों का पिन बोलें या टाइप करें।`
           : `Heard ${parsed.rawLength} digits — please speak only your 4-6 digit PIN or type it.`;
@@ -3912,6 +3933,7 @@
 
       if (pinInp) {
         pinInp.value = parsed.digits;
+        scannerState.pinValue = parsed.digits;
       }
 
       if (parsed.digits.length < 4) {

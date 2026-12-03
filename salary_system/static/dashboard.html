@@ -3446,6 +3446,10 @@ Name: Suresh Verma
         if (res.ok) {
           closeDeleteWorkspaceModal();
           showToast(lang === 'hi' ? `कंपनी ${targetCode} हटा दी गई।` : `Company ${targetCode} deleted successfully.`);
+          const thumbPrefix = `${String(targetCode || '').trim().toUpperCase()}:`;
+          Object.keys(enrolledFaceThumbs).forEach(k => {
+            if (k.startsWith(thumbPrefix)) delete enrolledFaceThumbs[k];
+          });
           currentCode = '';
           workspaceData = null;
           await loadWorkspacesList();
@@ -3955,9 +3959,10 @@ Name: Suresh Verma
       saving: false,
       cameraState: 'idle',
       cameraEvalStatus: 'none',
-      cameraErrorMsg: '',
+      cameraErrorMsg: null,
       uploadState: 'idle',
-      uploadErrorMsg: ''
+      uploadErrorMsg: null,
+      formErrorMsg: null
     };
 
     function faceThumbCacheKey(code, wid) {
@@ -3986,9 +3991,25 @@ Name: Suresh Verma
       return null;
     }
 
-    function setFaceEnrollError(msg) {
+    function resolveFaceEnrollText(desc, fallbackHi, fallbackEn) {
+      if (!desc) return lang === 'hi' ? fallbackHi : fallbackEn;
+      if (typeof desc === 'string') return desc;
+      if (desc.key) return enrollmentErrorText(desc.key, lang === 'hi' ? desc.hi : desc.en);
+      return lang === 'hi'
+        ? (desc.hi || desc.en || fallbackHi)
+        : (desc.en || desc.hi || fallbackEn);
+    }
+
+    function renderFaceEnrollFormError() {
       const box = document.getElementById('fe-error-msg');
       if (!box) return;
+      const desc = faceEnrollState.formErrorMsg;
+      if (!desc) {
+        box.textContent = '';
+        box.classList.add('hidden');
+        return;
+      }
+      const msg = resolveFaceEnrollText(desc, '', '');
       if (msg) {
         box.textContent = msg;
         box.classList.remove('hidden');
@@ -3996,6 +4017,18 @@ Name: Suresh Verma
         box.textContent = '';
         box.classList.add('hidden');
       }
+    }
+
+    function setFaceEnrollError(errDesc) {
+      if (!errDesc) {
+        faceEnrollState.formErrorMsg = null;
+      } else if (typeof errDesc === 'string') {
+        faceEnrollState.formErrorMsg = { hi: errDesc, en: errDesc };
+      } else {
+        faceEnrollState.formErrorMsg = errDesc;
+      }
+      renderFaceEnrollFormError();
+      return faceEnrollState.formErrorMsg ? resolveFaceEnrollText(faceEnrollState.formErrorMsg, '', '') : '';
     }
 
     function renderFaceEnrollPreview() {
@@ -4112,7 +4145,7 @@ Name: Suresh Verma
             : 'Face captured! Review Backup PIN below and save.';
         } else if (faceEnrollState.cameraState === 'error') {
           tone = 'error';
-          msg = faceEnrollState.cameraErrorMsg || (lang === 'hi' ? 'कैमरा शुरू नहीं हो सका।' : 'Could not start camera.');
+          msg = resolveFaceEnrollText(faceEnrollState.cameraErrorMsg, 'कैमरा शुरू नहीं हो सका।', 'Could not start camera.');
         } else if (faceEnrollState.cameraState === 'active') {
           const ev = faceEnrollState.cameraEvalStatus;
           if (ev === 'ready') {
@@ -4158,11 +4191,12 @@ Name: Suresh Verma
             : 'Face extracted from photo! Review Backup PIN below and save.';
         } else if (faceEnrollState.uploadState === 'error') {
           tone = 'error';
-          msg = faceEnrollState.uploadErrorMsg || (lang === 'hi' ? 'फोटो मान्य नहीं है।' : 'Photo could not be used.');
+          msg = resolveFaceEnrollText(faceEnrollState.uploadErrorMsg, 'फोटो मान्य नहीं है।', 'Photo could not be used.');
         }
         upStatus.setAttribute('data-tone', tone);
         upStatus.textContent = msg;
       }
+      renderFaceEnrollFormError();
     }
 
     function stopEnrollCamera() {
@@ -4203,6 +4237,8 @@ Name: Suresh Verma
       faceEnrollState.mode = nextMode;
       if (nextMode !== 'camera') {
         stopEnrollCamera();
+      } else {
+        faceEnrollState.sessionSeq += 1;
       }
       const tabCam = document.getElementById('fe-tab-camera');
       const tabUp = document.getElementById('fe-tab-upload');
@@ -4212,7 +4248,7 @@ Name: Suresh Verma
       if (tabUp) tabUp.className = 'btn btn-sm ' + (nextMode === 'upload' ? 'btn-primary' : 'btn-secondary');
       if (camPane) camPane.classList.toggle('hidden', nextMode !== 'camera');
       if (upPane) upPane.classList.toggle('hidden', nextMode !== 'upload');
-      setFaceEnrollError('');
+      setFaceEnrollError(null);
       updateFaceEnrollDynamicText();
     }
 
@@ -4227,9 +4263,9 @@ Name: Suresh Verma
       faceEnrollState.saving = false;
       faceEnrollState.cameraState = 'idle';
       faceEnrollState.cameraEvalStatus = 'none';
-      faceEnrollState.cameraErrorMsg = '';
+      faceEnrollState.cameraErrorMsg = null;
       faceEnrollState.uploadState = 'idle';
-      faceEnrollState.uploadErrorMsg = '';
+      faceEnrollState.uploadErrorMsg = null;
 
       const pinInput = document.getElementById('fe-backup-pin');
       if (pinInput) pinInput.value = '';
@@ -4240,7 +4276,7 @@ Name: Suresh Verma
       const removeBtn = document.getElementById('fe-btn-remove');
       if (removeBtn) removeBtn.disabled = false;
 
-      setFaceEnrollError('');
+      setFaceEnrollError(null);
       switchFaceEnrollMode('camera');
       renderFaceEnrollPreview();
       updateFaceEnrollDynamicText();
@@ -4258,40 +4294,44 @@ Name: Suresh Verma
       faceEnrollState.saving = false;
       faceEnrollState.cameraState = 'idle';
       faceEnrollState.cameraEvalStatus = 'none';
+      faceEnrollState.cameraErrorMsg = null;
       faceEnrollState.uploadState = 'idle';
-      setFaceEnrollError('');
+      faceEnrollState.uploadErrorMsg = null;
+      setFaceEnrollError(null);
       const modal = document.getElementById('face-enroll-modal');
       if (modal) modal.classList.add('hidden');
     }
 
     async function startEnrollCamera() {
       if (!window.HaaziriFace) {
-        const msg = lang === 'hi'
-          ? 'फेस स्कैनर मॉड्यूल लोड नहीं हो सका।'
-          : 'Face scanner module failed to load.';
+        const errDesc = {
+          hi: 'फेस स्कैनर मॉड्यूल लोड नहीं हो सका।',
+          en: 'Face scanner module failed to load.'
+        };
         faceEnrollState.cameraState = 'error';
-        faceEnrollState.cameraErrorMsg = msg;
-        setFaceEnrollError(msg);
+        faceEnrollState.cameraErrorMsg = errDesc;
+        setFaceEnrollError(errDesc);
         updateFaceEnrollDynamicText();
         return;
       }
       if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
-        const msg = lang === 'hi'
-          ? 'इस ब्राउज़र में कैमरा उपलब्ध नहीं है — "फोटो अपलोड करें" विकल्प चुनें।'
-          : 'Camera is unavailable in this browser — switch to Upload Photo.';
+        const errDesc = {
+          hi: 'इस ब्राउज़र में कैमरा उपलब्ध नहीं है — "फोटो अपलोड करें" विकल्प चुनें।',
+          en: 'Camera is unavailable in this browser — switch to Upload Photo.'
+        };
         faceEnrollState.cameraState = 'error';
-        faceEnrollState.cameraErrorMsg = msg;
-        setFaceEnrollError(msg);
+        faceEnrollState.cameraErrorMsg = errDesc;
+        setFaceEnrollError(errDesc);
         updateFaceEnrollDynamicText();
         return;
       }
 
       stopEnrollCamera();
       const seq = ++faceEnrollState.sessionSeq;
-      setFaceEnrollError('');
+      setFaceEnrollError(null);
       faceEnrollState.cameraState = 'loading';
       faceEnrollState.cameraEvalStatus = 'none';
-      faceEnrollState.cameraErrorMsg = '';
+      faceEnrollState.cameraErrorMsg = null;
       const startBtn = document.getElementById('fe-btn-start-cam');
       if (startBtn) startBtn.disabled = true;
       updateFaceEnrollDynamicText();
@@ -4329,16 +4369,18 @@ Name: Suresh Verma
         if (seq !== faceEnrollState.sessionSeq) return;
         stopEnrollCamera();
         const isDenied = err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError');
-        const msg = isDenied
-          ? (lang === 'hi'
-              ? 'कैमरा अनुमति अस्वीकृत है। ब्राउज़र में कैमरा चालू करें या फोटो अपलोड करें।'
-              : 'Camera permission denied. Allow camera access or use Upload Photo.')
-          : (lang === 'hi'
-              ? 'कैमरा या फेस AI मॉडल शुरू नहीं हो सका — कृपया फोटो अपलोड करें।'
-              : 'Could not initialize camera or face AI models — please try Upload Photo.');
+        const errDesc = isDenied
+          ? {
+              hi: 'कैमरा अनुमति अस्वीकृत है। ब्राउज़र में कैमरा चालू करें या फोटो अपलोड करें।',
+              en: 'Camera permission denied. Allow camera access or use Upload Photo.'
+            }
+          : {
+              hi: 'कैमरा या फेस AI मॉडल शुरू नहीं हो सका — कृपया फोटो अपलोड करें।',
+              en: 'Could not initialize camera or face AI models — please try Upload Photo.'
+            };
         faceEnrollState.cameraState = 'error';
-        faceEnrollState.cameraErrorMsg = msg;
-        setFaceEnrollError(msg);
+        faceEnrollState.cameraErrorMsg = errDesc;
+        setFaceEnrollError(errDesc);
         updateFaceEnrollDynamicText();
       }
     }
@@ -4389,7 +4431,9 @@ Name: Suresh Verma
             if (capBtn) capBtn.disabled = true;
           }
         } finally {
-          faceEnrollState.detectInFlight = false;
+          if (seq === faceEnrollState.sessionSeq) {
+            faceEnrollState.detectInFlight = false;
+          }
         }
       }
 
@@ -4407,10 +4451,11 @@ Name: Suresh Verma
       const embedding = window.HaaziriFace.averageEmbeddings([ready.face.embedding]);
       const thumb = window.HaaziriFace.cropFaceThumbDataURL(video, ready.box, 96, 0.78);
       if (!embedding.length || !thumb) {
-        const msg = lang === 'hi'
-          ? 'चेहरा कैप्चर नहीं हो सका — कृपया दोबारा प्रयास करें।'
-          : 'Could not capture face — please try again.';
-        setFaceEnrollError(msg);
+        const errDesc = {
+          hi: 'चेहरा कैप्चर नहीं हो सका — कृपया दोबारा प्रयास करें।',
+          en: 'Could not capture face — please try again.'
+        };
+        const msg = setFaceEnrollError(errDesc);
         showToast(msg);
         return;
       }
@@ -4419,7 +4464,8 @@ Name: Suresh Verma
       faceEnrollState.draftThumb = thumb;
       faceEnrollState.cameraState = 'captured';
       faceEnrollState.cameraEvalStatus = 'ready';
-      setFaceEnrollError('');
+      faceEnrollState.cameraErrorMsg = null;
+      setFaceEnrollError(null);
       stopEnrollCamera();
       renderFaceEnrollPreview();
       updateFaceEnrollDynamicText();
@@ -4448,33 +4494,50 @@ Name: Suresh Verma
       if (!file) return;
 
       stopEnrollCamera();
-      setFaceEnrollError('');
-      const targetWorkerId = faceEnrollState.workerId;
+      const seq = ++faceEnrollState.sessionSeq;
+      faceEnrollState.draftEmbedding = null;
+      faceEnrollState.draftThumb = '';
+      faceEnrollState.cameraState = 'idle';
+      faceEnrollState.cameraEvalStatus = 'none';
+      faceEnrollState.cameraErrorMsg = null;
+      faceEnrollState.uploadErrorMsg = null;
+      setFaceEnrollError(null);
+      renderFaceEnrollPreview();
 
       if (!window.HaaziriFace) {
-        const msg = lang === 'hi' ? 'फेस स्कैनर मॉड्यूल उपलब्ध नहीं है।' : 'Face scanner module unavailable.';
-        setFaceEnrollError(msg);
+        const errDesc = {
+          hi: 'फेस स्कैनर मॉड्यूल उपलब्ध नहीं है।',
+          en: 'Face scanner module unavailable.'
+        };
+        faceEnrollState.uploadState = 'error';
+        faceEnrollState.uploadErrorMsg = errDesc;
+        const msg = setFaceEnrollError(errDesc);
+        showToast(msg);
+        updateFaceEnrollDynamicText();
         if (inputEl) inputEl.value = '';
         return;
       }
       if (file.type && !file.type.startsWith('image/')) {
-        const msg = lang === 'hi' ? 'कृपया केवल PNG या JPG फोटो चुनें।' : 'Please choose a valid image file.';
+        const errDesc = {
+          hi: 'कृपया केवल PNG या JPG फोटो चुनें।',
+          en: 'Please choose a valid image file.'
+        };
         faceEnrollState.uploadState = 'error';
-        faceEnrollState.uploadErrorMsg = msg;
-        setFaceEnrollError(msg);
+        faceEnrollState.uploadErrorMsg = errDesc;
+        const msg = setFaceEnrollError(errDesc);
         showToast(msg);
+        renderFaceEnrollPreview();
         updateFaceEnrollDynamicText();
         if (inputEl) inputEl.value = '';
         return;
       }
 
       faceEnrollState.uploadState = 'processing';
-      faceEnrollState.uploadErrorMsg = '';
       updateFaceEnrollDynamicText();
 
       try {
         const img = await loadImageElementFromFile(file);
-        if (faceEnrollState.workerId !== targetWorkerId) return;
+        if (seq !== faceEnrollState.sessionSeq || faceEnrollState.mode !== 'upload') return;
 
         const srcW = Number(img.naturalWidth || img.width || 0);
         const srcH = Number(img.naturalHeight || img.height || 0);
@@ -4491,35 +4554,43 @@ Name: Suresh Verma
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
         const human = await window.HaaziriFace.createHumanInstance();
-        if (faceEnrollState.workerId !== targetWorkerId) return;
+        if (seq !== faceEnrollState.sessionSeq || faceEnrollState.mode !== 'upload') return;
 
         const result = await human.detect(canvas);
-        if (faceEnrollState.workerId !== targetWorkerId) return;
+        if (seq !== faceEnrollState.sessionSeq || faceEnrollState.mode !== 'upload') return;
 
         const rawFaces = result && Array.isArray(result.face) ? result.face : [];
         const evalRes = window.HaaziriFace.evaluateFaceFrame(result, canvas.width, canvas.height);
         const credibleFaces = rawFaces.filter(f => (typeof f?.boxScore === 'number' ? f.boxScore : 0) >= 0.55);
 
         if (evalRes.status === 'no_face' || rawFaces.length === 0) {
-          const msg = lang === 'hi'
-            ? 'फोटो में कोई चेहरा नहीं मिला (NO_FACE_FOUND) — कृपया साफ फ्रंट फोटो चुनें।'
-            : 'No face found in photo (NO_FACE_FOUND) — please choose a clear front-facing photo.';
+          const errDesc = {
+            hi: 'फोटो में कोई चेहरा नहीं मिला — कृपया साफ फ्रंट फोटो चुनें।',
+            en: 'No face found in photo — please choose a clear front-facing photo.'
+          };
+          faceEnrollState.draftEmbedding = null;
+          faceEnrollState.draftThumb = '';
           faceEnrollState.uploadState = 'error';
-          faceEnrollState.uploadErrorMsg = msg;
-          setFaceEnrollError(msg);
+          faceEnrollState.uploadErrorMsg = errDesc;
+          const msg = setFaceEnrollError(errDesc);
           showToast(msg);
+          renderFaceEnrollPreview();
           updateFaceEnrollDynamicText();
           return;
         }
 
         if (evalRes.status === 'multiple_faces' || credibleFaces.length > 1) {
-          const msg = lang === 'hi'
-            ? 'फोटो में एक से अधिक चेहरे मिले (MULTIPLE_FACES) — केवल 1 व्यक्ति की फोटो चुनें।'
-            : 'Multiple faces found in photo (MULTIPLE_FACES) — please choose a photo with only 1 person.';
+          const errDesc = {
+            hi: 'फोटो में एक से अधिक चेहरे मिले — केवल 1 व्यक्ति की फोटो चुनें।',
+            en: 'Multiple faces found in photo — please choose a photo with only 1 person.'
+          };
+          faceEnrollState.draftEmbedding = null;
+          faceEnrollState.draftThumb = '';
           faceEnrollState.uploadState = 'error';
-          faceEnrollState.uploadErrorMsg = msg;
-          setFaceEnrollError(msg);
+          faceEnrollState.uploadErrorMsg = errDesc;
+          const msg = setFaceEnrollError(errDesc);
           showToast(msg);
+          renderFaceEnrollPreview();
           updateFaceEnrollDynamicText();
           return;
         }
@@ -4531,13 +4602,17 @@ Name: Suresh Verma
         const boxRatio = box ? (box[2] / canvas.width) : 0;
 
         if (!box || emb.length < 128 || boxScore < 0.60 || boxRatio < 0.08) {
-          const msg = lang === 'hi'
-            ? 'फोटो में चेहरा स्पष्ट नहीं है — कृपया साफ और रोशनी वाली फोटो चुनें।'
-            : 'Face in photo is too blurry or small — please choose a clearer photo.';
+          const errDesc = {
+            hi: 'फोटो में चेहरा स्पष्ट नहीं है — कृपया साफ और रोशनी वाली फोटो चुनें।',
+            en: 'Face in photo is too blurry or small — please choose a clearer photo.'
+          };
+          faceEnrollState.draftEmbedding = null;
+          faceEnrollState.draftThumb = '';
           faceEnrollState.uploadState = 'error';
-          faceEnrollState.uploadErrorMsg = msg;
-          setFaceEnrollError(msg);
+          faceEnrollState.uploadErrorMsg = errDesc;
+          const msg = setFaceEnrollError(errDesc);
           showToast(msg);
+          renderFaceEnrollPreview();
           updateFaceEnrollDynamicText();
           return;
         }
@@ -4550,19 +4625,23 @@ Name: Suresh Verma
         faceEnrollState.draftEmbedding = emb;
         faceEnrollState.draftThumb = thumb;
         faceEnrollState.uploadState = 'ready';
-        faceEnrollState.uploadErrorMsg = '';
+        faceEnrollState.uploadErrorMsg = null;
         renderFaceEnrollPreview();
         updateFaceEnrollDynamicText();
         showToast(lang === 'hi' ? 'फोटो से चेहरा तैयार है' : 'Face ready from photo');
       } catch (err) {
-        if (faceEnrollState.workerId !== targetWorkerId) return;
-        const msg = lang === 'hi'
-          ? 'फोटो प्रोसेस नहीं हो सकी — कृपया दूसरी फोटो या कैमरा आज़माएं।'
-          : 'Could not process photo — please try another photo or live camera.';
+        if (seq !== faceEnrollState.sessionSeq || faceEnrollState.mode !== 'upload') return;
+        const errDesc = {
+          hi: 'फोटो प्रोसेस नहीं हो सकी — कृपया दूसरी फोटो या कैमरा आज़माएं।',
+          en: 'Could not process photo — please try another photo or live camera.'
+        };
+        faceEnrollState.draftEmbedding = null;
+        faceEnrollState.draftThumb = '';
         faceEnrollState.uploadState = 'error';
-        faceEnrollState.uploadErrorMsg = msg;
-        setFaceEnrollError(msg);
+        faceEnrollState.uploadErrorMsg = errDesc;
+        const msg = setFaceEnrollError(errDesc);
         showToast(msg);
+        renderFaceEnrollPreview();
         updateFaceEnrollDynamicText();
       } finally {
         if (inputEl) inputEl.value = '';
@@ -4596,7 +4675,10 @@ Name: Suresh Verma
       const w = getEnrollTargetWorker();
       if (!currentCode || !w || faceEnrollState.saving) return;
       if (!window.HaaziriFace) {
-        setFaceEnrollError(lang === 'hi' ? 'फेस स्कैनर मॉड्यूल लोड नहीं हुआ।' : 'Face scanner module not loaded.');
+        setFaceEnrollError({
+          hi: 'फेस स्कैनर मॉड्यूल लोड नहीं हुआ।',
+          en: 'Face scanner module not loaded.'
+        });
         return;
       }
 
@@ -4609,8 +4691,7 @@ Name: Suresh Verma
       });
 
       if (!validation.ok) {
-        const msg = enrollmentErrorText(validation.errorKey);
-        setFaceEnrollError(msg);
+        const msg = setFaceEnrollError({ key: validation.errorKey });
         showToast(msg);
         if ((validation.errorKey === 'BACKUP_PIN_REQUIRED' || validation.errorKey === 'INVALID_BACKUP_PIN') && pinEl) {
           pinEl.focus();
@@ -4618,7 +4699,7 @@ Name: Suresh Verma
         return;
       }
 
-      setFaceEnrollError('');
+      setFaceEnrollError(null);
       faceEnrollState.saving = true;
       const saveBtn = document.getElementById('fe-btn-save');
       if (saveBtn) saveBtn.disabled = true;
@@ -4635,8 +4716,11 @@ Name: Suresh Verma
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          const msg = enrollmentErrorText(data.error, data.message || data.error);
-          setFaceEnrollError(msg);
+          const msg = setFaceEnrollError({
+            key: data.error,
+            hi: data.message || data.error || 'चेहरा सहेजने में त्रुटि हुई।',
+            en: data.message || data.error || 'Failed to save worker face.'
+          });
           showToast(msg);
           return;
         }
@@ -4654,8 +4738,10 @@ Name: Suresh Verma
         closeFaceEnrollModal();
         showToast(lang === 'hi' ? 'कर्मचारी का चेहरा सहेजा गया' : 'Worker face saved');
       } catch (err) {
-        const msg = lang === 'hi' ? 'चेहरा सहेजने में नेटवर्क त्रुटि हुई।' : 'Network error while saving face.';
-        setFaceEnrollError(msg);
+        const msg = setFaceEnrollError({
+          hi: 'चेहरा सहेजने में नेटवर्क त्रुटि हुई।',
+          en: 'Network error while saving face.'
+        });
         showToast(msg);
       } finally {
         faceEnrollState.saving = false;
@@ -4672,7 +4758,7 @@ Name: Suresh Verma
         : `Remove the enrolled face for ${w.name} (${w.worker_id})?`;
       if (!confirm(confirmMsg)) return;
 
-      setFaceEnrollError('');
+      setFaceEnrollError(null);
       faceEnrollState.saving = true;
       const removeBtn = document.getElementById('fe-btn-remove');
       const saveBtn = document.getElementById('fe-btn-save');
@@ -4685,8 +4771,10 @@ Name: Suresh Verma
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          const msg = data.message || data.error || (lang === 'hi' ? 'चेहरा हटाया नहीं जा सका।' : 'Could not remove face.');
-          setFaceEnrollError(msg);
+          const msg = setFaceEnrollError({
+            hi: data.message || data.error || 'चेहरा हटाया नहीं जा सका।',
+            en: data.message || data.error || 'Could not remove face.'
+          });
           showToast(msg);
           return;
         }
@@ -4701,8 +4789,10 @@ Name: Suresh Verma
         closeFaceEnrollModal();
         showToast(lang === 'hi' ? 'कर्मचारी का चेहरा हटाया गया' : 'Enrolled face removed');
       } catch (err) {
-        const msg = lang === 'hi' ? 'चेहरा हटाने में नेटवर्क त्रुटि हुई।' : 'Network error while removing face.';
-        setFaceEnrollError(msg);
+        const msg = setFaceEnrollError({
+          hi: 'चेहरा हटाने में नेटवर्क त्रुटि हुई।',
+          en: 'Network error while removing face.'
+        });
         showToast(msg);
       } finally {
         faceEnrollState.saving = false;
@@ -5639,7 +5729,12 @@ Name: Suresh Verma
         renderShiftsTable(workspaceData.shifts || []);
         renderWorkersAndPunches(workspaceData.workers || [], workspaceData.live_punches || []);
       }
-      if (typeof updateFaceEnrollDynamicText === 'function' && faceEnrollState.workerId) {
+      if (typeof updateFaceEnrollDynamicText === 'function' && (
+        faceEnrollState.workerId ||
+        faceEnrollState.formErrorMsg ||
+        faceEnrollState.uploadErrorMsg ||
+        faceEnrollState.cameraErrorMsg
+      )) {
         renderFaceEnrollPreview();
         updateFaceEnrollDynamicText();
       }

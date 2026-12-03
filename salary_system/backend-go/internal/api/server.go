@@ -823,9 +823,9 @@ func (s *Server) handleEnrollWorkerFace(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	var body struct {
-		Embedding []float64 `json:"embedding"`
-		FaceThumb string    `json:"face_thumb"`
-		BackupPIN string    `json:"backup_pin"`
+		Embedding []*float64 `json:"embedding"`
+		FaceThumb string     `json:"face_thumb"`
+		BackupPIN string     `json:"backup_pin"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{
@@ -834,9 +834,17 @@ func (s *Server) handleEnrollWorkerFace(w http.ResponseWriter, r *http.Request) 
 		})
 		return
 	}
+	emb, err := parseEmbeddingSlice(body.Embedding)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{
+			"error":   "INVALID_FACE_PAYLOAD",
+			"message": err.Error(),
+		})
+		return
+	}
 
 	st := s.getStore()
-	updatedProfile, err := st.SetWorkerFace(r.Context(), ws.CompanyID, workerID, body.Embedding, body.FaceThumb, body.BackupPIN)
+	updatedProfile, err := st.SetWorkerFace(r.Context(), ws.CompanyID, workerID, emb, body.FaceThumb, body.BackupPIN)
 	if err != nil {
 		switch {
 		case errors.Is(err, store.ErrNotFound):
@@ -1168,8 +1176,8 @@ func (s *Server) handleWorkerIdentifyFace(w http.ResponseWriter, r *http.Request
 		return
 	}
 	var body struct {
-		CompanyCode string    `json:"company_code"`
-		Embedding   []float64 `json:"embedding"`
+		CompanyCode string     `json:"company_code"`
+		Embedding   []*float64 `json:"embedding"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{
@@ -1188,7 +1196,15 @@ func (s *Server) handleWorkerIdentifyFace(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	normEmb, err := faceutil.NormalizeEmbedding(body.Embedding)
+	emb, err := parseEmbeddingSlice(body.Embedding)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{
+			"error":   "INVALID_FACE_PAYLOAD",
+			"message": err.Error(),
+		})
+		return
+	}
+	normEmb, err := faceutil.NormalizeEmbedding(emb)
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{
 			"error":   "INVALID_FACE_PAYLOAD",
@@ -1274,11 +1290,7 @@ func parseCoordinateJSONValue(raw json.RawMessage, minVal, maxVal float64) (val 
 	return v, true, true
 }
 
-func parseAndNormalizeFaceEmbedding(raw []byte) ([]float64, error) {
-	var ptrs []*float64
-	if err := json.Unmarshal(raw, &ptrs); err != nil {
-		return nil, err
-	}
+func parseEmbeddingSlice(ptrs []*float64) ([]float64, error) {
 	if ptrs == nil {
 		return nil, errors.New("face embedding cannot be null")
 	}
@@ -1288,6 +1300,18 @@ func parseAndNormalizeFaceEmbedding(raw []byte) ([]float64, error) {
 			return nil, fmt.Errorf("face embedding element %d cannot be null", i)
 		}
 		emb[i] = *p
+	}
+	return emb, nil
+}
+
+func parseAndNormalizeFaceEmbedding(raw []byte) ([]float64, error) {
+	var ptrs []*float64
+	if err := json.Unmarshal(raw, &ptrs); err != nil {
+		return nil, err
+	}
+	emb, err := parseEmbeddingSlice(ptrs)
+	if err != nil {
+		return nil, err
 	}
 	return faceutil.NormalizeEmbedding(emb)
 }
