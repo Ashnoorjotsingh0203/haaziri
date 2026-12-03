@@ -80,6 +80,7 @@ type Store interface {
 	CreateWorkspace(ctx context.Context, name, subtext, ownerID, ownerEmail string) (*models.Workspace, error)
 	UpdateWorkspaceConfig(ctx context.Context, code string, payload UpdateWorkspacePayload) (*models.Workspace, error)
 	UpsertWorker(ctx context.Context, code string, input WorkerInput) (*models.WorkerProfile, error)
+	DeleteWorker(ctx context.Context, code, workerID string) error
 	VerifyWorkerPIN(ctx context.Context, code, workerID, pin string) (bool, error)
 	SetWorkerFace(ctx context.Context, code, workerID string, embedding []float64, thumbDataURL, backupPIN string) (*models.WorkerProfile, error)
 	ClearWorkerFace(ctx context.Context, code, workerID string) (*models.WorkerProfile, error)
@@ -1073,6 +1074,19 @@ func (s *PostgresStore) GetWorkerRecentPunch(ctx context.Context, code, workerID
 	return dateStr, timeStr, punchType, nil
 }
 
+func (s *PostgresStore) DeleteWorker(ctx context.Context, code, workerID string) error {
+	normCode := strings.ToUpper(strings.TrimSpace(code))
+	wid := strings.TrimSpace(workerID)
+	tag, err := s.pool.Exec(ctx, `DELETE FROM public.workers WHERE company_id = $1 AND worker_id = $2`, normCode, wid)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
 func (s *PostgresStore) VerifyWorkerPIN(ctx context.Context, code, workerID, pin string) (bool, error) {
 	normCode := strings.ToUpper(strings.TrimSpace(code))
 	var pinHash *string
@@ -1864,6 +1878,38 @@ func (s *JSONFallbackStore) GetWorkerRecentPunch(_ context.Context, code, worker
 		return "", "", "", nil
 	}
 	return best.DateStr, best.TimeStr, best.PunchType, nil
+}
+
+func (s *JSONFallbackStore) DeleteWorker(_ context.Context, code, workerID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	normCode := strings.ToUpper(strings.TrimSpace(code))
+	ws, ok := s.data.Workspaces[normCode]
+	if !ok {
+		return ErrNotFound
+	}
+	wid := strings.TrimSpace(workerID)
+	kept := make([]models.WorkerProfile, 0, len(ws.Workers))
+	found := false
+	for _, w := range ws.Workers {
+		if w.WorkerID == wid {
+			found = true
+			continue
+		}
+		kept = append(kept, w)
+	}
+	if !found {
+		return ErrNotFound
+	}
+	ws.Workers = kept
+	s.data.Workspaces[normCode] = ws
+	key := companyWorkerKey(normCode, wid)
+	delete(s.pins, key)
+	delete(s.data.FaceEmbeddings, key)
+	delete(s.data.FaceThumbs, key)
+	delete(s.data.FaceEnrolledAt, key)
+	s.saveLocked()
+	return nil
 }
 
 func (s *JSONFallbackStore) VerifyWorkerPIN(_ context.Context, code, workerID, pin string) (bool, error) {

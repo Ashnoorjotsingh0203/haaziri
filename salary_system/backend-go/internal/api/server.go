@@ -144,6 +144,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/workspaces/{code}/punches", s.handleDeletePunches)
 	mux.HandleFunc("PUT /api/workspaces/{code}/rules", s.handleUpdateRules)
 	mux.HandleFunc("POST /api/workspaces/{code}/workers", s.handleAddWorker)
+	mux.HandleFunc("DELETE /api/workspaces/{code}/workers/{workerId}", s.handleDeleteWorker)
 	mux.HandleFunc("POST /api/workspaces/{code}/workers/{workerId}/face", s.handleEnrollWorkerFace)
 	mux.HandleFunc("DELETE /api/workspaces/{code}/workers/{workerId}/face", s.handleClearWorkerFace)
 	mux.HandleFunc("GET /api/workspaces/{code}/qr.svg", s.handleWorkspaceQR)
@@ -906,6 +907,29 @@ func (s *Server) handleClearWorkerFace(w http.ResponseWriter, r *http.Request) {
 		"worker":    updatedProfile,
 		"workspace": s.reloadSanitizedWorkspace(r.Context(), st, ws.CompanyID, ws),
 	})
+}
+
+func (s *Server) handleDeleteWorker(w http.ResponseWriter, r *http.Request) {
+	code := r.PathValue("code")
+	workerID := strings.TrimSpace(r.PathValue("workerId"))
+	if _, _, ok := s.loadAuthorizedWorkspace(w, r, code); !ok {
+		return
+	}
+	if workerID == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "Worker ID is required."})
+		return
+	}
+	err := s.getStore().DeleteWorker(r.Context(), code, workerID)
+	if errors.Is(err, store.ErrNotFound) {
+		writeJSON(w, http.StatusNotFound, map[string]any{"error": fmt.Sprintf("Worker '%s' not found.", workerID)})
+		return
+	}
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+		return
+	}
+	ws, _ := s.getStore().GetWorkspace(r.Context(), code)
+	writeJSON(w, http.StatusOK, map[string]any{"deleted": workerID, "workspace": sanitizeWorkspace(ws)})
 }
 
 func (s *Server) handleWorkspaceQR(w http.ResponseWriter, r *http.Request) {

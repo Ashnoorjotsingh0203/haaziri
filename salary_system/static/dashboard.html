@@ -3662,6 +3662,45 @@ Name: Suresh Verma
       document.getElementById('new-w-pin').focus();
     }
 
+    async function deleteWorkerRow(wid) {
+      if (!currentCode || !workspaceData || !wid) return;
+      const w = (workspaceData.workers || []).find(x => x.worker_id === wid);
+      const wName = w ? (lang === 'hi' ? (w.hindi_name || w.name) : w.name) : wid;
+      const msg = lang === 'hi'
+        ? `क्या आप कर्मचारी "${wName}" (ID: ${wid}) को इस कंपनी से हटाना चाहते हैं?`
+        : `Remove worker "${wName}" (ID: ${wid}) from this company?`;
+      if (!confirm(msg)) return;
+
+      try {
+        const res = await apiFetch(`/api/workspaces/${currentCode}/workers/${encodeURIComponent(wid)}`, {
+          method: 'DELETE'
+        });
+        if (res.ok) {
+          const data = await res.json();
+          workspaceData = data.workspace;
+          renderWorkersAndPunches(workspaceData.workers || [], workspaceData.live_punches || []);
+          const idInput = document.getElementById('new-w-id');
+          if (idInput && idInput.value.trim() === wid) {
+            idInput.value = '';
+            document.getElementById('new-w-name').value = '';
+            document.getElementById('new-w-hi').value = '';
+            const salInput = document.getElementById('new-w-salary') || document.getElementById('new-w-wage');
+            if (salInput) salInput.value = '';
+            const payTypeSel = document.getElementById('new-w-pay-type');
+            if (payTypeSel) payTypeSel.value = 'monthly_ot';
+            onWorkerPayTypeChange();
+            document.getElementById('new-w-pin').value = '';
+          }
+          showToast(lang === 'hi' ? 'कर्मचारी हटा दिया गया।' : 'Worker removed from company.');
+        } else {
+          const err = await res.json().catch(() => ({}));
+          showToast(err.error || (lang === 'hi' ? 'कर्मचारी हटाने में त्रुटि' : 'Failed to remove worker'));
+        }
+      } catch (e) {
+        showToast((lang === 'hi' ? 'त्रुटि: ' : 'Error removing worker: ') + e.message);
+      }
+    }
+
     function renderWorkersAndPunches(workers, punches) {
       const tbody = document.getElementById('workers-tbody');
       tbody.innerHTML = '';
@@ -3729,6 +3768,9 @@ Name: Suresh Verma
                 </button>
                 <button type="button" class="btn btn-secondary btn-sm" onclick="editWorkerRow(${safeWidArg})">
                   ${lang === 'hi' ? 'पिन / संपादित' : 'Edit / PIN'}
+                </button>
+                <button type="button" class="btn btn-danger-ghost btn-sm" onclick="deleteWorkerRow(${safeWidArg})" title="${lang === 'hi' ? 'कर्मचारी हटाएं' : 'Remove worker'}" aria-label="${lang === 'hi' ? 'कर्मचारी हटाएं' : 'Remove worker'}">
+                  <i data-lucide="trash-2" width="13" height="13"></i>
                 </button>
               </div>
             </td>

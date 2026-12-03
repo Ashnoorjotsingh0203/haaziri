@@ -2069,3 +2069,74 @@ func TestWorkerPunchFaceSecurity(t *testing.T) {
 		t.Fatalf("expected record.source=qr_no_gps, got %+v", punchResp)
 	}
 }
+
+func TestDeleteWorker(t *testing.T) {
+	h := newTestHandler(t)
+
+	// Create workspace
+	createReq := httptest.NewRequest(http.MethodPost, "/api/workspaces", strings.NewReader(`{"company_name":"Test Co","company_subtext":"Delhi"}`))
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, createReq)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("create workspace failed: %d %s", rec.Code, rec.Body.String())
+	}
+	var created struct {
+		Workspace struct {
+			CompanyID string `json:"company_id"`
+		} `json:"workspace"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
+		t.Fatal(err)
+	}
+	code := created.Workspace.CompanyID
+
+	// Add two workers
+	for _, body := range []string{
+		`{"worker_id":"101","name":"Ramesh","daily_wage":700,"pin":"1234"}`,
+		`{"worker_id":"102","name":"Suresh","daily_wage":750}`,
+	} {
+		req := httptest.NewRequest(http.MethodPost, "/api/workspaces/"+code+"/workers", strings.NewReader(body))
+		rec = httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("add worker failed: %d %s", rec.Code, rec.Body.String())
+		}
+	}
+
+	// Delete worker 101
+	delReq := httptest.NewRequest(http.MethodDelete, "/api/workspaces/"+code+"/workers/101", nil)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, delReq)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("delete worker failed: %d %s", rec.Code, rec.Body.String())
+	}
+	var delResp struct {
+		Deleted   string `json:"deleted"`
+		Workspace struct {
+			Workers []models.WorkerProfile `json:"workers"`
+		} `json:"workspace"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &delResp); err != nil {
+		t.Fatal(err)
+	}
+	if delResp.Deleted != "101" {
+		t.Fatalf("expected deleted=101, got %q", delResp.Deleted)
+	}
+	if len(delResp.Workspace.Workers) != 1 || delResp.Workspace.Workers[0].WorkerID != "102" {
+		t.Fatalf("expected only worker 102 remaining, got %+v", delResp.Workspace.Workers)
+	}
+
+	// Deleting again should return 404
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodDelete, "/api/workspaces/"+code+"/workers/101", nil))
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 on deleting missing worker, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// Deleting from unknown workspace should return 404
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodDelete, "/api/workspaces/NOPE-999/workers/102", nil))
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 on unknown workspace, got %d: %s", rec.Code, rec.Body.String())
+	}
+}
