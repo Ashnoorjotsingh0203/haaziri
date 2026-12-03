@@ -20,7 +20,9 @@ const {
   cropFaceThumbDataURL,
   buildInitialScannerState,
   resetSharedPhoneState,
-  validateEnrollmentDraft
+  validateEnrollmentDraft,
+  shouldDefaultToFaceScanner,
+  resolveFallbackWorkerRule
 } = faceScanner;
 
 function makeReadyFace(embedding = [1, 0, 0, 0], overrides = {}) {
@@ -44,6 +46,8 @@ test('exports UMD global and required public interface', () => {
   assert.equal(typeof buildInitialScannerState, 'function');
   assert.equal(typeof resetSharedPhoneState, 'function');
   assert.equal(typeof validateEnrollmentDraft, 'function');
+  assert.equal(typeof shouldDefaultToFaceScanner, 'function');
+  assert.equal(typeof resolveFallbackWorkerRule, 'function');
 });
 
 test('evaluateFaceFrame enforces no_face, quality thresholds, and multi-face crowding guard', () => {
@@ -304,6 +308,60 @@ test('classic browser script evaluation attaches globalThis.HaaziriFace without 
   }, 100, 100);
   assert.equal(exactBoundary.status, 'multiple_faces');
   assert.equal(typeof sandbox.HaaziriFace.validateEnrollmentDraft, 'function');
+  assert.equal(typeof sandbox.HaaziriFace.shouldDefaultToFaceScanner, 'function');
+  assert.equal(typeof sandbox.HaaziriFace.resolveFallbackWorkerRule, 'function');
+});
+
+test('shouldDefaultToFaceScanner defaults to face mode only when enrolled faces exist', () => {
+  assert.equal(shouldDefaultToFaceScanner({ enrolled_face_count: 2 }), true);
+  assert.equal(shouldDefaultToFaceScanner({ enrolledFaceCount: 1 }), true);
+  assert.equal(shouldDefaultToFaceScanner({ enrolled_face_count: 0 }), false);
+  assert.equal(shouldDefaultToFaceScanner({ enrolledFaceCount: 0 }), false);
+  assert.equal(shouldDefaultToFaceScanner({}), false);
+  assert.equal(shouldDefaultToFaceScanner(null), false);
+});
+
+test('resolveFallbackWorkerRule enforces backup PIN or blocks un-PINned face-enrolled workers', () => {
+  assert.deepEqual(resolveFallbackWorkerRule({ has_face: true, has_pin: true }), {
+    allowSubmit: true,
+    requirePin: true,
+    blockReason: ''
+  });
+  assert.deepEqual(resolveFallbackWorkerRule({ has_face: true, has_pin: false }), {
+    allowSubmit: false,
+    requirePin: true,
+    blockReason: 'FACE_OR_OWNER_PIN_REQUIRED'
+  });
+  assert.deepEqual(resolveFallbackWorkerRule({ has_face: false, has_pin: false }), {
+    allowSubmit: true,
+    requirePin: false,
+    blockReason: ''
+  });
+  assert.deepEqual(resolveFallbackWorkerRule({ has_face: false, has_pin: true }), {
+    allowSubmit: true,
+    requirePin: true,
+    blockReason: ''
+  });
+  assert.deepEqual(resolveFallbackWorkerRule({ hasFace: true, hasPin: true }), {
+    allowSubmit: true,
+    requirePin: true,
+    blockReason: ''
+  });
+  assert.deepEqual(resolveFallbackWorkerRule({ hasFace: true, hasPin: false }), {
+    allowSubmit: false,
+    requirePin: true,
+    blockReason: 'FACE_OR_OWNER_PIN_REQUIRED'
+  });
+  assert.deepEqual(resolveFallbackWorkerRule({ hasFace: false, hasPin: true }), {
+    allowSubmit: true,
+    requirePin: true,
+    blockReason: ''
+  });
+  assert.deepEqual(resolveFallbackWorkerRule(null), {
+    allowSubmit: true,
+    requirePin: false,
+    blockReason: ''
+  });
 });
 
 test('validateEnrollmentDraft enforces captured embedding and backup PIN rules', () => {
@@ -435,4 +493,535 @@ test('service worker preserves existing listeners and caches Human CDN GET reque
   const failRes = await responsePromise;
   assert.equal(failRes.status, 500);
   assert.equal(cacheStore.has(failUrl), false);
+});
+
+function bootWorkerFaceHarness(options = {}) {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'worker.html'), 'utf8');
+  assert.match(html, /<script src="vendor\/face-scanner\.js"><\/script>/);
+  const script = html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>'));
+  const voiceApi = require(path.join(__dirname, '..', 'worker_voice.js'));
+
+  const makeEl = (id) => {
+    const classes = new Set();
+    const attrs = {};
+    const el = {
+      id,
+      value: '',
+      type: id === 'worker-pin-input' ? 'password' : 'text',
+      textContent: '',
+      innerHTML: '',
+      disabled: false,
+      style: {},
+      children: [],
+      dataset: {},
+      srcObject: null,
+      readyState: id === 'face-video' ? 2 : 0,
+      videoWidth: id === 'face-video' ? 640 : 0,
+      videoHeight: id === 'face-video' ? 480 : 0,
+      play: async () => {},
+      pause: () => {},
+      classList: {
+        add: (...c) => c.forEach(x => classes.add(x)),
+        remove: (...c) => c.forEach(x => classes.delete(x)),
+        toggle: (c, force) => {
+          const want = force === undefined ? !classes.has(c) : Boolean(force);
+          if (want) classes.add(c); else classes.delete(c);
+        },
+        contains: (c) => classes.has(c)
+      },
+      setAttribute: (k, v) => { attrs[k] = String(v); },
+      getAttribute: (k) => attrs[k] ?? null,
+      removeAttribute: (k) => { delete attrs[k]; },
+      appendChild: (ch) => { el.children.push(ch); return ch; },
+      querySelector: () => null,
+      focus: () => {},
+      scrollIntoView: () => {}
+    };
+    return el;
+  };
+
+  const els = {};
+  const getEl = (id) => (els[id] || (els[id] = makeEl(id)));
+
+  const swRegistrations = [];
+  const winListeners = {};
+  const docListeners = {};
+  const spoken = [];
+  const streamsCreated = [];
+  const rafQueue = [];
+  const pendingTimers = new Map();
+  let nextTimerId = 1;
+  let perfNowMs = 1000;
+
+  const fakeHuman = options.human || {
+    detect: async () => ({ face: [], gesture: [] })
+  };
+  const faceApi = {
+    ...faceScanner,
+    createHumanInstance: options.createHumanInstance || (async () => fakeHuman),
+    cropFaceThumbDataURL: options.cropFaceThumbDataURL || (() => 'data:image/jpeg;base64,/9j/localcrop')
+  };
+
+  const getUserMedia = options.getUserMedia || (async () => {
+    let active = true;
+    const track = {
+      get stopped() { return !active; },
+      stop() { active = false; }
+    };
+    const stream = {
+      _track: track,
+      getTracks: () => [track]
+    };
+    streamsCreated.push(stream);
+    return stream;
+  });
+
+  const speechSynthesis = {
+    speaking: false,
+    pending: false,
+    paused: false,
+    cancel: () => {},
+    resume: () => {},
+    getVoices: () => [],
+    speak: (u) => { spoken.push(u.text); }
+  };
+
+  const windowObj = {
+    location: { search: options.search || '?code=FACE-1' },
+    isSecureContext: true,
+    speechSynthesis,
+    SpeechSynthesisUtterance: function (t) { this.text = t; },
+    HaaziriVoice: voiceApi,
+    HaaziriFace: faceApi,
+    lucide: { createIcons: () => {} },
+    addEventListener: (ev, fn) => { winListeners[ev] = fn; }
+  };
+  windowObj.window = windowObj;
+
+  const ctx = {
+    window: windowObj,
+    document: {
+      documentElement: { lang: 'hi' },
+      visibilityState: 'visible',
+      getElementById: getEl,
+      createElement: () => makeEl('dyn'),
+      addEventListener: (ev, fn) => { docListeners[ev] = fn; }
+    },
+    navigator: {
+      mediaDevices: options.noCameraApi ? undefined : { getUserMedia },
+      serviceWorker: {
+        register: async (scriptUrl, opts) => {
+          swRegistrations.push({ scriptUrl, opts });
+          return {};
+        }
+      }
+    },
+    localStorage: { getItem: () => null, setItem: () => {} },
+    fetch: options.fetch,
+    FormData: class { constructor() { this.fields = {}; } append(k, v) { this.fields[k] = v; } },
+    URLSearchParams,
+    SpeechSynthesisUtterance: windowObj.SpeechSynthesisUtterance,
+    lucide: windowObj.lucide,
+    HaaziriVoice: voiceApi,
+    HaaziriFace: faceApi,
+    performance: { now: () => perfNowMs },
+    requestAnimationFrame: (fn) => { rafQueue.push(fn); return rafQueue.length; },
+    cancelAnimationFrame: () => {},
+    setInterval: () => 0,
+    clearInterval: () => {},
+    setTimeout: (fn, ms) => {
+      const id = nextTimerId++;
+      pendingTimers.set(id, { fn, ms });
+      return id;
+    },
+    clearTimeout: (id) => {
+      pendingTimers.delete(id);
+    },
+    console
+  };
+
+  vm.runInNewContext(script, ctx, { filename: 'worker.html' });
+
+  const realSetTimeout = globalThis.setTimeout;
+  async function flushMicrotasks(rounds = 2) {
+    for (let i = 0; i < rounds; i++) {
+      await new Promise(r => realSetTimeout(r, 0));
+    }
+  }
+
+  async function runNextFrame(advancePerfMs = 200) {
+    perfNowMs += advancePerfMs;
+    const fn = rafQueue.shift();
+    if (fn) {
+      await fn();
+      await flushMicrotasks();
+    }
+  }
+
+  function triggerTimersMatching(minMs, maxMs = minMs) {
+    for (const [id, entry] of Array.from(pendingTimers.entries())) {
+      if (entry.ms >= minMs && entry.ms <= maxMs) {
+        pendingTimers.delete(id);
+        entry.fn();
+      }
+    }
+  }
+
+  return {
+    ctx,
+    els,
+    spoken,
+    swRegistrations,
+    streamsCreated,
+    winListeners,
+    docListeners,
+    pendingTimers,
+    flushMicrotasks,
+    runNextFrame,
+    triggerTimersMatching
+  };
+}
+
+test('worker.html defaults to face mode, completes blink liveness, prevents double-tap, and performs shared-phone reset', async () => {
+  const frames = [
+    { face: [makeReadyFace([1, 0, 0, 0])], gesture: [] },
+    { face: [makeReadyFace([1, 0, 0, 0])], gesture: [{ gesture: 'blink left eye' }] },
+    { face: [makeReadyFace([1, 0, 0, 0])], gesture: [] }
+  ];
+  let frameIdx = 0;
+  let identifyCalls = 0;
+  let punchCalls = [];
+  let resolvePunchFetch = null;
+
+  const harness = bootWorkerFaceHarness({
+    human: {
+      detect: async () => frames[Math.min(frameIdx++, frames.length - 1)]
+    },
+    fetch: async (url, init) => {
+      const sUrl = String(url);
+      if (sUrl.includes('/api/worker/workspace/')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            workspace: {
+              company_id: 'FACE-1',
+              company_name: 'Apex Factory',
+              enrolled_face_count: 2,
+              geofence: { enabled: false, latitude: 28.5, longitude: 77.2, radius_meters: 150 },
+              workers: [
+                { worker_id: '101', name: 'Ramesh Kumar', hindi_name: 'रमेश कुमार', has_pin: true, has_face: true },
+                { worker_id: '102', name: 'Suresh Verma', hindi_name: 'सुरेश वर्मा', has_pin: false, has_face: true }
+              ]
+            }
+          })
+        };
+      }
+      if (sUrl.includes('/api/worker/identify-face')) {
+        identifyCalls++;
+        const parsed = JSON.parse(init.body);
+        assert.equal(parsed.company_code, 'FACE-1');
+        assert.ok(Array.isArray(parsed.embedding) && parsed.embedding.length === 4);
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            matched: true,
+            worker_id: '101',
+            name: 'Ramesh Kumar',
+            hindi_name: 'रमेश कुमार',
+            face_thumb: 'data:image/jpeg;base64,/9j/ramesh',
+            suggested_punch_type: 'OUT',
+            has_pin: true
+          })
+        };
+      }
+      if (sUrl.includes('/api/worker/punch')) {
+        punchCalls.push(init.body.fields);
+        return new Promise((resolve) => {
+          resolvePunchFetch = () => resolve({
+            ok: true,
+            status: 200,
+            json: async () => ({
+              success: true,
+              worker_id: '101',
+              worker_name_hi: 'रमेश कुमार',
+              worker_name_en: 'Ramesh Kumar',
+              punch_type: 'OUT',
+              time: '18:05',
+              gps_available: false,
+              distance_meters: -1,
+              speech_hi: 'नमस्ते रमेश कुमार जी! आपकी प्रस्थान दर्ज हो गई है।',
+              speech_en: 'Ramesh Kumar, Punch out recorded at 18:05.'
+            })
+          });
+        });
+      }
+      throw new Error('Unexpected fetch URL: ' + sUrl);
+    }
+  });
+
+  await harness.flushMicrotasks(2);
+
+  // Silent SW registration without push prompts
+  assert.equal(harness.swRegistrations.length, 1);
+  assert.equal(harness.swRegistrations[0].scriptUrl, '/sw.js');
+  assert.equal(harness.swRegistrations[0].opts.scope, '/');
+
+  // Defaulted to face scanner mode, manual & action pad hidden until match
+  assert.equal(harness.els['face-scanner-panel'].classList.contains('hidden'), false);
+  assert.equal(harness.els['manual-punch-panel'].classList.contains('hidden'), true);
+  assert.equal(harness.els['punch-action-wrap'].classList.contains('hidden'), true);
+  assert.equal(harness.streamsCreated.length, 1);
+  assert.equal(harness.streamsCreated[0]._track.stopped, false);
+
+  // Initial synchronous loop call already processed Frame 0 (open -> wait_blink) and announced once
+  assert.equal(harness.els['face-status-banner'].getAttribute('data-scan-state'), 'wait_blink');
+  assert.equal(harness.spoken.length, 1);
+
+  // 8-10s low-light tip appears without hanging if no blink yet
+  harness.triggerTimersMatching(8000, 10000);
+  assert.equal(harness.els['face-lowlight-hint'].classList.contains('hidden'), false);
+
+  // Drive blink -> open frames
+  await harness.runNextFrame(); // blink
+  assert.equal(harness.els['face-status-banner'].getAttribute('data-scan-state'), 'blinking');
+  assert.equal(harness.spoken.length, 1); // Did not repeat voice prompt on blink frame
+
+  await harness.runNextFrame(); // reopen -> verified -> identify-face
+  await harness.flushMicrotasks(2);
+
+  assert.equal(identifyCalls, 1);
+  // Camera stopped cleanly on match
+  assert.equal(harness.streamsCreated[0]._track.stopped, true);
+  // Confirmation card + pre-selected OUT + active dominant punch button
+  assert.equal(harness.els['face-match-card'].classList.contains('hidden'), false);
+  assert.equal(harness.els['punch-action-wrap'].classList.contains('hidden'), false);
+  assert.equal(harness.els['match-worker-name'].textContent, 'रमेश कुमार');
+  assert.match(harness.els['match-instruction-text'].textContent, /लाल बटन दबाएं/);
+  assert.equal(harness.els['mode-tab-out'].getAttribute('aria-checked'), 'true');
+
+  // Rapid double-tap on submitPunch -> only 1 in-flight request, button disabled while in flight
+  const p1 = harness.ctx.submitPunch('OUT');
+  const p2 = harness.ctx.submitPunch('OUT');
+  assert.equal(harness.els['btn-dominant-punch'].disabled, true);
+  await harness.flushMicrotasks(4);
+  assert.equal(punchCalls.length, 1);
+  assert.equal(punchCalls[0].worker_id, '101');
+  assert.equal(punchCalls[0].punch_type, 'OUT');
+  assert.ok(punchCalls[0].face_embedding);
+
+  resolvePunchFetch();
+  await Promise.all([p1, p2]);
+  await harness.flushMicrotasks(6);
+
+  assert.equal(harness.els['btn-dominant-punch'].disabled, false);
+  assert.equal(harness.els['result-modal'].classList.contains('hidden'), false);
+  assert.match(harness.els['btn-modal-close'].textContent, /अगला कर्मचारी/);
+  assert.equal(harness.els['modal-countdown'].classList.contains('hidden'), false);
+
+  // Tapping "Hear confirmation" pauses 5s auto-reset countdown
+  harness.ctx.replayLastSpeech();
+  assert.match(harness.els['modal-countdown'].textContent, /रुका हुआ|paused/);
+
+  // Closing modal triggers shared-phone reset and restarts scanner for Worker 2
+  harness.ctx.closeResultModal();
+  await harness.flushMicrotasks(10);
+  assert.equal(harness.els['result-modal'].classList.contains('hidden'), true);
+  assert.equal(harness.els['face-match-card'].classList.contains('hidden'), true);
+  assert.equal(harness.els['punch-action-wrap'].classList.contains('hidden'), true);
+  assert.equal(harness.streamsCreated.length, 2);
+
+  // Cleanup camera via pagehide listener
+  harness.winListeners.pagehide();
+  assert.equal(harness.streamsCreated[1]._track.stopped, true);
+
+  // Language switch updates W_COPY & dynamic UI
+  harness.ctx.setLang('en');
+  assert.equal(harness.els['txt-switch-to-manual'].textContent, 'Use Name / PIN');
+  assert.equal(harness.els['lbl-face-scan-title'].textContent, 'Face Attendance Scanner');
+});
+
+test('worker.html shared-phone 5-second auto-reset countdown automatically clears and restarts for Worker 2', async () => {
+  const frames = [
+    { face: [makeReadyFace([1, 0, 0, 0])], gesture: [] },
+    { face: [makeReadyFace([1, 0, 0, 0])], gesture: [{ gesture: 'blink right eye' }] },
+    { face: [makeReadyFace([1, 0, 0, 0])], gesture: [] }
+  ];
+  let idx = 0;
+
+  const harness = bootWorkerFaceHarness({
+    cropFaceThumbDataURL: () => '',
+    human: { detect: async () => frames[Math.min(idx++, frames.length - 1)] },
+    fetch: async (url) => {
+      const sUrl = String(url);
+      if (sUrl.includes('/api/worker/workspace/')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            workspace: {
+              company_id: 'FACE-1',
+              company_name: 'Apex Factory',
+              enrolled_face_count: 1,
+              geofence: { enabled: false },
+              workers: [
+                { worker_id: '101', name: 'Ramesh Kumar', hindi_name: 'रमेश कुमार', has_pin: true, has_face: true }
+              ]
+            }
+          })
+        };
+      }
+      if (sUrl.includes('/api/worker/identify-face')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            matched: true,
+            worker_id: '101',
+            name: 'Ramesh Kumar',
+            hindi_name: 'रमेश कुमार',
+            face_thumb: '',
+            suggested_punch_type: 'IN',
+            has_pin: true
+          })
+        };
+      }
+      if (sUrl.includes('/api/worker/punch')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            success: true,
+            worker_id: '101',
+            worker_name_hi: 'रमेश कुमार',
+            worker_name_en: 'Ramesh Kumar',
+            punch_type: 'IN',
+            time: '08:31',
+            gps_available: false,
+            distance_meters: -1,
+            speech_hi: 'ok',
+            speech_en: 'ok'
+          })
+        };
+      }
+      throw new Error('Unexpected URL: ' + sUrl);
+    }
+  });
+
+  await harness.flushMicrotasks(2);
+  await harness.runNextFrame(); // blink
+  await harness.runNextFrame(); // reopen -> verified
+  await harness.flushMicrotasks(2);
+
+  // Initials fallback rendered when face_thumb is empty
+  assert.equal(harness.els['match-thumb-box'].textContent, 'RK');
+  assert.equal(harness.els['mode-tab-in'].getAttribute('aria-checked'), 'true');
+
+  await harness.ctx.submitPunch('IN');
+  await harness.flushMicrotasks(6);
+  assert.equal(harness.els['result-modal'].classList.contains('hidden'), false);
+  assert.match(harness.els['modal-countdown'].textContent, /5 सेकंड/);
+
+  // Advance 5 x 1000ms ticks -> auto-resets and restarts camera cleanly
+  for (let tick = 0; tick < 5; tick++) {
+    harness.triggerTimersMatching(1000, 1000);
+    await harness.flushMicrotasks(4);
+  }
+  await harness.flushMicrotasks(8);
+  assert.equal(harness.els['result-modal'].classList.contains('hidden'), true);
+  assert.equal(harness.els['face-match-card'].classList.contains('hidden'), true);
+  assert.equal(harness.streamsCreated.length, 2);
+
+  harness.ctx.stopFaceScanner();
+});
+
+test('worker.html fallback enforces backup PIN or blocks un-PINned face-enrolled worker, and recovers from camera denial', async () => {
+  let punchCalls = 0;
+  const harness = bootWorkerFaceHarness({
+    getUserMedia: async () => {
+      const err = new Error('Permission denied');
+      err.name = 'NotAllowedError';
+      throw err;
+    },
+    fetch: async (url) => {
+      const sUrl = String(url);
+      if (sUrl.includes('/api/worker/workspace/')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            workspace: {
+              company_id: 'FACE-1',
+              company_name: 'Apex Factory',
+              enrolled_face_count: 2,
+              geofence: { enabled: false },
+              workers: [
+                { worker_id: '101', name: 'Ramesh Kumar', hindi_name: 'रमेश कुमार', has_pin: true, has_face: true },
+                { worker_id: '102', name: 'Suresh Verma', hindi_name: 'सुरेश वर्मा', has_pin: false, has_face: true },
+                { worker_id: '103', name: 'Karan Das', hindi_name: 'करण दास', has_pin: false, has_face: false }
+              ]
+            }
+          })
+        };
+      }
+      if (sUrl.includes('/api/worker/punch')) {
+        punchCalls++;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            success: true,
+            worker_id: '101',
+            worker_name_hi: 'रमेश कुमार',
+            worker_name_en: 'Ramesh Kumar',
+            punch_type: 'IN',
+            time: '09:00',
+            gps_available: false,
+            distance_meters: -1,
+            speech_hi: 'ok',
+            speech_en: 'ok'
+          })
+        };
+      }
+      throw new Error('Unexpected URL: ' + sUrl);
+    }
+  });
+
+  await harness.flushMicrotasks(12);
+
+  // Camera denied surfaces error box + fallback CTA cleanly
+  assert.equal(harness.els['face-scanner-error'].classList.contains('hidden'), false);
+  assert.match(harness.els['face-error-msg'].textContent, /कैमरा अनुमति बंद/);
+
+  // Switch to Name + PIN fallback
+  harness.ctx.switchToManualMode();
+  assert.equal(harness.els['face-scanner-panel'].classList.contains('hidden'), true);
+  assert.equal(harness.els['manual-punch-panel'].classList.contains('hidden'), false);
+  assert.equal(harness.els['btn-switch-to-face'].classList.contains('hidden'), false);
+
+  // Select worker 102 (has_face: true, has_pin: false) -> warning shown, button disabled, guaranteed 401 blocked
+  harness.ctx.selectWorker('102');
+  assert.equal(harness.els['fallback-face-warning'].classList.contains('hidden'), false);
+  assert.equal(harness.els['pin-box'].classList.contains('hidden'), true);
+  assert.equal(harness.els['btn-dominant-punch'].disabled, true);
+
+  await harness.ctx.submitPunch('IN');
+  assert.equal(punchCalls, 0);
+  assert.equal(harness.els['result-modal'].classList.contains('hidden'), false);
+  harness.ctx.closeResultModal();
+
+  // Select worker 101 (has_face: true, has_pin: true) -> PIN shown, warning hidden, allowed with PIN
+  harness.ctx.selectWorker('101');
+  assert.equal(harness.els['fallback-face-warning'].classList.contains('hidden'), true);
+  assert.equal(harness.els['pin-box'].classList.contains('hidden'), false);
+  assert.equal(harness.els['btn-dominant-punch'].disabled, false);
+
+  harness.els['worker-pin-input'].value = '4321';
+  await harness.ctx.submitPunch('IN');
+  assert.equal(punchCalls, 1);
+
+  // Clean up modal / countdown timers cleanly
+  harness.ctx.closeResultModal();
+  harness.ctx.stopFaceScanner();
 });

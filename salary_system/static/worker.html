@@ -15,6 +15,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Mono:wght@500;600;700&family=IBM+Plex+Sans:wght@500;600;700&family=Noto+Sans+Devanagari:wght@500;600;700&family=Tiro+Devanagari+Hindi:ital@0;1&display=swap" rel="stylesheet">
   <script src="vendor/lucide.min.js"></script>
   <script src="/worker_voice.js"></script>
+  <script src="vendor/face-scanner.js"></script>
   <link rel="stylesheet" href="haaziri.css">
   <style>
     /* ========================================================================
@@ -636,6 +637,358 @@
     .dominant-punch-btn.mode-out {
       background-color: var(--stamp-red);
     }
+    .dominant-punch-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      box-shadow: none;
+      transform: none;
+    }
+
+    /* Face Scanner Panel & Confirmation Card (Daylight Bahi-Khata Style) */
+    .face-scanner-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .face-panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .mode-switch-pill-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 48px;
+      padding: 8px 13px;
+      border: 2px solid var(--ink-navy);
+      border-radius: 2px;
+      background: var(--print-sheet);
+      color: var(--ink-navy);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .mode-switch-pill-btn:hover {
+      background: var(--paper-bright);
+    }
+
+    .scan-face-cta-btn {
+      width: 100%;
+      min-height: 58px;
+      padding: 12px 16px;
+      margin-bottom: 4px;
+      border: 2px solid var(--ink);
+      border-radius: 2px;
+      background: var(--ink-navy);
+      color: #FFFFFF;
+      box-shadow: 3px 3px 0 var(--punch-green);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      font-family: var(--font-sans);
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .scan-face-cta-btn:hover {
+      background: var(--ink-navy-hover);
+    }
+
+    .face-stage-card {
+      background: var(--paper-bright);
+      border: 2px solid var(--ink);
+      border-radius: 2px;
+      padding: 12px;
+      box-shadow: 4px 4px 0 var(--ink-navy);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .face-viewfinder {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      max-height: 310px;
+      background: #0E1B2E;
+      border: 2px solid var(--ink);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .face-viewfinder video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transform: scaleX(-1);
+    }
+
+    .face-oval-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+    .face-oval-guide {
+      width: 56%;
+      height: 76%;
+      border: 3px dashed rgba(250, 246, 238, 0.88);
+      border-radius: 50%;
+      box-shadow: 0 0 0 9999px rgba(14, 27, 46, 0.36);
+      transition: border-color 140ms ease, border-style 140ms ease, box-shadow 140ms ease;
+    }
+    .face-oval-guide.ready {
+      border-color: #22C55E;
+      border-style: solid;
+    }
+    .face-oval-guide.warn {
+      border-color: #F59E0B;
+      border-style: solid;
+    }
+    .face-oval-guide.blinking {
+      border-color: #4ADE80;
+      border-style: solid;
+      box-shadow: 0 0 0 9999px rgba(14, 27, 46, 0.28), inset 0 0 0 4px rgba(74, 222, 128, 0.55);
+    }
+
+    @keyframes blinkPulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.04); opacity: 0.82; }
+    }
+
+    .face-blink-badge {
+      position: absolute;
+      left: 50%;
+      bottom: 10px;
+      transform: translateX(-50%);
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 2px;
+      border: 2px solid var(--ink);
+      background: #FFFFFF;
+      color: var(--ink);
+      font-size: 13.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      box-shadow: 2px 2px 0 var(--ink);
+      pointer-events: none;
+    }
+    .face-blink-badge[data-blink="prompt"] {
+      background: var(--punch-green);
+      color: #FFFFFF;
+      border-color: #FFFFFF;
+      animation: blinkPulse 1.15s ease-in-out infinite;
+    }
+    .face-blink-badge[data-blink="blinking"] {
+      background: var(--ochre-soft);
+      color: #78350F;
+      border-color: var(--ink);
+    }
+
+    .face-status-banner {
+      border: 2px solid var(--ink-navy);
+      border-radius: 2px;
+      padding: 11px 13px;
+      background: var(--print-sheet);
+      color: var(--ink);
+      font-size: 15.5px;
+      font-weight: 700;
+      line-height: 1.35;
+      text-align: center;
+    }
+    .face-status-banner[data-scan-state="wait_blink"],
+    .face-status-banner[data-scan-state="blinking"] {
+      background: var(--punch-green-soft);
+      border-color: var(--punch-green);
+      color: var(--punch-green);
+    }
+    .face-status-banner[data-scan-state="loading"],
+    .face-status-banner[data-scan-state="verifying"],
+    .face-status-banner[data-scan-state="warn"] {
+      background: var(--ochre-soft);
+      border-color: var(--ochre);
+      color: #78350F;
+    }
+    .face-status-banner[data-scan-state="error"] {
+      background: var(--stamp-red-soft);
+      border-color: var(--stamp-red);
+      color: var(--stamp-red);
+    }
+
+    .face-lowlight-hint {
+      border: 2px solid var(--ochre);
+      border-radius: 2px;
+      background: var(--ochre-soft);
+      color: #78350F;
+      padding: 10px 12px;
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1.4;
+    }
+
+    .face-controls-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .face-controls-row button {
+      flex: 1 1 140px;
+      min-height: 48px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      border: 2px solid var(--ink-navy);
+      border-radius: 2px;
+      background: var(--print-sheet);
+      color: var(--ink-navy);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 700;
+      padding: 8px 12px;
+      cursor: pointer;
+    }
+
+    .face-error-box {
+      border: 2px solid var(--stamp-red);
+      border-radius: 2px;
+      background: var(--stamp-red-soft);
+      color: var(--stamp-red);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .face-error-msg {
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1.4;
+      color: var(--ink);
+    }
+    .face-error-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .face-error-actions button {
+      flex: 1 1 150px;
+      min-height: 52px;
+    }
+
+    .face-match-card {
+      background: var(--punch-green-soft);
+      border: 2.5px solid var(--punch-green);
+      border-radius: 2px;
+      box-shadow: 4px 4px 0 var(--ink);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .face-match-top {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .face-match-thumb {
+      width: 96px;
+      height: 96px;
+      border: 2px solid var(--ink);
+      border-radius: 2px;
+      background: var(--print-sheet);
+      flex-shrink: 0;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--ink-navy);
+    }
+    .face-match-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .face-match-name {
+      font-family: var(--font-display);
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.2;
+      margin-top: 4px;
+    }
+    .face-match-meta {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      margin-top: 3px;
+    }
+    .face-match-instruction {
+      background: var(--print-sheet);
+      border: 2px solid var(--ink);
+      border-radius: 2px;
+      padding: 10px 12px;
+      font-size: 15.5px;
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.4;
+    }
+    .face-not-me-btn {
+      width: 100%;
+      min-height: 50px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border: 2px solid var(--ink-navy);
+      border-radius: 2px;
+      background: var(--print-sheet);
+      color: var(--ink-navy);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .fallback-warning-box {
+      border: 2px solid var(--stamp-red);
+      border-radius: 2px;
+      background: var(--stamp-red-soft);
+      color: var(--ink);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 14.5px;
+      font-weight: 700;
+      line-height: 1.4;
+    }
+
+    .modal-countdown-note {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink-navy);
+      margin: 0 0 12px;
+      padding: 8px 10px;
+      background: var(--ochre-soft);
+      border: 1.5px solid var(--ochre);
+      border-radius: 2px;
+    }
 
     .dominant-btn-title {
       font-family: var(--font-display);
@@ -784,54 +1137,148 @@
 
     <!-- WORKER PUNCH TICKET BODY -->
     <main class="ticket-body">
-      <div>
-        <div class="section-head">
+      <!-- FACE SCANNER PANEL (Default when enrolled faces > 0) -->
+      <section class="face-scanner-panel hidden" id="face-scanner-panel" aria-label="Face attendance scanner">
+        <div class="face-panel-head">
           <div>
-            <div class="section-label" id="lbl-select-worker">अपना नाम चुनें</div>
-            <div style="font-size:13.5px; font-weight:600; color:var(--ink-muted);" id="lbl-select-worker-sub">Select your name</div>
+            <div class="section-label" id="lbl-face-scan-title">चेहरे से हाज़िरी लगाएं</div>
+            <div style="font-size:13.5px; font-weight:600; color:var(--ink-muted);" id="lbl-face-scan-sub">Look at camera &amp; blink once</div>
           </div>
-          <button type="button" class="voice-lookup-btn" id="btn-voice-search" aria-pressed="false" onclick="startVoiceLookup()">
-            <i data-lucide="mic" width="18" height="18"></i>
-            <span id="txt-voice-search">बोलकर खोजें</span>
+          <button type="button" class="mode-switch-pill-btn" id="btn-switch-to-manual" onclick="switchToManualMode()">
+            <i data-lucide="keyboard" width="18" height="18"></i>
+            <span id="txt-switch-to-manual">नाम / पिन से लगाएं • Use Name / PIN</span>
           </button>
         </div>
 
-        <div class="search-box" id="worker-search-wrap">
-          <i data-lucide="search" width="18" height="18" class="search-lead-icon"></i>
-          <input type="text" id="worker-search-input" oninput="onSearchInputChange()" placeholder="नाम या आईडी से खोजें · Search name...">
-          <button type="button" class="search-clear-btn hidden" id="btn-clear-search" onclick="clearWorkerSearch()" aria-label="Clear search" title="Clear">
-            <i data-lucide="x" width="18" height="18"></i>
-          </button>
-        </div>
+        <div class="face-stage-card" id="face-scanner-stage-wrap">
+          <div class="face-viewfinder" id="face-viewfinder">
+            <video id="face-video" autoplay playsinline muted></video>
+            <div class="face-oval-overlay" aria-hidden="true">
+              <div class="face-oval-guide" id="face-oval-guide"></div>
+            </div>
+            <div class="face-blink-badge hidden" id="face-blink-indicator" data-blink="idle">
+              <i data-lucide="eye" width="16" height="16"></i>
+              <span id="txt-face-blink-badge">एक बार पलक झपकाएं</span>
+            </div>
+          </div>
 
-        <div class="voice-status-strip hidden" id="voice-search-status" role="status" aria-live="polite"></div>
+          <div class="face-status-banner" id="face-status-banner" data-scan-state="loading" role="status" aria-live="polite">
+            चेहरा स्कैनर लोड हो रहा है... (Loading AI...)
+          </div>
 
-        <div class="worker-grid" id="worker-grid"></div>
-      </div>
+          <div class="face-lowlight-hint hidden" id="face-lowlight-hint">
+            संकेत: पलक नहीं दिखी? कृपया अच्छी रोशनी में आएं, चश्मा हटाएं, या "नाम / पिन से लगाएं" दबाएं।
+          </div>
 
-      <!-- Worker PIN Strip -->
-      <div class="pin-strip hidden" id="pin-box">
-        <div>
-          <label for="worker-pin-input" id="lbl-worker-pin">अपना 4-अंकीय पिन दर्ज करें (Enter PIN)</label>
-          <div style="font-size:14px; font-weight:600; color:var(--ink-muted); margin-top:2px;" id="lbl-worker-pin-sub">पंच लगाने से पहले पिन आवश्यक है</div>
-        </div>
-        <div class="pin-input-row">
-          <div class="pin-field-wrap">
-            <input type="password" id="worker-pin-input" maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="••••" oninput="onPinInputChange()">
-            <button type="button" class="pin-toggle-btn" id="btn-toggle-pin" onclick="togglePinVisibility()" aria-label="Show PIN" title="Show PIN">
-              <i data-lucide="eye" width="18" height="18"></i>
+          <div class="face-error-box hidden" id="face-scanner-error" role="alert">
+            <div class="face-error-msg" id="face-error-msg"></div>
+            <div class="face-error-actions">
+              <button type="button" class="btn btn-primary" id="btn-face-err-retry" onclick="resetFaceScanForRetry()">
+                <i data-lucide="refresh-cw" width="18" height="18"></i>
+                <span id="txt-face-err-retry">दोबारा स्कैन करें</span>
+              </button>
+              <button type="button" class="btn btn-secondary" id="btn-face-err-manual" onclick="switchToManualMode()">
+                <i data-lucide="keyboard" width="18" height="18"></i>
+                <span id="txt-face-err-manual">नाम / पिन से लगाएं</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="face-controls-row" id="face-controls-row">
+            <button type="button" id="btn-face-retry" onclick="resetFaceScanForRetry()">
+              <i data-lucide="refresh-cw" width="17" height="17"></i>
+              <span id="txt-face-retry">दोबारा स्कैन करें</span>
+            </button>
+            <button type="button" id="btn-face-voice-hint" onclick="speakCurrentFaceGuidance()">
+              <i data-lucide="volume-2" width="17" height="17"></i>
+              <span id="txt-face-voice-hint">आवाज़ में सुनें</span>
             </button>
           </div>
-          <button type="button" class="voice-lookup-btn voice-pin-btn" id="btn-voice-pin" aria-pressed="false" onclick="startVoicePin()">
-            <i data-lucide="mic" width="18" height="18"></i>
-            <span id="txt-voice-pin">बोलकर पिन डालें</span>
+        </div>
+
+        <!-- MATCHED CONFIRMATION CARD (Hidden until identified) -->
+        <div class="face-match-card hidden" id="face-match-card" role="region" aria-live="polite">
+          <div class="face-match-top">
+            <div class="face-match-thumb" id="match-thumb-box" aria-hidden="true"></div>
+            <div style="min-width:0; flex:1;">
+              <span class="stamp stamp-green" id="lbl-match-verified" style="font-size:11px; padding:3px 9px;">चेहरा सत्यापित • MATCHED</span>
+              <div class="face-match-name" id="match-worker-name">—</div>
+              <div class="mono face-match-meta" id="match-worker-meta">ID —</div>
+            </div>
+          </div>
+          <div class="face-match-instruction" id="match-instruction-text"></div>
+          <button type="button" class="face-not-me-btn" id="btn-not-me" onclick="resetFaceScanForRetry()">
+            <i data-lucide="rotate-ccw" width="18" height="18"></i>
+            <span id="txt-not-me">मैं नहीं हूँ / Scan again</span>
           </button>
         </div>
-        <div class="voice-status-strip hidden" id="pin-voice-status" role="status" aria-live="polite"></div>
-      </div>
+      </section>
+
+      <!-- MANUAL NAME + PIN FALLBACK PANEL -->
+      <section class="face-scanner-panel" id="manual-punch-panel" aria-label="Manual name and PIN attendance">
+        <button type="button" class="scan-face-cta-btn hidden" id="btn-switch-to-face" onclick="switchToFaceMode()">
+          <i data-lucide="scan-face" width="22" height="22"></i>
+          <span id="txt-switch-to-face">चेहरे से हाज़िरी • Scan Face</span>
+        </button>
+
+        <div>
+          <div class="section-head">
+            <div>
+              <div class="section-label" id="lbl-select-worker">अपना नाम चुनें</div>
+              <div style="font-size:13.5px; font-weight:600; color:var(--ink-muted);" id="lbl-select-worker-sub">Select your name</div>
+            </div>
+            <button type="button" class="voice-lookup-btn" id="btn-voice-search" aria-pressed="false" onclick="startVoiceLookup()">
+              <i data-lucide="mic" width="18" height="18"></i>
+              <span id="txt-voice-search">बोलकर खोजें</span>
+            </button>
+          </div>
+
+          <div class="search-box" id="worker-search-wrap">
+            <i data-lucide="search" width="18" height="18" class="search-lead-icon"></i>
+            <input type="text" id="worker-search-input" oninput="onSearchInputChange()" placeholder="नाम या आईडी से खोजें · Search name...">
+            <button type="button" class="search-clear-btn hidden" id="btn-clear-search" onclick="clearWorkerSearch()" aria-label="Clear search" title="Clear">
+              <i data-lucide="x" width="18" height="18"></i>
+            </button>
+          </div>
+
+          <div class="voice-status-strip hidden" id="voice-search-status" role="status" aria-live="polite"></div>
+
+          <div class="worker-grid" id="worker-grid"></div>
+        </div>
+
+        <!-- Warning when face-enrolled worker has no backup PIN -->
+        <div class="fallback-warning-box hidden" id="fallback-face-warning" role="alert">
+          <div id="txt-fallback-face-warning"></div>
+          <button type="button" class="btn btn-primary hidden" id="btn-warning-scan-face" onclick="switchToFaceMode()" style="min-height:48px;">
+            <i data-lucide="scan-face" width="18" height="18"></i>
+            <span id="txt-warning-scan-face">चेहरे से हाज़िरी • Scan Face</span>
+          </button>
+        </div>
+
+        <!-- Worker PIN Strip -->
+        <div class="pin-strip hidden" id="pin-box">
+          <div>
+            <label for="worker-pin-input" id="lbl-worker-pin">अपना 4-अंकीय पिन दर्ज करें (Enter PIN)</label>
+            <div style="font-size:14px; font-weight:600; color:var(--ink-muted); margin-top:2px;" id="lbl-worker-pin-sub">पंच लगाने से पहले पिन आवश्यक है</div>
+          </div>
+          <div class="pin-input-row">
+            <div class="pin-field-wrap">
+              <input type="password" id="worker-pin-input" maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="••••" oninput="onPinInputChange()">
+              <button type="button" class="pin-toggle-btn" id="btn-toggle-pin" onclick="togglePinVisibility()" aria-label="Show PIN" title="Show PIN">
+                <i data-lucide="eye" width="18" height="18"></i>
+              </button>
+            </div>
+            <button type="button" class="voice-lookup-btn voice-pin-btn" id="btn-voice-pin" aria-pressed="false" onclick="startVoicePin()">
+              <i data-lucide="mic" width="18" height="18"></i>
+              <span id="txt-voice-pin">बोलकर पिन डालें</span>
+            </button>
+          </div>
+          <div class="voice-status-strip hidden" id="pin-voice-status" role="status" aria-live="polite"></div>
+        </div>
+      </section>
 
       <!-- Mode Switch (IN vs OUT) + Single Dominant Punch Trigger -->
-      <div style="display:flex; flex-direction:column; gap:12px;">
+      <div id="punch-action-wrap" style="display:flex; flex-direction:column; gap:12px;">
         <div class="mode-switch-grid" role="radiogroup" aria-label="Punch type">
           <button type="button" class="mode-tab-btn active-in" id="mode-tab-in" role="radio" aria-checked="true" onclick="setPunchMode('IN')">
             <div>
@@ -883,6 +1330,17 @@
       <h2 style="font-size:22px; margin:0 0 8px; font-family:var(--font-display);" id="modal-title"></h2>
       <p style="font-size:16px; font-weight:600; color:var(--ink); margin:0 0 14px; line-height:1.45;" id="modal-msg"></p>
       <div class="mono" style="font-size:14px; font-weight:600; padding:10px; background:var(--paper); border:1.5px solid var(--ink-navy); margin-bottom:14px;" id="modal-geo"></div>
+      <div class="modal-countdown-note hidden" id="modal-countdown"></div>
+      <div class="face-error-actions hidden" id="modal-error-actions" style="margin-bottom:10px;">
+        <button type="button" class="btn btn-primary" id="btn-modal-retry-face" onclick="modalRetryFaceScan()">
+          <i data-lucide="scan-face" width="18" height="18"></i>
+          <span id="txt-modal-retry-face">पुनः स्कैन करें</span>
+        </button>
+        <button type="button" class="btn btn-secondary" id="btn-modal-use-manual" onclick="modalUseManualFallback()">
+          <i data-lucide="keyboard" width="18" height="18"></i>
+          <span id="txt-modal-use-manual">नाम / पिन से लगाएं</span>
+        </button>
+      </div>
       <div style="display:flex; flex-direction:column; gap:10px;">
         <button type="button" class="btn btn-secondary modal-action-btn" id="btn-modal-speak" onclick="replayLastSpeech()">
           <i data-lucide="volume-2" width="20" height="20"></i>
@@ -929,6 +1387,739 @@
     let geoWatchId = null;
     let geoStatus = 'pending';
     let geoForceFresh = false;
+
+    const FACE_SCAN_INTERVAL_MS = 120;
+    const FACE_LOW_LIGHT_HINT_MS = 9000;
+    const SHARED_PHONE_RESET_SECONDS = 5;
+
+    let enrolledFaceCount = 0;
+    let scannerState = {
+      mode: 'manual',
+      enrolledFaceCount: 0,
+      selectedWorkerId: '',
+      verifiedFaceEmbedding: null,
+      pinValue: ''
+    };
+    let verifiedFaceEmbedding = null;
+    let matchedWorkerMeta = null;
+    let lastScannedThumb = '';
+    let faceStream = null;
+    let faceRafId = 0;
+    let faceDetectInFlight = false;
+    let faceLastDetectAt = 0;
+    let faceSessionSeq = 0;
+    let faceIdentifySeq = 0;
+    let faceBlinkTracker = null;
+    let faceLowLightTimer = null;
+    let faceLowLightHintVisible = false;
+    let faceScannerPhase = 'idle'; // idle | loading | scanning | verifying | matched | error
+    let faceScannerDetail = 'searching';
+    let faceErrorHi = '';
+    let faceErrorEn = '';
+    let lastScanSpeechCue = '';
+    let lastScanSpeechAt = 0;
+    let punchSubmitting = false;
+    let pendingSharedPhoneReset = false;
+    let sharedResetTimerId = null;
+    let sharedResetRemaining = 0;
+    let sharedResetPaused = false;
+
+    function faceModule() {
+      if (typeof window !== 'undefined' && window.HaaziriFace) return window.HaaziriFace;
+      if (typeof HaaziriFace !== 'undefined') return HaaziriFace;
+      return null;
+    }
+
+    function safeShouldDefaultToFaceScanner(ws) {
+      const mod = faceModule();
+      if (mod && typeof mod.shouldDefaultToFaceScanner === 'function') {
+        return mod.shouldDefaultToFaceScanner(ws);
+      }
+      return Number(ws && (ws.enrolled_face_count ?? ws.enrolledFaceCount) || 0) > 0;
+    }
+
+    function safeResolveFallbackWorkerRule(w) {
+      const mod = faceModule();
+      if (mod && typeof mod.resolveFallbackWorkerRule === 'function') {
+        return mod.resolveFallbackWorkerRule(w);
+      }
+      const hasFace = Boolean(w && (w.has_face ?? w.hasFace));
+      const hasPin = Boolean(w && (w.has_pin ?? w.hasPin));
+      if (hasFace && !hasPin) {
+        return { allowSubmit: false, requirePin: true, blockReason: 'FACE_OR_OWNER_PIN_REQUIRED' };
+      }
+      return { allowSubmit: true, requirePin: hasPin, blockReason: '' };
+    }
+
+    function safeBuildInitialScannerState(countOrState) {
+      const mod = faceModule();
+      if (mod && typeof mod.buildInitialScannerState === 'function') {
+        return mod.buildInitialScannerState(countOrState);
+      }
+      const count = typeof countOrState === 'number'
+        ? Math.max(0, countOrState)
+        : Math.max(0, Number((countOrState && (countOrState.enrolledFaceCount ?? countOrState.enrolled_face_count)) || 0));
+      return {
+        mode: count > 0 ? 'face' : 'manual',
+        enrolledFaceCount: count,
+        selectedWorkerId: '',
+        verifiedFaceEmbedding: null,
+        pinValue: ''
+      };
+    }
+
+    function safeResetSharedPhoneState(state) {
+      const mod = faceModule();
+      if (mod && typeof mod.resetSharedPhoneState === 'function') {
+        return mod.resetSharedPhoneState(state);
+      }
+      return safeBuildInitialScannerState(state);
+    }
+
+    function registerFaceModelServiceWorker() {
+      try {
+        if (typeof navigator !== 'undefined' && navigator.serviceWorker && typeof navigator.serviceWorker.register === 'function') {
+          navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+        }
+      } catch (e) {}
+    }
+
+    function resolveFaceBox(face, frameWidth, frameHeight) {
+      if (!face || typeof face !== 'object') return null;
+      if (Array.isArray(face.box) && face.box.length >= 4 && face.box[2] > 0 && face.box[3] > 0) {
+        return face.box;
+      }
+      if (Array.isArray(face.boxRaw) && face.boxRaw.length >= 4 && frameWidth > 0 && frameHeight > 0) {
+        const w = Number(face.boxRaw[2]) * frameWidth;
+        const h = Number(face.boxRaw[3]) * frameHeight;
+        if (w > 0 && h > 0) {
+          return [Number(face.boxRaw[0]) * frameWidth, Number(face.boxRaw[1]) * frameHeight, w, h];
+        }
+      }
+      return null;
+    }
+
+    function nowPerfMs() {
+      return (typeof performance !== 'undefined' && typeof performance.now === 'function')
+        ? performance.now()
+        : Date.now();
+    }
+
+    function maybeSpeakScanTransition(cueKey, text) {
+      if (!text) return;
+      const now = Date.now();
+      if (cueKey === lastScanSpeechCue && (now - lastScanSpeechAt) < 7000) {
+        return;
+      }
+      lastScanSpeechCue = cueKey;
+      lastScanSpeechAt = now;
+      speak(text);
+    }
+
+    function stopFaceScannerCamera() {
+      faceSessionSeq += 1;
+      if (faceRafId && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(faceRafId);
+      }
+      faceRafId = 0;
+      if (faceLowLightTimer) {
+        clearTimeout(faceLowLightTimer);
+        faceLowLightTimer = null;
+      }
+      if (faceStream) {
+        try {
+          faceStream.getTracks().forEach(t => {
+            try { t.stop(); } catch (e) {}
+          });
+        } catch (e) {}
+        faceStream = null;
+      }
+      const video = document.getElementById('face-video');
+      if (video) {
+        try { if (typeof video.pause === 'function') video.pause(); } catch (e) {}
+        video.srcObject = null;
+      }
+      faceDetectInFlight = false;
+      if (faceBlinkTracker && typeof faceBlinkTracker.reset === 'function') {
+        faceBlinkTracker.reset();
+      }
+      faceBlinkTracker = null;
+    }
+
+    function stopFaceScanner() {
+      faceIdentifySeq += 1;
+      stopFaceScannerCamera();
+      faceScannerPhase = 'idle';
+      faceScannerDetail = 'searching';
+      faceLowLightHintVisible = false;
+      faceErrorHi = '';
+      faceErrorEn = '';
+      const errBox = document.getElementById('face-scanner-error');
+      if (errBox) errBox.classList.add('hidden');
+      const hintEl = document.getElementById('face-lowlight-hint');
+      if (hintEl) hintEl.classList.add('hidden');
+      const blinkBadge = document.getElementById('face-blink-indicator');
+      if (blinkBadge) blinkBadge.classList.add('hidden');
+      const oval = document.getElementById('face-oval-guide');
+      if (oval) oval.classList.remove('ready', 'warn', 'blinking');
+    }
+
+    function updateFaceScannerUI() {
+      const statusEl = document.getElementById('face-status-banner');
+      const oval = document.getElementById('face-oval-guide');
+      const blinkBadge = document.getElementById('face-blink-indicator');
+      const blinkTxt = document.getElementById('txt-face-blink-badge');
+      const hintEl = document.getElementById('face-lowlight-hint');
+      const errBox = document.getElementById('face-scanner-error');
+      const errMsgEl = document.getElementById('face-error-msg');
+      const controlsRow = document.getElementById('face-controls-row');
+
+      let bannerState = 'searching';
+      let bannerText = lang === 'hi'
+        ? 'कैमरे के घेरे में अपना चेहरा रखें'
+        : 'Center your face inside the oval';
+      let ovalClass = '';
+      let blinkState = '';
+      let blinkLabel = '';
+
+      if (faceScannerPhase === 'loading') {
+        bannerState = 'loading';
+        bannerText = lang === 'hi'
+          ? 'चेहरा स्कैनर लोड हो रहा है... (Loading AI...)'
+          : 'Loading face scanner AI...';
+      } else if (faceScannerPhase === 'verifying') {
+        bannerState = 'verifying';
+        bannerText = lang === 'hi'
+          ? 'चेहरे की पहचान हो रही है... (Verifying...)'
+          : 'Verifying face match...';
+      } else if (faceScannerPhase === 'error') {
+        bannerState = 'error';
+        bannerText = lang === 'hi'
+          ? (faceErrorHi || 'चेहरा स्कैन पूरा नहीं हो सका।')
+          : (faceErrorEn || 'Face scan could not complete.');
+      } else if (faceScannerPhase === 'scanning') {
+        if (faceScannerDetail === 'wait_blink') {
+          bannerState = 'wait_blink';
+          bannerText = lang === 'hi'
+            ? 'चेहरा मिल गया! अब एक बार पलक झपकाएं (Blink once!)'
+            : 'Face detected! Blink once to verify';
+          ovalClass = 'ready';
+          blinkState = 'prompt';
+          blinkLabel = lang === 'hi' ? 'एक बार पलक झपकाएं' : 'Blink once!';
+        } else if (faceScannerDetail === 'blinking') {
+          bannerState = 'blinking';
+          bannerText = lang === 'hi'
+            ? 'पलक दिखी — अब आँखें खोलें...'
+            : 'Blink detected — keep looking...';
+          ovalClass = 'blinking';
+          blinkState = 'blinking';
+          blinkLabel = lang === 'hi' ? 'आँखें खोलें...' : 'Opening eyes...';
+        } else if (faceScannerDetail === 'multiple_faces') {
+          bannerState = 'warn';
+          bannerText = lang === 'hi'
+            ? 'एक से अधिक चेहरे दिखे — कैमरे के सामने केवल 1 व्यक्ति रहें'
+            : 'Multiple faces detected — only 1 person in frame';
+          ovalClass = 'warn';
+        } else if (faceScannerDetail === 'poor_quality') {
+          bannerState = 'warn';
+          bannerText = lang === 'hi'
+            ? 'अच्छी रोशनी में कैमरे के थोड़ा पास आएं'
+            : 'Move closer in brighter light';
+          ovalClass = 'warn';
+        } else if (faceScannerDetail === 'blink_timeout') {
+          bannerState = 'warn';
+          bannerText = lang === 'hi'
+            ? 'पलक झपकने का समय समाप्त — फिर से कोशिश करें'
+            : 'Blink timed out — please look & blink again';
+          ovalClass = 'warn';
+        }
+      }
+
+      if (statusEl) {
+        statusEl.setAttribute('data-scan-state', bannerState);
+        statusEl.textContent = bannerText;
+      }
+      if (oval) {
+        oval.classList.remove('ready', 'warn', 'blinking');
+        if (ovalClass) oval.classList.add(ovalClass);
+      }
+      if (blinkBadge) {
+        if (blinkState) {
+          blinkBadge.classList.remove('hidden');
+          blinkBadge.setAttribute('data-blink', blinkState);
+          if (blinkTxt) blinkTxt.textContent = blinkLabel;
+        } else {
+          blinkBadge.classList.add('hidden');
+          blinkBadge.removeAttribute('data-blink');
+        }
+      }
+      if (hintEl) {
+        const showHint = faceScannerPhase === 'scanning' && faceLowLightHintVisible;
+        hintEl.classList.toggle('hidden', !showHint);
+        hintEl.textContent = lang === 'hi'
+          ? 'संकेत: पलक नहीं दिखी? कृपया अच्छी रोशनी में आएं, चश्मा हटाएं, या "नाम / पिन से लगाएं" दबाएं।'
+          : 'Tip: No blink detected yet? Move to brighter light, remove glasses, or tap "Use Name / PIN".';
+      }
+      if (errBox && errMsgEl) {
+        const isErr = faceScannerPhase === 'error';
+        errBox.classList.toggle('hidden', !isErr);
+        errMsgEl.textContent = isErr ? (lang === 'hi' ? faceErrorHi : faceErrorEn) : '';
+      }
+      if (controlsRow) {
+        controlsRow.classList.toggle('hidden', faceScannerPhase === 'error');
+      }
+    }
+
+    function speakCurrentFaceGuidance() {
+      stopSpeechCapture(true);
+      if (faceScannerPhase === 'error') {
+        speak(lang === 'hi' ? faceErrorHi : faceErrorEn);
+        return;
+      }
+      if (faceScannerDetail === 'wait_blink' || faceScannerDetail === 'blinking') {
+        speak(lang === 'hi'
+          ? 'चेहरा दिख रहा है। कृपया एक बार पलक झपकाएं।'
+          : 'Face detected. Please blink once.');
+        return;
+      }
+      speak(lang === 'hi'
+        ? 'कैमरे के घेरे में अपना चेहरा रखें और एक बार पलक झपकाएं। यदि चेहरा काम न करे तो ऊपर नाम या पिन बटन दबाएं।'
+        : 'Center your face inside the oval and blink once. Or tap Use Name and PIN.');
+    }
+
+    function getMatchWelcomeText(meta, mode) {
+      if (!meta) return '';
+      const nm = lang === 'hi'
+        ? (meta.hindi_name || meta.name || meta.worker_id)
+        : (meta.name || meta.hindi_name || meta.worker_id);
+      const isOut = mode === 'OUT';
+      if (lang === 'hi') {
+        return isOut
+          ? `नमस्ते ${nm} जी! छुट्टी के लिए लाल बटन दबाएं`
+          : `नमस्ते ${nm} जी! हाज़िरी लगाने के लिए हरा बटन दबाएं`;
+      }
+      return isOut
+        ? `Hello ${nm}! Tap the red button to Punch Out.`
+        : `Hello ${nm}! Tap the green button to Punch In.`;
+    }
+
+    function renderFaceMatchInstruction() {
+      const instrEl = document.getElementById('match-instruction-text');
+      if (!instrEl || !matchedWorkerMeta) return;
+      instrEl.textContent = getMatchWelcomeText(matchedWorkerMeta, activePunchMode);
+    }
+
+    function renderFaceMatchCard() {
+      const card = document.getElementById('face-match-card');
+      const thumbBox = document.getElementById('match-thumb-box');
+      const nameEl = document.getElementById('match-worker-name');
+      const metaEl = document.getElementById('match-worker-meta');
+      if (!card) return;
+
+      if (!matchedWorkerMeta || scannerState.mode !== 'face') {
+        card.classList.add('hidden');
+        return;
+      }
+
+      card.classList.remove('hidden');
+      const primaryName = lang === 'hi'
+        ? (matchedWorkerMeta.hindi_name || matchedWorkerMeta.name || matchedWorkerMeta.worker_id)
+        : (matchedWorkerMeta.name || matchedWorkerMeta.hindi_name || matchedWorkerMeta.worker_id);
+      const secondaryName = lang === 'hi'
+        ? (matchedWorkerMeta.name && matchedWorkerMeta.name !== primaryName ? matchedWorkerMeta.name : '')
+        : (matchedWorkerMeta.hindi_name && matchedWorkerMeta.hindi_name !== primaryName ? matchedWorkerMeta.hindi_name : '');
+
+      if (nameEl) nameEl.textContent = primaryName;
+      if (metaEl) {
+        metaEl.textContent = secondaryName
+          ? `${secondaryName} • ID ${matchedWorkerMeta.worker_id}`
+          : `ID ${matchedWorkerMeta.worker_id}`;
+      }
+      if (thumbBox) {
+        thumbBox.innerHTML = '';
+        const thumbUrl = String(matchedWorkerMeta.face_thumb || lastScannedThumb || '').trim();
+        if (thumbUrl.startsWith('data:image/')) {
+          const img = document.createElement('img');
+          img.src = thumbUrl;
+          img.alt = primaryName;
+          thumbBox.appendChild(img);
+        } else {
+          const src = String(matchedWorkerMeta.name || matchedWorkerMeta.hindi_name || 'W').trim();
+          const initials = src.split(/\s+/).filter(Boolean).map(p => p[0]).join('').slice(0, 2).toUpperCase() || 'W';
+          thumbBox.textContent = initials;
+        }
+      }
+      renderFaceMatchInstruction();
+    }
+
+    function syncPunchButtonState() {
+      const domBtn = document.getElementById('btn-dominant-punch');
+      if (!domBtn) return;
+      let blockedByManualRule = false;
+      if (scannerState.mode === 'manual' && selectedWorkerId) {
+        const w = workers.find(x => x.worker_id === selectedWorkerId);
+        const rule = safeResolveFallbackWorkerRule(w);
+        if (w && !rule.allowSubmit) {
+          blockedByManualRule = true;
+        }
+      }
+      const disabled = Boolean(punchSubmitting || blockedByManualRule);
+      domBtn.disabled = disabled;
+      domBtn.setAttribute('aria-disabled', String(disabled));
+    }
+
+    function applyScannerModeUI() {
+      const facePanel = document.getElementById('face-scanner-panel');
+      const manualPanel = document.getElementById('manual-punch-panel');
+      const stageWrap = document.getElementById('face-scanner-stage-wrap');
+      const matchCard = document.getElementById('face-match-card');
+      const actionWrap = document.getElementById('punch-action-wrap');
+      const switchFaceBtn = document.getElementById('btn-switch-to-face');
+
+      const inFaceMode = scannerState.mode === 'face' && enrolledFaceCount > 0;
+      const hasMatch = Boolean(inFaceMode && matchedWorkerMeta && verifiedFaceEmbedding);
+
+      if (facePanel) facePanel.classList.toggle('hidden', !inFaceMode);
+      if (manualPanel) manualPanel.classList.toggle('hidden', inFaceMode);
+      if (switchFaceBtn) switchFaceBtn.classList.toggle('hidden', !(enrolledFaceCount > 0));
+
+      if (inFaceMode) {
+        if (stageWrap) stageWrap.classList.toggle('hidden', hasMatch);
+        if (matchCard) matchCard.classList.toggle('hidden', !hasMatch);
+        if (actionWrap) actionWrap.classList.toggle('hidden', !hasMatch);
+      } else {
+        if (matchCard) matchCard.classList.add('hidden');
+        if (actionWrap) actionWrap.classList.remove('hidden');
+      }
+
+      if (hasMatch) {
+        renderFaceMatchCard();
+      }
+      updatePinUI();
+      syncPunchButtonState();
+    }
+
+    async function startFaceScanner() {
+      if (scannerState.mode !== 'face' || !workspaceLoaded || enrolledFaceCount <= 0) {
+        return;
+      }
+      stopFaceScanner();
+      const seq = ++faceSessionSeq;
+
+      selectedWorkerId = '';
+      verifiedFaceEmbedding = null;
+      matchedWorkerMeta = null;
+      lastScannedThumb = '';
+      lastScanSpeechCue = '';
+      lastScanSpeechAt = 0;
+      scannerState.selectedWorkerId = '';
+      scannerState.verifiedFaceEmbedding = null;
+      faceLowLightHintVisible = false;
+      faceScannerPhase = 'loading';
+      faceScannerDetail = 'searching';
+      applyScannerModeUI();
+      updateFaceScannerUI();
+
+      if (window.isSecureContext === false) {
+        faceScannerPhase = 'error';
+        faceErrorHi = 'कैमरा केवल HTTPS या localhost पर चलता है — कृपया "नाम / पिन से लगाएं" दबाएं।';
+        faceErrorEn = 'Camera requires HTTPS or localhost — please tap "Use Name / PIN".';
+        updateFaceScannerUI();
+        speak(lang === 'hi' ? faceErrorHi : faceErrorEn);
+        return;
+      }
+
+      const faceApi = faceModule();
+      if (!faceApi || typeof faceApi.createHumanInstance !== 'function') {
+        faceScannerPhase = 'error';
+        faceErrorHi = 'फेस स्कैनर मॉड्यूल लोड नहीं हो सका — कृपया "नाम / पिन से लगाएं" दबाएं।';
+        faceErrorEn = 'Face scanner module failed to load — please tap "Use Name / PIN".';
+        updateFaceScannerUI();
+        speak(lang === 'hi' ? faceErrorHi : faceErrorEn);
+        return;
+      }
+
+      if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+        faceScannerPhase = 'error';
+        faceErrorHi = 'इस डिवाइस या ब्राउज़र में कैमरा उपलब्ध नहीं है — कृपया "नाम / पिन से लगाएं" का उपयोग करें।';
+        faceErrorEn = 'Camera is unavailable in this browser — please use Name / PIN.';
+        updateFaceScannerUI();
+        speak(lang === 'hi' ? faceErrorHi : faceErrorEn);
+        return;
+      }
+
+      let obtainedStream = null;
+      try {
+        obtainedStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+          audio: false
+        });
+        if (seq !== faceSessionSeq || scannerState.mode !== 'face') {
+          try { obtainedStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} }); } catch (e) {}
+          return;
+        }
+        faceStream = obtainedStream;
+        const video = document.getElementById('face-video');
+        if (video) {
+          video.srcObject = obtainedStream;
+          if (typeof video.play === 'function') {
+            await video.play().catch(() => {});
+          }
+        }
+
+        const human = await faceApi.createHumanInstance();
+        if (seq !== faceSessionSeq || scannerState.mode !== 'face') {
+          stopFaceScannerCamera();
+          return;
+        }
+
+        faceBlinkTracker = faceApi.createBlinkTracker(6000);
+        faceScannerPhase = 'scanning';
+        faceScannerDetail = 'searching';
+        faceLastDetectAt = 0;
+        updateFaceScannerUI();
+
+        faceLowLightTimer = setTimeout(() => {
+          if (seq !== faceSessionSeq || faceScannerPhase !== 'scanning') return;
+          faceLowLightHintVisible = true;
+          updateFaceScannerUI();
+        }, FACE_LOW_LIGHT_HINT_MS);
+
+        runFaceScanLoop(human, seq);
+      } catch (err) {
+        if (obtainedStream) {
+          try { obtainedStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} }); } catch (e) {}
+        }
+        if (seq !== faceSessionSeq || scannerState.mode !== 'face') return;
+        stopFaceScannerCamera();
+        const errName = err && err.name ? err.name : '';
+        const isDenied = errName === 'NotAllowedError' || errName === 'PermissionDeniedError';
+        const isMissingCam = errName === 'NotFoundError' || errName === 'NotReadableError' || errName === 'DevicesNotFoundError';
+        if (isDenied) {
+          faceErrorHi = 'कैमरा अनुमति बंद है — कृपया ब्राउज़र में Camera Allow करें या "नाम / पिन से लगाएं" दबाएं।';
+          faceErrorEn = 'Camera permission denied — allow camera access or tap "Use Name / PIN".';
+        } else if (isMissingCam) {
+          faceErrorHi = 'कैमरा उपलब्ध नहीं है या किसी अन्य ऐप में चल रहा है — कृपया "नाम / पिन से लगाएं" का उपयोग करें।';
+          faceErrorEn = 'Camera unavailable or in use — please use Name / PIN instead.';
+        } else {
+          faceErrorHi = 'चेहरा स्कैनर AI लोड नहीं हो सका (इंटरनेट जांचें) — कृपया "नाम / पिन से लगाएं" दबाएं।';
+          faceErrorEn = 'Could not load face scanner AI (check internet) — please use Name / PIN instead.';
+        }
+        faceScannerPhase = 'error';
+        updateFaceScannerUI();
+        speak(lang === 'hi' ? faceErrorHi : faceErrorEn);
+      }
+    }
+
+    async function runFaceScanLoop(human, seq) {
+      if (seq !== faceSessionSeq || !faceStream || faceScannerPhase !== 'scanning' || scannerState.mode !== 'face') {
+        return;
+      }
+      const faceApi = faceModule();
+      const video = document.getElementById('face-video');
+      const now = nowPerfMs();
+
+      if (
+        faceApi &&
+        faceBlinkTracker &&
+        video &&
+        video.readyState >= 2 &&
+        video.videoWidth > 0 &&
+        video.videoHeight > 0 &&
+        !faceDetectInFlight &&
+        (now - faceLastDetectAt >= FACE_SCAN_INTERVAL_MS)
+      ) {
+        faceDetectInFlight = true;
+        faceLastDetectAt = now;
+        try {
+          const result = await human.detect(video);
+          if (seq !== faceSessionSeq || !faceStream || faceScannerPhase !== 'scanning' || scannerState.mode !== 'face') {
+            return;
+          }
+          const evalRes = faceApi.evaluateFaceFrame(result, video.videoWidth, video.videoHeight);
+          const gestures = (result && Array.isArray(result.gesture) && result.gesture.length > 0)
+            ? result.gesture
+            : undefined;
+          const blinkRes = faceBlinkTracker.step(evalRes, gestures, Date.now());
+
+          if (blinkRes.state === 'verified' && Array.isArray(blinkRes.embedding) && blinkRes.embedding.length > 0) {
+            const box = evalRes.face ? resolveFaceBox(evalRes.face, video.videoWidth, video.videoHeight) : null;
+            if (box && typeof faceApi.cropFaceThumbDataURL === 'function') {
+              lastScannedThumb = faceApi.cropFaceThumbDataURL(video, box, 96, 0.78) || '';
+            }
+            const identifySeq = ++faceIdentifySeq;
+            stopFaceScannerCamera();
+            faceScannerPhase = 'verifying';
+            faceScannerDetail = 'verifying';
+            faceLowLightHintVisible = false;
+            updateFaceScannerUI();
+            identifyVerifiedFace(blinkRes.embedding, identifySeq);
+            return;
+          }
+
+          if (blinkRes.state === 'wait_blink') {
+            faceScannerDetail = 'wait_blink';
+            maybeSpeakScanTransition(
+              'wait_blink',
+              lang === 'hi' ? 'चेहरा दिख रहा है। कृपया एक बार पलक झपकाएं।' : 'Face detected. Please blink once.'
+            );
+          } else if (blinkRes.state === 'blinking') {
+            faceScannerDetail = 'blinking';
+          } else if (blinkRes.state === 'warning') {
+            faceScannerDetail = blinkRes.reason === 'multiple_faces' ? 'multiple_faces' : 'poor_quality';
+            if (blinkRes.reason === 'multiple_faces') {
+              maybeSpeakScanTransition(
+                'multiple_faces',
+                lang === 'hi' ? 'कैमरे के सामने केवल एक व्यक्ति रहें।' : 'Only one person in front of camera, please.'
+              );
+            }
+          } else {
+            faceScannerDetail = blinkRes.reason === 'blink_timeout' ? 'blink_timeout' : 'searching';
+          }
+          updateFaceScannerUI();
+        } catch (err) {
+          // Keep scanning smoothly on transient frame errors
+        } finally {
+          faceDetectInFlight = false;
+        }
+      }
+
+      if (
+        seq === faceSessionSeq &&
+        faceStream &&
+        faceScannerPhase === 'scanning' &&
+        scannerState.mode === 'face' &&
+        typeof requestAnimationFrame === 'function'
+      ) {
+        faceRafId = requestAnimationFrame(() => runFaceScanLoop(human, seq));
+      }
+    }
+
+    async function identifyVerifiedFace(embedding, identifySeq) {
+      try {
+        const res = await fetch('/api/worker/identify-face', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            company_code: companyCode,
+            embedding
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (identifySeq !== faceIdentifySeq || scannerState.mode !== 'face') {
+          return;
+        }
+
+        if (res.ok && data && data.matched && data.worker_id) {
+          stopFaceScannerCamera();
+          faceScannerPhase = 'matched';
+          verifiedFaceEmbedding = embedding.slice();
+          matchedWorkerMeta = data;
+          selectedWorkerId = data.worker_id;
+          scannerState.selectedWorkerId = data.worker_id;
+          scannerState.verifiedFaceEmbedding = verifiedFaceEmbedding;
+          const suggested = data.suggested_punch_type === 'OUT' ? 'OUT' : 'IN';
+          setPunchMode(suggested);
+          applyScannerModeUI();
+          const welcomeLine = getMatchWelcomeText(data, activePunchMode);
+          speak(welcomeLine);
+          return;
+        }
+
+        if (res.ok && data && data.reason === 'NO_ENROLLED_FACES') {
+          enrolledFaceCount = 0;
+          scannerState = safeBuildInitialScannerState(0);
+          switchToManualMode({ keepEnrolledZero: true });
+          const msg = lang === 'hi'
+            ? 'इस कंपनी में अभी किसी कर्मचारी का चेहरा पंजीकृत नहीं है — कृपया नाम से हाज़िरी लगाएं।'
+            : 'No worker faces are enrolled yet — please select your name below.';
+          speak(msg);
+          return;
+        }
+
+        faceScannerPhase = 'error';
+        if (data && data.reason === 'AMBIGUOUS_MATCH') {
+          faceErrorHi = 'एक से अधिक चेहरों से मिलता-जुलता परिणाम मिला — कृपया अच्छी रोशनी में दोबारा स्कैन करें या नाम/पिन चुनें।';
+          faceErrorEn = 'Face matched multiple workers closely — please retry in better light or use Name / PIN.';
+        } else if (!res.ok) {
+          faceErrorHi = (data && data.message) || 'चेहरा पहचान सेवा में त्रुटि आई — कृपया पुनः स्कैन करें या नाम/पिन चुनें।';
+          faceErrorEn = (data && data.message) || 'Face identification error — please retry scan or use Name / PIN.';
+        } else {
+          faceErrorHi = 'चेहरा पहचान में नहीं आया — कृपया अच्छी रोशनी में दोबारा स्कैन करें या "नाम / पिन से लगाएं" दबाएं।';
+          faceErrorEn = 'Face not recognized — please retry scan in good light or tap "Use Name / PIN".';
+        }
+        updateFaceScannerUI();
+        speak(lang === 'hi' ? faceErrorHi : faceErrorEn);
+      } catch (err) {
+        if (identifySeq !== faceIdentifySeq || scannerState.mode !== 'face') return;
+        faceScannerPhase = 'error';
+        faceErrorHi = 'इंटरनेट या सर्वर से संपर्क नहीं हो पाया — कृपया पुनः प्रयास करें या "नाम / पिन से लगाएं" दबाएं।';
+        faceErrorEn = 'Could not reach server to identify face — please retry or tap "Use Name / PIN".';
+        updateFaceScannerUI();
+        speak(lang === 'hi' ? faceErrorHi : faceErrorEn);
+      }
+    }
+
+    function resetFaceScanForRetry() {
+      stopSpeechCapture(true);
+      if (enrolledFaceCount <= 0) {
+        switchToManualMode();
+        return;
+      }
+      scannerState.mode = 'face';
+      scannerState.selectedWorkerId = '';
+      scannerState.verifiedFaceEmbedding = null;
+      selectedWorkerId = '';
+      verifiedFaceEmbedding = null;
+      matchedWorkerMeta = null;
+      applyScannerModeUI();
+      startFaceScanner();
+    }
+
+    function switchToManualMode(opts) {
+      stopSpeechCapture(true);
+      stopFaceScanner();
+      if (opts && opts.keepEnrolledZero) {
+        enrolledFaceCount = 0;
+      }
+      scannerState.mode = 'manual';
+      scannerState.enrolledFaceCount = enrolledFaceCount;
+      scannerState.selectedWorkerId = '';
+      scannerState.verifiedFaceEmbedding = null;
+      scannerState.pinValue = '';
+      selectedWorkerId = '';
+      verifiedFaceEmbedding = null;
+      matchedWorkerMeta = null;
+      const pinInp = document.getElementById('worker-pin-input');
+      if (pinInp) pinInp.value = '';
+      setPinVisibility(false);
+      setVoiceStatus('pin-voice-status', '', '');
+      setVoiceStatus('voice-search-status', '', '');
+      renderWorkers();
+      setPunchMode('IN');
+      applyScannerModeUI();
+    }
+
+    function switchToFaceMode() {
+      if (enrolledFaceCount <= 0) return;
+      stopSpeechCapture(true);
+      scannerState = safeResetSharedPhoneState({
+        mode: 'face',
+        enrolledFaceCount
+      });
+      selectedWorkerId = '';
+      verifiedFaceEmbedding = null;
+      matchedWorkerMeta = null;
+      const pinInp = document.getElementById('worker-pin-input');
+      if (pinInp) pinInp.value = '';
+      const searchInp = document.getElementById('worker-search-input');
+      if (searchInp) searchInp.value = '';
+      setPinVisibility(false);
+      setVoiceStatus('pin-voice-status', '', '');
+      setVoiceStatus('voice-search-status', '', '');
+      applyScannerModeUI();
+      startFaceScanner();
+    }
 
     function updateClock() {
       const now = new Date();
@@ -988,6 +2179,7 @@
             : 'Tap to record shift departure';
         }
       }
+      renderFaceMatchInstruction();
     }
 
     async function loadWorkspaceData() {
@@ -1000,13 +2192,10 @@
           voiceSttEnabled = Boolean(workspace && workspace.voice_stt_enabled);
           document.getElementById('comp-title-display').textContent = workspace.company_name;
           workers = Array.isArray(workspace.workers) ? workspace.workers : [];
-          if (workers.length) {
-            if (!workers.find(w => w.worker_id === selectedWorkerId)) {
-              selectedWorkerId = workers[0].worker_id;
-            }
-          } else {
-            selectedWorkerId = '';
-          }
+          enrolledFaceCount = Number(workspace && (workspace.enrolled_face_count ?? workspace.enrolledFaceCount) || 0) || 0;
+          const useFaceDefault = safeShouldDefaultToFaceScanner(workspace);
+          scannerState = safeBuildInitialScannerState(useFaceDefault ? enrolledFaceCount : 0);
+
           const g = workspace.geofence || {};
           const latVal = Number(g.latitude);
           const lngVal = Number(g.longitude);
@@ -1019,23 +2208,54 @@
           };
           workspaceLoaded = true;
           updateGeoUI();
-          renderWorkers();
-          updatePinUI();
-          setPunchMode(getRecommendedModeForWorker(selectedWorkerId));
+
+          if (useFaceDefault) {
+            selectedWorkerId = '';
+            verifiedFaceEmbedding = null;
+            matchedWorkerMeta = null;
+            renderWorkers();
+            applyScannerModeUI();
+            setPunchMode('IN');
+            startFaceScanner();
+          } else {
+            stopFaceScanner();
+            verifiedFaceEmbedding = null;
+            matchedWorkerMeta = null;
+            if (workers.length) {
+              if (!workers.find(w => w.worker_id === selectedWorkerId)) {
+                selectedWorkerId = workers[0].worker_id;
+              }
+            } else {
+              selectedWorkerId = '';
+            }
+            renderWorkers();
+            applyScannerModeUI();
+            setPunchMode(getRecommendedModeForWorker(selectedWorkerId));
+          }
         } else {
+          stopFaceScanner();
           workspace = null;
           voiceSttEnabled = false;
           workspaceLoaded = false;
           workers = [];
+          enrolledFaceCount = 0;
+          scannerState = safeBuildInitialScannerState(0);
           selectedWorkerId = '';
+          verifiedFaceEmbedding = null;
+          matchedWorkerMeta = null;
           document.getElementById('comp-title-display').textContent = lang === 'hi' ? 'कंपनी कोड नहीं मिला · Workspace not found' : 'Workspace not found';
           updateGeoUI();
           renderWorkers();
-          updatePinUI();
+          applyScannerModeUI();
         }
       } catch (e) {
+        stopFaceScanner();
         workspaceLoaded = false;
         voiceSttEnabled = false;
+        enrolledFaceCount = 0;
+        scannerState = safeBuildInitialScannerState(0);
+        verifiedFaceEmbedding = null;
+        matchedWorkerMeta = null;
         if (!hasExplicitCode && !workers.length) {
           workers = [
             { worker_id: '101', name: 'Ramesh Kumar', hindi_name: 'रमेश कुमार', has_pin: false },
@@ -1046,7 +2266,7 @@
         }
         updateGeoUI();
         renderWorkers();
-        updatePinUI();
+        applyScannerModeUI();
         setPunchMode(getRecommendedModeForWorker(selectedWorkerId));
       }
     }
@@ -1091,14 +2311,44 @@
       const w = workers.find(x => x.worker_id === selectedWorkerId);
       const box = document.getElementById('pin-box');
       const inp = document.getElementById('worker-pin-input');
-      if (w && w.has_pin) {
-        box.classList.remove('hidden');
+      const warnBox = document.getElementById('fallback-face-warning');
+      const warnTxt = document.getElementById('txt-fallback-face-warning');
+      const warnScanBtn = document.getElementById('btn-warning-scan-face');
+
+      if (scannerState.mode === 'face') {
+        if (box) box.classList.add('hidden');
+        if (warnBox) warnBox.classList.add('hidden');
+        if (inp) inp.value = '';
+        setPinVisibility(false);
+        setVoiceStatus('pin-voice-status', '', '');
+        syncPunchButtonState();
+        return;
+      }
+
+      const rule = safeResolveFallbackWorkerRule(w);
+      const blockedByNoPin = Boolean(w && !rule.allowSubmit && rule.blockReason === 'FACE_OR_OWNER_PIN_REQUIRED');
+
+      if (warnBox && warnTxt) {
+        warnBox.classList.toggle('hidden', !blockedByNoPin);
+        if (blockedByNoPin) {
+          warnTxt.textContent = lang === 'hi'
+            ? 'इस कर्मचारी का बैकअप पिन सेट नहीं है — कृपया ऊपर "चेहरे से हाज़िरी" से चेहरा स्कैन करें या मालिक से 4–6 अंकों का पिन सेट करवाएं।'
+            : 'This worker has no backup PIN set — please use "Scan Face" above or ask the owner to set a 4–6 digit backup PIN.';
+        }
+        if (warnScanBtn) {
+          warnScanBtn.classList.toggle('hidden', !(blockedByNoPin && enrolledFaceCount > 0));
+        }
+      }
+
+      if (w && rule.allowSubmit && rule.requirePin) {
+        if (box) box.classList.remove('hidden');
       } else {
-        box.classList.add('hidden');
+        if (box) box.classList.add('hidden');
         if (inp) inp.value = '';
         setPinVisibility(false);
         setVoiceStatus('pin-voice-status', '', '');
       }
+      syncPunchButtonState();
     }
 
     function onSearchInputChange() {
@@ -1129,11 +2379,14 @@
         filtered = HaaziriVoice.rankWorkers(workers, rawQ).map(item => item.w);
       }
 
-      const nextSelected = HaaziriVoice.resolveVisibleSelection(selectedWorkerId, filtered, hasActiveFilter);
-      if (nextSelected !== selectedWorkerId) {
-        selectedWorkerId = nextSelected;
-        updatePinUI();
-        setPunchMode(getRecommendedModeForWorker(selectedWorkerId));
+      if (scannerState.mode === 'manual') {
+        const nextSelected = HaaziriVoice.resolveVisibleSelection(selectedWorkerId, filtered, hasActiveFilter);
+        if (nextSelected !== selectedWorkerId) {
+          selectedWorkerId = nextSelected;
+          scannerState.selectedWorkerId = nextSelected;
+          updatePinUI();
+          setPunchMode(getRecommendedModeForWorker(selectedWorkerId));
+        }
       }
 
       const searchWrap = document.getElementById('worker-search-wrap');
@@ -1173,7 +2426,7 @@
 
         const meta = document.createElement('div');
         meta.className = 'mono worker-card-meta';
-        meta.textContent = `ID ${w.worker_id}${w.has_pin ? ' • PIN' : ''}`;
+        meta.textContent = `ID ${w.worker_id}${w.has_pin ? ' • PIN' : ''}${w.has_face ? ' • FACE' : ''}`;
 
         info.appendChild(nm);
         info.appendChild(meta);
@@ -1213,23 +2466,32 @@
         setVoiceStatus('pin-voice-status', '', '');
       }
       selectedWorkerId = id;
+      scannerState.selectedWorkerId = id;
       renderWorkers();
       scrollSelectedWorkerIntoView();
       updatePinUI();
       setPunchMode(getRecommendedModeForWorker(id));
       const w = workers.find(x => x.worker_id === id);
       if (w) {
-        if (opts && opts.fromVoice && w.has_pin) {
+        const rule = safeResolveFallbackWorkerRule(w);
+        if (opts && opts.fromVoice && rule.allowSubmit && rule.requirePin) {
           const pinBox = document.getElementById('pin-box');
           if (pinBox && typeof pinBox.scrollIntoView === 'function') {
             pinBox.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
           }
         }
         const nm = lang === 'hi' ? (w.hindi_name || w.name) : w.name;
-        const pinHint = w.has_pin
-          ? (lang === 'hi' ? ' कृपया अपना पिन डालें या माइक से पिन बोलें।' : ' Please enter or speak your PIN.')
-          : '';
-        const selectedLine = (lang === 'hi' ? `${nm} चुना गया।` : `${nm} selected.`) + pinHint;
+        let selectedLine = '';
+        if (!rule.allowSubmit) {
+          selectedLine = lang === 'hi'
+            ? `${nm} चुना गया। इस कर्मचारी का बैकअप पिन सेट नहीं है — कृपया चेहरे से हाज़िरी लगाएं।`
+            : `${nm} selected. No backup PIN is set — please scan face instead.`;
+        } else {
+          const pinHint = rule.requirePin
+            ? (lang === 'hi' ? ' कृपया अपना पिन डालें या माइक से पिन बोलें।' : ' Please enter or speak your PIN.')
+            : '';
+          selectedLine = (lang === 'hi' ? `${nm} चुना गया।` : `${nm} selected.`) + pinHint;
+        }
         if (opts && opts.fromVoice) {
           speakAfterMic(selectedLine);
         } else {
@@ -1249,6 +2511,9 @@
     }
     function applyCodeModal() {
       stopSpeechCapture(true);
+      stopFaceScanner();
+      clearSharedPhoneResetTimer();
+      pendingSharedPhoneReset = false;
       const next = document.getElementById('input-company-code').value.trim().toUpperCase();
       if (next) {
         if (next !== companyCode) {
@@ -1257,6 +2522,9 @@
           if (searchInp) searchInp.value = '';
           setVoiceStatus('voice-search-status', '', '');
           setVoiceStatus('pin-voice-status', '', '');
+          selectedWorkerId = '';
+          verifiedFaceEmbedding = null;
+          matchedWorkerMeta = null;
         }
         companyCode = next;
         initGps(true);
@@ -1576,147 +2844,325 @@
       });
     }
 
-    async function submitPunch(punchType) {
-      stopSpeechCapture(true);
-      const pType = punchType || activePunchMode || 'IN';
-      if (!selectedWorkerId) {
-        const msg = lang === 'hi' ? 'कृपया पहले सूची से अपना नाम चुनें।' : 'Please select a worker first.';
-        speak(msg, { isConfirmation: true });
-        showResultModal(false, lang === 'hi' ? 'कर्मचारी चुनें' : 'Select worker', msg, '—', 'ERROR');
-        return;
-      }
-      const selectedW = workers.find(x => x.worker_id === selectedWorkerId);
-      const pinInp = document.getElementById('worker-pin-input');
-      const pinVal = pinInp ? pinInp.value.trim() : '';
-      if (selectedW && selectedW.has_pin && !pinVal) {
-        const msg = lang === 'hi' ? 'कृपया पहले अपना पिन दर्ज करें।' : 'Please enter your PIN first.';
-        speak(msg, { isConfirmation: true });
-        if (pinInp) pinInp.focus();
-        showResultModal(false, lang === 'hi' ? 'पिन आवश्यक है' : 'PIN required', msg, lang === 'hi' ? 'पिन खाली है' : 'PIN is empty', 'PIN NEEDED');
-        return;
-      }
-
-      if (factoryCoords.enabled && !liveCoords) {
-        const msg = geoStatus === 'denied'
-          ? (lang === 'hi'
-              ? 'स्थान (GPS) की अनुमति बंद है। कृपया फ़ोन सेटिंग्स या ब्राउज़र में Location की अनुमति दें।'
-              : 'GPS permission is denied. Please enable location access in browser settings to punch.')
-          : (lang === 'hi'
-              ? 'सटीक जीपीएस स्थान प्राप्त नहीं हुआ है। कृपया फ़ोन का GPS चालू रखें और पुनः प्रयास करें।'
-              : 'Live GPS location not acquired yet. Please ensure device location is enabled and try again.');
-        speak(msg, { isConfirmation: true });
-        showResultModal(
-          false,
-          lang === 'hi' ? 'जीपीएस आवश्यक है' : 'GPS required',
-          msg,
-          geoStatus === 'denied' ? 'GPS permission denied' : 'Locating GPS...',
-          'NO GPS'
-        );
-        initGps(true);
-        return;
-      }
-
-      if (factoryCoords.enabled && liveCoords) {
-        await refreshStaleGpsIfNeeded();
-      }
-
-      const fd = new FormData();
-      fd.append('company_code', companyCode);
-      fd.append('worker_id', selectedWorkerId);
-      fd.append('punch_type', pType);
-      if (liveCoords && isValidGeoCoord(liveCoords.lat, liveCoords.lng)) {
-        fd.append('latitude', String(liveCoords.lat));
-        fd.append('longitude', String(liveCoords.lng));
-      }
-      if (pinVal) fd.append('pin', pinVal);
-
-      try {
-        const res = await fetch('/api/worker/punch', { method: 'POST', body: fd });
-        const data = await res.json();
-        if (res.ok && data.success) {
-          if (pinInp) pinInp.value = '';
-          setPinVisibility(false);
-          setVoiceStatus('pin-voice-status', '', '');
-          const searchInp = document.getElementById('worker-search-input');
-          if (searchInp && searchInp.value) {
-            searchInp.value = '';
-            setVoiceStatus('voice-search-status', '', '');
-            renderWorkers();
-          }
-          try {
-            localStorage.setItem(`haaziri_last_${companyCode}_${selectedWorkerId}_${todayKey()}`, pType);
-          } catch (e) {}
-          const strip = document.getElementById('last-punch-strip');
-          strip.classList.remove('hidden');
-          strip.textContent = lang === 'hi'
-            ? `✓ ${data.worker_name_hi} • ${pType === 'IN' ? 'आगमन (IN)' : 'प्रस्थान (OUT)'} (${data.time})`
-            : `✓ ${data.worker_name_en} • ${pType} recorded (${data.time})`;
-
-          const spoken = lang === 'hi' ? data.speech_hi : data.speech_en;
-          speak(spoken, { isConfirmation: true });
-          const distValid = data.gps_available !== false && data.distance_meters != null && Number(data.distance_meters) >= 0;
-          const distLabel = distValid
-            ? formatDist(Number(data.distance_meters), lang)
-            : (lang === 'hi' ? 'जीपीएस अनुपलब्ध' : 'GPS unavailable');
-          showResultModal(
-            true,
-            lang === 'hi'
-              ? (pType === 'IN' ? 'हाज़िरी दर्ज हो गई' : 'छुट्टी दर्ज हो गई')
-              : (pType === 'IN' ? 'Punch in recorded' : 'Punch out recorded'),
-            spoken,
-            lang === 'hi'
-              ? `समय: ${data.time} | दूरी: ${distLabel}`
-              : `Time: ${data.time} | Distance: ${distLabel}`,
-            pType === 'IN' ? (lang === 'hi' ? 'आगमन दर्ज (IN)' : 'PRESENT (IN)') : (lang === 'hi' ? 'प्रस्थान दर्ज (OUT)' : 'EXITED (OUT)')
-          );
-          setPunchMode(pType === 'IN' ? 'OUT' : 'IN');
-        } else {
-          const spoken = lang === 'hi' ? data.speech_hi : data.speech_en;
-          speak(spoken, { isConfirmation: true });
-          let geoMeta = '';
-          if (data.error === 'INVALID_PIN') {
-            geoMeta = lang === 'hi' ? 'पिन सत्यापन विफल' : 'PIN verification failed';
-            setVoiceStatus(
-              'pin-voice-status',
-              'error',
-              lang === 'hi'
-                ? 'गलत पिन दर्ज हुआ — कृपया दोबारा बोलें या आँख बटन से अंक जांचें।'
-                : 'Incorrect PIN — please speak again or tap the eye icon to check digits.'
-            );
-            if (pinInp) pinInp.focus();
-          } else if (data.error === 'GPS_REQUIRED' || data.error === 'INVALID_COORDINATES') {
-            geoMeta = lang === 'hi' ? 'सही जीपीएस लोकेशन आवश्यक है' : 'Valid live GPS required';
-          } else if (data.distance_meters != null && data.max_radius != null) {
-            const dFormatted = formatDist(Number(data.distance_meters), lang);
-            const accHint = (liveCoords && liveCoords.accuracy > 100 && liveCoords.accuracy < 9000)
-              ? ` • ±${Math.round(liveCoords.accuracy)}m`
-              : '';
-            geoMeta = lang === 'hi'
-              ? `दूरी: ${dFormatted} (सीमा: ${data.max_radius} मी)${accHint}`
-              : `Distance: ${dFormatted} (Limit: ${data.max_radius}m)${accHint}`;
-          } else {
-            geoMeta = data.error || 'ERROR';
-          }
-          showResultModal(
-            false,
-            lang === 'hi' ? 'हाज़िरी अस्वीकृत' : 'Punch denied',
-            spoken,
-            geoMeta,
-            lang === 'hi' ? 'अस्वीकृत (DENIED)' : 'DENIED'
-          );
-        }
-      } catch (e) {
-        const errMsg = lang === 'hi'
-          ? 'सर्वर से संपर्क नहीं हो पा रहा है। कृपया इंटरनेट जांचकर पुनः प्रयास करें।'
-          : 'Could not reach server. Please check internet connection and try again.';
-        speak(errMsg, { isConfirmation: true });
-        showResultModal(false, lang === 'hi' ? 'सर्वर से संपर्क नहीं' : 'Connection error', errMsg, 'Offline', 'OFFLINE');
+    function clearSharedPhoneResetTimer() {
+      if (sharedResetTimerId) {
+        clearTimeout(sharedResetTimerId);
+        sharedResetTimerId = null;
       }
     }
 
-    function showResultModal(ok, title, msg, geo, stampLabel) {
+    function renderSharedPhoneCountdownUI() {
+      const countdownEl = document.getElementById('modal-countdown');
+      const closeBtn = document.getElementById('btn-modal-close');
+      if (closeBtn) {
+        if (pendingSharedPhoneReset) {
+          closeBtn.textContent = lang === 'hi'
+            ? 'अगला कर्मचारी / Scan next worker'
+            : 'Scan next worker (अगला कर्मचारी)';
+        } else {
+          closeBtn.textContent = (W_COPY[lang] && W_COPY[lang]['btn-modal-close']) || (lang === 'hi' ? 'ठीक है' : 'Close');
+        }
+      }
+      if (!countdownEl) return;
+      if (!pendingSharedPhoneReset) {
+        countdownEl.classList.add('hidden');
+        countdownEl.textContent = '';
+        return;
+      }
+      countdownEl.classList.remove('hidden');
+      if (sharedResetPaused) {
+        countdownEl.textContent = lang === 'hi'
+          ? 'ऑटो-रीसेट रुका हुआ है — तैयार होने पर "अगला कर्मचारी" दबाएं।'
+          : 'Auto-reset paused — tap "Scan next worker" when ready.';
+      } else {
+        countdownEl.textContent = lang === 'hi'
+          ? `${sharedResetRemaining} सेकंड में अगला कर्मचारी स्क्रीन तैयार होगी...`
+          : `Ready for next worker in ${sharedResetRemaining}s...`;
+      }
+    }
+
+    function scheduleSharedPhoneCountdownTick() {
+      clearSharedPhoneResetTimer();
+      if (!pendingSharedPhoneReset || sharedResetPaused) return;
+      if (sharedResetRemaining <= 0) {
+        closeResultModal();
+        return;
+      }
+      sharedResetTimerId = setTimeout(() => {
+        sharedResetTimerId = null;
+        if (!pendingSharedPhoneReset || sharedResetPaused) return;
+        sharedResetRemaining -= 1;
+        renderSharedPhoneCountdownUI();
+        if (sharedResetRemaining <= 0) {
+          closeResultModal();
+        } else {
+          scheduleSharedPhoneCountdownTick();
+        }
+      }, 1000);
+    }
+
+    function startSharedPhoneResetCountdown() {
+      pendingSharedPhoneReset = true;
+      sharedResetPaused = false;
+      sharedResetRemaining = SHARED_PHONE_RESET_SECONDS;
+      renderSharedPhoneCountdownUI();
+      scheduleSharedPhoneCountdownTick();
+    }
+
+    function pauseSharedPhoneResetCountdown() {
+      if (!pendingSharedPhoneReset) return;
+      sharedResetPaused = true;
+      clearSharedPhoneResetTimer();
+      renderSharedPhoneCountdownUI();
+    }
+
+    function completeSharedPhoneReset() {
+      clearSharedPhoneResetTimer();
+      pendingSharedPhoneReset = false;
+      sharedResetPaused = false;
+      sharedResetRemaining = 0;
+      renderSharedPhoneCountdownUI();
+
+      scannerState = safeResetSharedPhoneState({
+        mode: scannerState.mode,
+        enrolledFaceCount
+      });
+      selectedWorkerId = '';
+      verifiedFaceEmbedding = null;
+      matchedWorkerMeta = null;
+      lastScannedThumb = '';
+
+      const pinInp = document.getElementById('worker-pin-input');
+      if (pinInp) pinInp.value = '';
+      const searchInp = document.getElementById('worker-search-input');
+      if (searchInp) searchInp.value = '';
+      setPinVisibility(false);
+      setVoiceStatus('pin-voice-status', '', '');
+      setVoiceStatus('voice-search-status', '', '');
+      clearLastPunchStrip();
+      setPunchMode('IN');
+      renderWorkers();
+      applyScannerModeUI();
+
+      if (scannerState.mode === 'face' && enrolledFaceCount > 0) {
+        startFaceScanner();
+      }
+    }
+
+    function modalRetryFaceScan() {
+      closeResultModal();
+      resetFaceScanForRetry();
+    }
+
+    function modalUseManualFallback() {
+      closeResultModal();
+      switchToManualMode();
+    }
+
+    async function submitPunch(punchType) {
+      if (punchSubmitting) return;
+      stopSpeechCapture(true);
+      const pType = punchType || activePunchMode || 'IN';
+      punchSubmitting = true;
+      syncPunchButtonState();
+      try {
+        if (!selectedWorkerId) {
+          const msg = lang === 'hi' ? 'कृपया पहले सूची से अपना नाम चुनें।' : 'Please select a worker first.';
+          speak(msg, { isConfirmation: true });
+          showResultModal(false, lang === 'hi' ? 'कर्मचारी चुनें' : 'Select worker', msg, '—', 'ERROR');
+          return;
+        }
+        const selectedW = workers.find(x => x.worker_id === selectedWorkerId);
+        const pinInp = document.getElementById('worker-pin-input');
+        const pinVal = pinInp ? pinInp.value.trim() : '';
+        const hasVerifiedFace = Array.isArray(verifiedFaceEmbedding) && verifiedFaceEmbedding.length > 0;
+
+        if (!hasVerifiedFace) {
+          const rule = safeResolveFallbackWorkerRule(selectedW);
+          if (selectedW && !rule.allowSubmit) {
+            const msg = lang === 'hi'
+              ? 'इस कर्मचारी का बैकअप पिन सेट नहीं है। कृपया चेहरे से हाज़िरी लगाएं या मालिक से पिन सेट करवाएं।'
+              : 'This worker has no backup PIN set. Please scan face or ask the owner to set a backup PIN.';
+            speak(msg, { isConfirmation: true });
+            showResultModal(
+              false,
+              lang === 'hi' ? 'चेहरा स्कैन आवश्यक है' : 'Face scan required',
+              msg,
+              rule.blockReason,
+              lang === 'hi' ? 'चेहरा आवश्यक' : 'FACE NEEDED',
+              { showFaceErrorActions: enrolledFaceCount > 0 }
+            );
+            return;
+          }
+          if (rule.requirePin && !pinVal) {
+            const msg = lang === 'hi' ? 'कृपया पहले अपना पिन दर्ज करें।' : 'Please enter your PIN first.';
+            speak(msg, { isConfirmation: true });
+            if (pinInp) pinInp.focus();
+            showResultModal(false, lang === 'hi' ? 'पिन आवश्यक है' : 'PIN required', msg, lang === 'hi' ? 'पिन खाली है' : 'PIN is empty', 'PIN NEEDED');
+            return;
+          }
+        }
+
+        if (factoryCoords.enabled && !liveCoords) {
+          const msg = geoStatus === 'denied'
+            ? (lang === 'hi'
+                ? 'स्थान (GPS) की अनुमति बंद है। कृपया फ़ोन सेटिंग्स या ब्राउज़र में Location की अनुमति दें।'
+                : 'GPS permission is denied. Please enable location access in browser settings to punch.')
+            : (lang === 'hi'
+                ? 'सटीक जीपीएस स्थान प्राप्त नहीं हुआ है। कृपया फ़ोन का GPS चालू रखें और पुनः प्रयास करें।'
+                : 'Live GPS location not acquired yet. Please ensure device location is enabled and try again.');
+          speak(msg, { isConfirmation: true });
+          showResultModal(
+            false,
+            lang === 'hi' ? 'जीपीएस आवश्यक है' : 'GPS required',
+            msg,
+            geoStatus === 'denied' ? 'GPS permission denied' : 'Locating GPS...',
+            'NO GPS'
+          );
+          initGps(true);
+          return;
+        }
+
+        if (factoryCoords.enabled && liveCoords) {
+          await refreshStaleGpsIfNeeded();
+        }
+
+        const fd = new FormData();
+        fd.append('company_code', companyCode);
+        fd.append('worker_id', selectedWorkerId);
+        fd.append('punch_type', pType);
+        if (liveCoords && isValidGeoCoord(liveCoords.lat, liveCoords.lng)) {
+          fd.append('latitude', String(liveCoords.lat));
+          fd.append('longitude', String(liveCoords.lng));
+        }
+        if (hasVerifiedFace) {
+          fd.append('face_embedding', JSON.stringify(verifiedFaceEmbedding));
+        } else if (pinVal) {
+          fd.append('pin', pinVal);
+        }
+
+        try {
+          const res = await fetch('/api/worker/punch', { method: 'POST', body: fd });
+          const data = await res.json();
+          if (res.ok && data.success) {
+            if (pinInp) pinInp.value = '';
+            setPinVisibility(false);
+            setVoiceStatus('pin-voice-status', '', '');
+            const searchInp = document.getElementById('worker-search-input');
+            if (searchInp && searchInp.value) {
+              searchInp.value = '';
+              setVoiceStatus('voice-search-status', '', '');
+              renderWorkers();
+            }
+            try {
+              localStorage.setItem(`haaziri_last_${companyCode}_${selectedWorkerId}_${todayKey()}`, pType);
+            } catch (e) {}
+            const strip = document.getElementById('last-punch-strip');
+            if (strip) {
+              strip.classList.remove('hidden');
+              strip.textContent = lang === 'hi'
+                ? `✓ ${data.worker_name_hi} • ${pType === 'IN' ? 'आगमन (IN)' : 'प्रस्थान (OUT)'} (${data.time})`
+                : `✓ ${data.worker_name_en} • ${pType} recorded (${data.time})`;
+            }
+
+            verifiedFaceEmbedding = null;
+            matchedWorkerMeta = null;
+            scannerState.verifiedFaceEmbedding = null;
+
+            const spoken = lang === 'hi' ? data.speech_hi : data.speech_en;
+            speak(spoken, { isConfirmation: true });
+            const distValid = data.gps_available !== false && data.distance_meters != null && Number(data.distance_meters) >= 0;
+            const distLabel = distValid
+              ? formatDist(Number(data.distance_meters), lang)
+              : (lang === 'hi' ? 'जीपीएस अनुपलब्ध' : 'GPS unavailable');
+            setPunchMode(pType === 'IN' ? 'OUT' : 'IN');
+            showResultModal(
+              true,
+              lang === 'hi'
+                ? (pType === 'IN' ? 'हाज़िरी दर्ज हो गई' : 'छुट्टी दर्ज हो गई')
+                : (pType === 'IN' ? 'Punch in recorded' : 'Punch out recorded'),
+              spoken,
+              lang === 'hi'
+                ? `समय: ${data.time} | दूरी: ${distLabel}`
+                : `Time: ${data.time} | Distance: ${distLabel}`,
+              pType === 'IN' ? (lang === 'hi' ? 'आगमन दर्ज (IN)' : 'PRESENT (IN)') : (lang === 'hi' ? 'प्रस्थान दर्ज (OUT)' : 'EXITED (OUT)'),
+              { sharedPhoneReset: true }
+            );
+          } else {
+            const spoken = lang === 'hi' ? data.speech_hi : data.speech_en;
+            speak(spoken, { isConfirmation: true });
+            let geoMeta = '';
+            let showFaceErrorActions = false;
+            if (data.error === 'INVALID_PIN') {
+              geoMeta = lang === 'hi' ? 'पिन सत्यापन विफल' : 'PIN verification failed';
+              setVoiceStatus(
+                'pin-voice-status',
+                'error',
+                lang === 'hi'
+                  ? 'गलत पिन दर्ज हुआ — कृपया दोबारा बोलें या आँख बटन से अंक जांचें।'
+                  : 'Incorrect PIN — please speak again or tap the eye icon to check digits.'
+              );
+              if (pinInp) pinInp.focus();
+            } else if (data.error === 'INVALID_FACE' || data.error === 'INVALID_FACE_PAYLOAD') {
+              geoMeta = lang === 'hi'
+                ? 'चेहरे का मिलान विफल — पुनः स्कैन करें या बैकअप पिन उपयोग करें'
+                : 'Face verification failed — scan again or use backup PIN';
+              verifiedFaceEmbedding = null;
+              matchedWorkerMeta = null;
+              scannerState.verifiedFaceEmbedding = null;
+              if (scannerState.mode === 'face') {
+                faceScannerPhase = 'error';
+                faceErrorHi = 'चेहरे का मिलान नहीं हो सका — कृपया दोबारा स्कैन करें या "नाम / पिन से लगाएं" दबाएं।';
+                faceErrorEn = 'Face verification failed — please scan again or tap "Use Name / PIN".';
+                applyScannerModeUI();
+                updateFaceScannerUI();
+              }
+              showFaceErrorActions = true;
+            } else if (data.error === 'FACE_REQUIRED') {
+              geoMeta = lang === 'hi'
+                ? 'चेहरा स्कैन या बैकअप पिन आवश्यक है'
+                : 'Face scan or backup PIN required';
+              showFaceErrorActions = enrolledFaceCount > 0;
+            } else if (data.error === 'GPS_REQUIRED' || data.error === 'INVALID_COORDINATES') {
+              geoMeta = lang === 'hi' ? 'सही जीपीएस लोकेशन आवश्यक है' : 'Valid live GPS required';
+            } else if (data.distance_meters != null && data.max_radius != null) {
+              const dFormatted = formatDist(Number(data.distance_meters), lang);
+              const accHint = (liveCoords && liveCoords.accuracy > 100 && liveCoords.accuracy < 9000)
+                ? ` • ±${Math.round(liveCoords.accuracy)}m`
+                : '';
+              geoMeta = lang === 'hi'
+                ? `दूरी: ${dFormatted} (सीमा: ${data.max_radius} मी)${accHint}`
+                : `Distance: ${dFormatted} (Limit: ${data.max_radius}m)${accHint}`;
+            } else {
+              geoMeta = data.error || 'ERROR';
+            }
+            showResultModal(
+              false,
+              lang === 'hi' ? 'हाज़िरी अस्वीकृत' : 'Punch denied',
+              spoken,
+              geoMeta,
+              lang === 'hi' ? 'अस्वीकृत (DENIED)' : 'DENIED',
+              { showFaceErrorActions }
+            );
+          }
+        } catch (e) {
+          const errMsg = lang === 'hi'
+            ? 'सर्वर से संपर्क नहीं हो पा रहा है। कृपया इंटरनेट जांचकर पुनः प्रयास करें।'
+            : 'Could not reach server. Please check internet connection and try again.';
+          speak(errMsg, { isConfirmation: true });
+          showResultModal(false, lang === 'hi' ? 'सर्वर से संपर्क नहीं' : 'Connection error', errMsg, 'Offline', 'OFFLINE');
+        }
+      } finally {
+        punchSubmitting = false;
+        syncPunchButtonState();
+      }
+    }
+
+    function showResultModal(ok, title, msg, geo, stampLabel, opts) {
+      clearSharedPhoneResetTimer();
       const iconWrap = document.getElementById('modal-icon-wrap');
       const stampBadge = document.getElementById('modal-stamp-badge');
+      const errActionsEl = document.getElementById('modal-error-actions');
       if (stampBadge) {
         stampBadge.textContent = stampLabel || (ok ? 'VERIFIED' : 'DENIED');
         stampBadge.className = 'stamp ' + (ok ? 'stamp-green' : 'stamp-red');
@@ -1731,12 +3177,30 @@
       document.getElementById('modal-title').textContent = title;
       document.getElementById('modal-msg').textContent = msg;
       document.getElementById('modal-geo').textContent = geo;
+      if (errActionsEl) {
+        errActionsEl.classList.toggle('hidden', !(opts && opts.showFaceErrorActions));
+      }
       document.getElementById('result-modal').classList.remove('hidden');
+      if (ok && opts && opts.sharedPhoneReset) {
+        startSharedPhoneResetCountdown();
+      } else {
+        pendingSharedPhoneReset = false;
+        sharedResetPaused = false;
+        sharedResetRemaining = 0;
+        renderSharedPhoneCountdownUI();
+      }
       lucide.createIcons();
     }
 
     function closeResultModal() {
+      clearSharedPhoneResetTimer();
+      const shouldReset = pendingSharedPhoneReset;
       document.getElementById('result-modal').classList.add('hidden');
+      const errActionsEl = document.getElementById('modal-error-actions');
+      if (errActionsEl) errActionsEl.classList.add('hidden');
+      if (shouldReset) {
+        completeSharedPhoneReset();
+      }
     }
 
     function pickPreferredVoice(targetLang) {
@@ -1792,6 +3256,9 @@
 
     function replayLastSpeech() {
       stopSpeechCapture(true);
+      if (pendingSharedPhoneReset) {
+        pauseSharedPhoneResetCountdown();
+      }
       const modal = document.getElementById('result-modal');
       const modalMsgEl = document.getElementById('modal-msg');
       const modalVisible = modal && !modal.classList.contains('hidden');
@@ -1807,6 +3274,14 @@
 
     function speakGuide() {
       stopSpeechCapture(true);
+      if (scannerState.mode === 'face') {
+        if (matchedWorkerMeta) {
+          speak(getMatchWelcomeText(matchedWorkerMeta, activePunchMode));
+        } else {
+          speakCurrentFaceGuidance();
+        }
+        return;
+      }
       speak(lang === 'hi'
         ? 'अपना नाम बोलकर खोजें या सूची से चुनें। पिन होने पर पिन बोलें या टाइप करें। आगमन या छुट्टी चुनकर नीचे बड़ा बटन दबाएं।'
         : 'Speak your name or tap it from the list. If required, speak or type your PIN, choose Punch In or Punch Out, then tap the large punch button.');
@@ -2461,7 +3936,8 @@
 
     function startVoicePin() {
       const w = workers.find(x => x.worker_id === selectedWorkerId);
-      if (!w || !w.has_pin) return;
+      const rule = safeResolveFallbackWorkerRule(w);
+      if (!w || !rule.allowSubmit || !rule.requirePin) return;
       const prompt = lang === 'hi'
         ? 'माइक चालू है — अपना 4-अंकीय पिन बोलें (जैसे 1 2 3 4)...'
         : 'Listening — speak your 4-digit PIN (e.g. 1 2 3 4)...';
@@ -2475,6 +3951,17 @@
     const W_COPY = {
       hi: {
         'btn-change-code': 'बदलें',
+        'lbl-face-scan-title': 'चेहरे से हाज़िरी लगाएं',
+        'lbl-face-scan-sub': 'कैमरे में देखें और एक बार पलक झपकाएं',
+        'txt-switch-to-manual': 'नाम / पिन से लगाएं • Use Name / PIN',
+        'txt-switch-to-face': 'चेहरे से हाज़िरी • Scan Face',
+        'txt-warning-scan-face': 'चेहरे से हाज़िरी • Scan Face',
+        'txt-face-err-retry': 'दोबारा स्कैन करें',
+        'txt-face-err-manual': 'नाम / पिन से लगाएं',
+        'txt-face-retry': 'दोबारा स्कैन करें',
+        'txt-face-voice-hint': 'आवाज़ में सुनें',
+        'lbl-match-verified': 'चेहरा सत्यापित • MATCHED',
+        'txt-not-me': 'मैं नहीं हूँ / Scan again',
         'lbl-select-worker': 'अपना नाम चुनें',
         'lbl-select-worker-sub': 'Select your name',
         'txt-voice-search': 'बोलकर खोजें',
@@ -2489,6 +3976,8 @@
         'txt-listen-guide': 'आवाज़ में सुनें (Voice guide)',
         'txt-worker-privacy': 'पिछली हाज़िरी का रिकॉर्ड गोपनीय है — केवल मालिक ही पुराना रिकॉर्ड देख सकते हैं।',
         'txt-modal-speak': 'फिर से सुनें (Hear confirmation)',
+        'txt-modal-retry-face': 'पुनः स्कैन करें',
+        'txt-modal-use-manual': 'नाम / पिन से लगाएं',
         'btn-modal-close': 'ठीक है',
         'm-code-title': 'कंपनी कोड बदलें',
         'm-code-desc': 'अपने कारखाने का कार्यस्थल कोड दर्ज करें (जैसे APEX-882)।',
@@ -2497,6 +3986,17 @@
       },
       en: {
         'btn-change-code': 'Change',
+        'lbl-face-scan-title': 'Face Attendance Scanner',
+        'lbl-face-scan-sub': 'Look at camera & blink once',
+        'txt-switch-to-manual': 'Use Name / PIN',
+        'txt-switch-to-face': 'Scan Face • चेहरे से हाज़िरी',
+        'txt-warning-scan-face': 'Scan Face • चेहरे से हाज़िरी',
+        'txt-face-err-retry': 'Retry Scan',
+        'txt-face-err-manual': 'Use Name / PIN',
+        'txt-face-retry': 'Restart Scan',
+        'txt-face-voice-hint': 'Voice Prompt',
+        'lbl-match-verified': 'FACE MATCHED',
+        'txt-not-me': 'Not me / Scan again',
         'lbl-select-worker': 'Select your name',
         'lbl-select-worker-sub': 'अपना नाम चुनें',
         'txt-voice-search': 'Speak name',
@@ -2511,6 +4011,8 @@
         'txt-listen-guide': 'Voice guide',
         'txt-worker-privacy': 'Past attendance history is private — only the owner can view attendance records.',
         'txt-modal-speak': 'Hear confirmation again',
+        'txt-modal-retry-face': 'Retry Scan',
+        'txt-modal-use-manual': 'Use Name / PIN',
         'btn-modal-close': 'Close',
         'm-code-title': 'Switch company code',
         'm-code-desc': 'Enter your factory workspace code (e.g. APEX-882).',
@@ -2546,10 +4048,36 @@
       setVoiceStatus('pin-voice-status', '', '');
       setPunchMode(activePunchMode);
       renderWorkers();
+      updatePinUI();
+      updateFaceScannerUI();
+      renderFaceMatchCard();
+      renderSharedPhoneCountdownUI();
       updateGeoUI();
       updateClock();
     }
 
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('pagehide', stopFaceScanner);
+      window.addEventListener('beforeunload', stopFaceScanner);
+    }
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') {
+          stopFaceScannerCamera();
+        } else if (
+          document.visibilityState === 'visible' &&
+          scannerState.mode === 'face' &&
+          enrolledFaceCount > 0 &&
+          !verifiedFaceEmbedding &&
+          !pendingSharedPhoneReset &&
+          !faceStream
+        ) {
+          startFaceScanner();
+        }
+      });
+    }
+
+    registerFaceModelServiceWorker();
     setPunchMode('IN');
     initGps();
     loadWorkspaceData();

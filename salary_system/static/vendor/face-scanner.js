@@ -489,6 +489,31 @@
     return { ok: true };
   }
 
+  /**
+   * Returns true when the workspace has at least one enrolled worker face.
+   */
+  function shouldDefaultToFaceScanner(workspace) {
+    if (!workspace || typeof workspace !== 'object') return false;
+    const raw = workspace.enrolled_face_count ?? workspace.enrolledFaceCount ?? 0;
+    const count = Number(raw);
+    return Number.isFinite(count) && count > 0;
+  }
+
+  /**
+   * Determines PIN and submission eligibility when a worker uses the manual Name + PIN fallback.
+   */
+  function resolveFallbackWorkerRule(worker) {
+    const hasFace = Boolean(worker && (worker.has_face ?? worker.hasFace));
+    const hasPin = Boolean(worker && (worker.has_pin ?? worker.hasPin));
+    if (hasFace && hasPin) {
+      return { allowSubmit: true, requirePin: true, blockReason: '' };
+    }
+    if (hasFace && !hasPin) {
+      return { allowSubmit: false, requirePin: true, blockReason: 'FACE_OR_OWNER_PIN_REQUIRED' };
+    }
+    return { allowSubmit: true, requirePin: hasPin, blockReason: '' };
+  }
+
   return {
     HUMAN_CDN_BASE,
     createHumanInstance,
@@ -499,6 +524,8 @@
     cropFaceThumbDataURL,
     buildInitialScannerState,
     resetSharedPhoneState,
-    validateEnrollmentDraft
+    validateEnrollmentDraft,
+    shouldDefaultToFaceScanner,
+    resolveFallbackWorkerRule
   };
 });
