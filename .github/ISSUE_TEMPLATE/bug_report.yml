@@ -1,0 +1,62 @@
+name: Bug Report
+description: Report a defect or unexpected behavior in Haaziri.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! Please do **not** include secrets, `.env` contents, or real employee personal/biometric data.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear and concise description of the bug.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: How can we reproduce this issue?
+      placeholder: |
+        1. Open ...
+        2. Click ...
+        3. See error ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What did you expect to happen instead?
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Worker Gate (Face Scanner / Voice / PIN / GPS)
+        - Owner Dashboard
+        - Attendance / Overtime / Salary Calculation
+        - PDF Parsing / Export
+        - Auth / Persistent Sessions / Google Sign-In
+        - Notifications (Web Push / Telegram / Webhook)
+        - Supabase / Storage / Setup
+        - Deployment (Docker / Vercel)
+        - Legacy Python Prototype
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Runtime mode (Supabase vs JSON fallback), OS, browser/device, Go version.
+      placeholder: "e.g. Go 1.25, Supabase, Chrome Android 131"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs or screenshots
+      description: Paste any sanitized error logs or attach screenshots.

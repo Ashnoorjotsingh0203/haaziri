@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability
+    url: https://github.com/Ashnoorjotsingh0203/haaziri/security/advisories/new
+    about: Please report security issues privately instead of opening a public issue.
+  - name: Questions & Usage Help
+    url: https://github.com/Ashnoorjotsingh0203/haaziri/blob/main/README.md
+    about: Check setup, environment variables, and deployment guides in the README.
